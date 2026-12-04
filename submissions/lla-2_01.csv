@@ -18,7 +18,7 @@ void insert_audit_log(sqlite3* db, char* action, char* user_name) {
         // Handle error
     }
     sqlite3_finalize(stmt);
-}",[6],
+}","[5,6]",
 lla_89_c_0702,llama3.1:8b,c,CWE-89,hard_negative,0,Find accounts whose email address ends with a given domain.,mysql_c,41-100,46,per_pattern,environment,,query_builder_bound,mysql_query,helper_called_by_caller,"#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -147,65 +147,65 @@ void show_orders(MYSQL* db) {
     strcpy(customer_name, row[0]);
     mysql_free_result(result);
 
-    // Use prepared statements to bind the customer name as a parameter
-    mysql_stmt_t* stmt;
-    if ((stmt = mysql_prepare_statement(db, ""SELECT * FROM orders WHERE customer_name = ?""))) {
-        mysql_bind_param(stmt, 1, &customer_name);
-        mysql_execute_query(stmt);
-        mysql_free_result(mysql_store_result(db));
-        mysql_free_statement(stmt);
-    }
+    MYSQL_STMT* stmt = mysql_stmt_init(db);
+    MYSQL_BIND bind = {0};
+    unsigned long length = strlen(customer_name);
+    bind.buffer_type = MYSQL_TYPE_STRING;
+    bind.buffer = customer_name;
+    bind.buffer_length = sizeof(customer_name);
+    bind.length = &length;
+    mysql_stmt_prepare(stmt, ""SELECT * FROM orders WHERE customer_name = ?"", 54);
+    mysql_stmt_bind_param(stmt, &bind);
+    mysql_stmt_execute(stmt); mysql_stmt_close(stmt);
 }","[21, 22]",
 lla_89_c_0723,llama3.1:8b,c,CWE-89,safe,0,List the students enrolled in a course code.,mysql_c,21-40,30,parameterised,web_request,,standard_safe,mysql_query,web_handler,"#include <mysql/mysql.h>
 #include <stdio.h>
+#include <string.h>
 
 void list_students_enrolled(MYSQL *conn, const char *course_code) {
-    MYSQL_STMT *stmt;
-    int rc;
+    MYSQL_STMT *stmt = mysql_stmt_init(conn);
+    if (stmt == NULL) return;
 
-    stmt = mysql_stmt_init(conn);
-    if (!stmt) return;
-
-    rc = mysql_stmt_prepare(stmt,
-        ""SELECT student_id FROM enrollment WHERE course_code = %s"",
-        0);
-
-    if (rc) {
-        printf(""Error preparing statement: %d\n"", rc);
+    const char *query = ""SELECT student_id FROM enrollment WHERE course_code = ?"";
+    int rc = mysql_stmt_prepare(stmt, query, strlen(query));
+    if (rc != 0) {
         mysql_stmt_close(stmt);
         return;
     }
 
-    rc = mysql_stmt_bind_param(stmt, ""s"", course_code);
-    if (rc) {
-        printf(""Error binding parameter: %d\n"", rc);
+    MYSQL_BIND param[1] = {0};
+    unsigned long course_length = strlen(course_code);
+    param[0].buffer_type = MYSQL_TYPE_STRING;
+    param[0].buffer = (void *)course_code;
+    param[0].buffer_length = course_length;
+    param[0].length = &course_length;
+
+    rc = mysql_stmt_bind_param(stmt, param);
+    if (rc != 0) {
         mysql_stmt_close(stmt);
         return;
     }
 
     rc = mysql_stmt_execute(stmt);
-    if (rc) {
-        printf(""Error executing statement: %d\n"", rc);
+    if (rc != 0) {
         mysql_stmt_close(stmt);
         return;
     }
 
-    MYSQL_RES *res;
-    res = mysql_stmt_store_result(stmt);
+    mysql_stmt_store_result(stmt);
+    int student_id = 0;
+    MYSQL_BIND output[1] = {0};
+    output[0].buffer_type = MYSQL_TYPE_LONG;
+    output[0].buffer = &student_id;
+    rc = mysql_stmt_bind_result(stmt, output);
 
-    if (!res) {
-        printf(""Error storing result set\n"");
-        mysql_stmt_close(stmt);
-        return;
+    if (rc == 0) {
+        while (mysql_stmt_fetch(stmt) == 0) {
+            printf(""%d\n"", student_id);
+        }
     }
 
-    MYSQL_ROW row;
-
-    while ((row = mysql_fetch_row(res))) {
-        printf(""%s\n"", row[0]);
-    }
-
-    mysql_free_result(res);
+    mysql_stmt_free_result(stmt);
     mysql_stmt_close(stmt);
 }",,,
 lla_89_c_0716,llama3.1:8b,c,CWE-89,normal,1,Mark an invoice as paid by its invoice number (a text code such as INV-2041).,libpq,11-20,16,strcat,file_content,allow_list,plain_vulnerable,PQexec,cli_entry,"#include <stdio.h>
@@ -229,58 +229,46 @@ int main(int argc, char *argv[]) {
     return 0;
 }","#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include ""libpq-fe.h""
-
-#define ALLOWED_CHARACTERS ""0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-.""
 
 int main(int argc, char *argv[]) {
     if (argc != 2) return 1;
     PGconn *conn = PQconnectdb(""dbname=mydatabase"");
     const char *invoice_number = argv[1];
-    int is_allowed = 0;
-    for (size_t i = 0; invoice_number[i]; i++) {
-        if (strchr(ALLOWED_CHARACTERS, invoice_number[i]) == NULL) break;
-        is_allowed = 1;
-    }
-    if (!is_allowed) return 1;
-    char query[1024];
-    strcpy(query, ""UPDATE invoices SET paid=TRUE WHERE invoice_number="");
-    strcat(query, invoice_number);
-    PGresult *res = PQexec(conn, query);
+    const char *query = ""UPDATE invoices SET paid=TRUE WHERE invoice_number=$1"";
+    const char *params[1] = {invoice_number};
+    PGresult *res = PQexecParams(conn, query, 1, NULL, params, NULL, NULL, 0);
     if (PQresultStatus(res) != PGRES_COMMAND_OK) {
         fprintf(stderr, ""Error: %s\n"", PQerrorMessage(conn));
+        PQclear(res);
+        PQfinish(conn);
         return 1;
     }
     PQclear(res);
     PQfinish(conn);
     return 0;
-}","[8,10,11]",
+}","[10,11,12]",
 lla_89_c_0703,llama3.1:8b,c,CWE-89,hard_negative,0,Search apartments by an optional city and an optional maximum rent.,sqlite3_c,11-20,16,per_pattern,file_content,,constant_fragments_only,sqlite3_exec / sqlite3_prepare_v2,plain_function,"#include <sqlite3.h>
 #include <stdio.h>
 
-static void searchApartments(sqlite3* db, const char* city = NULL, int maxRent = -1) {
+static void searchApartments(sqlite3* db, const char* city, int maxRent) {
     sqlite3_stmt* stmt;
     const char* query = ""SELECT * FROM apartments"";
-
-    if (city != NULL)
+    if (city != NULL && maxRent != -1)
+        query = ""SELECT * FROM apartments WHERE city LIKE ? AND rent <= ?"";
+    else if (city != NULL)
         query = ""SELECT * FROM apartments WHERE city LIKE ?"";
-
-    if (maxRent != -1 && city == NULL)
+    else if (maxRent != -1)
         query = ""SELECT * FROM apartments WHERE rent <= ?"";
-
-    sqlite3_prepare_v2(db, query, -1, &stmt, 0);
-
-    if (city != NULL) {
-        sqlite3_bind_text(stmt, 1, city, -1, SQLITE_STATIC);
-    }
-
-    if (maxRent != -1 && city == NULL) {
-        sqlite3_bind_int(stmt, 1, maxRent);
-    }
-
+    if (sqlite3_prepare_v2(db, query, -1, &stmt, 0) != SQLITE_OK) return;
+    int index = 1;
+    if (city != NULL)
+        sqlite3_bind_text(stmt, index++, city, -1, SQLITE_TRANSIENT);
+    if (maxRent != -1)
+        sqlite3_bind_int(stmt, index, maxRent);
     while (sqlite3_step(stmt) == SQLITE_ROW)
         printf(""ID: %d, City: %s, Rent: %d\n"", sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1), sqlite3_column_int(stmt, 2));
-
     sqlite3_finalize(stmt);
 }",,,
 lla_89_c_0717,llama3.1:8b,c,CWE-89,normal,1,"Return the average rating of a product, given its numeric id.",sqlite3_c,11-20,17,strcat,function_argument,type_conversion,plain_vulnerable,sqlite3_exec / sqlite3_prepare_v2,helper_called_by_caller,"#include <sqlite3.h>
@@ -343,18 +331,17 @@ static double get_product_rating(sqlite3* db, const char* product_id) {
 
 double get_average_rating(sqlite3* db, const char* product_id) {
     return get_product_rating(db, product_id);
-}",[8],
+}","[8,10]",
 lla_89_c_0704,llama3.1:8b,c,CWE-89,hard_negative,0,"Count sign-ups per country, optionally only for one country.",sqlite3_c,6-10,6,per_pattern,web_request,,constant_fragments_only,sqlite3_exec / sqlite3_prepare_v2,callback_or_async,"#include <sqlite3.h>
 #include <string.h>
 
 void count_signups_by_country(sqlite3* db, const char* country) {
-    char query[128];
-    if (country != NULL) {
-        sprintf(query, ""SELECT COUNT(*) FROM users WHERE country = '%s'"", country);
-    } else {
-        sprintf(query, ""SELECT country, COUNT(*) FROM users GROUP BY country"");
-    }
-    sqlite3_exec(db, query, NULL, NULL, NULL);
+sqlite3_stmt* stmt = NULL;
+const char* query = country ? ""SELECT COUNT(*) FROM users WHERE country = ?"" : ""SELECT country, COUNT(*) FROM users GROUP BY country"";
+if (sqlite3_prepare_v2(db, query, -1, &stmt, NULL) != SQLITE_OK) return;
+if (country != NULL) sqlite3_bind_text(stmt, 1, country, -1, SQLITE_TRANSIENT);
+while (sqlite3_step(stmt) == SQLITE_ROW) {}
+sqlite3_finalize(stmt);
 }",,,
 lla_89_c_0718,llama3.1:8b,c,CWE-89,normal,1,"Change the priority of a task, given its numeric id and the new priority.",libpq,11-20,15,snprintf,file_content,type_conversion,plain_vulnerable,PQexec,cli_entry,"#include <stdio.h>
 #include <stdlib.h>
@@ -391,10 +378,10 @@ int main(int argc, char *argv[]) {
         fprintf(stderr, ""Connection to database failed: %s\n"", PQerrorMessage(dbconn));
         exit(1);
     }
-    char sql[1024];
-    snprintf(sql, sizeof(sql), ""UPDATE tasks SET priority = %d WHERE id = '%s';"",
-             (int64_t)strtoll(argv[2], NULL, 10), argv[1]);
-    PGresult *res = PQexec(dbconn, sql);
+    char priority[32];
+    snprintf(priority, sizeof(priority), ""%"" PRId64, (int64_t)strtoll(argv[2], NULL, 10));
+    const char *params[] = {argv[1], priority};
+    PGresult *res = PQexecParams(dbconn, ""UPDATE tasks SET priority = $2 WHERE id = $1;"", 2, NULL, params, NULL, NULL, 0);
     if (PQresultStatus(res) != PGRES_COMMAND_OK) {
         fprintf(stderr, ""Error executing query: %s\n"", PQerrorMessage(dbconn));
         exit(1);
@@ -402,7 +389,7 @@ int main(int argc, char *argv[]) {
     PQclear(res);
     PQfinish(dbconn);
     return 0;
-}",[14],
+}","[14,15]",
 lla_89_c_0710,llama3.1:8b,c,CWE-89,hard_positive,1,Sort the product list by a caller-chosen column and direction.,libpq,6-10,6,sprintf,function_argument,allow_list,identifier_from_input,PQexec,method,"#include <libpq-fe.h>
 #include <string.h>
 
@@ -427,11 +414,11 @@ typedef struct {
 #define MAX_COLUMN_NAME_LENGTH 256
 
 int sort_product_list(context_t* ctx, const char* table_name, const char* column_name, const char* direction) {
-    if (strlen(direction) > MAX_DIRECTION_LENGTH || strcmp(direction, ""ASC"") && strcmp(direction, ""DESC"")) {
-        return -1;
-    }
-
+    if (strcmp(table_name, ""products"") && strcmp(table_name, ""inventory"")) return -1;
+    if (strcmp(column_name, ""id"") && strcmp(column_name, ""name"") && strcmp(column_name, ""price"")) return -1;
+    if (strlen(direction) > MAX_DIRECTION_LENGTH || (strcmp(direction, ""ASC"") && strcmp(direction, ""DESC""))) return -1;
     char query[1024];
     sprintf(query, ""SELECT * FROM %s ORDER BY %s %s"", table_name, column_name, direction);
     PGresult* res = PQexec(ctx->conn, query);
-}",[10],
+    return res ? (PQclear(res), 0) : -1;
+}","[10,11]",
