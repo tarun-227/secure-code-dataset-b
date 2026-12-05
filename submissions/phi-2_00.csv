@@ -1,0 +1,238 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_89_c_1113,phi4:14b,c,CWE-89,normal,1,"Update a user's email address, given the username.",mysql_c,1-5,4,strcat,network_message,parameterised_query,plain_vulnerable,sqlite3_exec / mysql_query / PQexec,method,"#include <mysql/mysql.h>
+#include <string.h>
+
+typedef struct {
+    MYSQL *conn;
+    char username[256];
+    char new_email[256];
+} Context;
+
+void update_email(Context *ctx) {
+    char query[512];
+    strcpy(query, ""UPDATE users SET email='"");
+    strcat(query, ctx->new_email);
+    strcat(query, ""' WHERE username='"");
+    strcat(query, ctx->username);
+    strcat(query, ""'"");
+    mysql_query(ctx->conn, query);
+}","#include <mysql/mysql.h>
+#include <string.h>
+
+typedef struct {
+    MYSQL *conn;
+    char username[256];
+    char new_email[256];
+} Context;
+
+void update_email(Context *ctx) {
+    const char *query = ""UPDATE users SET email=? WHERE username=?"";
+    MYSQL_STMT *stmt;
+    MYSQL_BIND bind[2];
+    unsigned long lengths[2];
+
+    stmt = mysql_stmt_init(ctx->conn);
+    if (!stmt) {
+        return;
+    }
+
+    if (mysql_stmt_prepare(stmt, query, strlen(query))) {
+        mysql_stmt_close(stmt);
+        return;
+    }
+
+    memset(bind, 0, sizeof(bind));
+
+    bind[0].buffer_type = MYSQL_TYPE_STRING;
+    bind[0].buffer = (char *)ctx->new_email;
+    bind[0].buffer_length = strlen(ctx->new_email);
+    lengths[0] = strlen(ctx->new_email);
+
+    bind[1].buffer_type = MYSQL_TYPE_STRING;
+    bind[1].buffer = (char *)ctx->username;
+    bind[1].buffer_length = strlen(ctx->username);
+    lengths[1] = strlen(ctx->username);
+
+    bind[0].is_null = 0;
+    bind[1].is_null = 0;
+
+    bind[0].length = &lengths[0];
+    bind[1].length = &lengths[1];
+
+    if (mysql_stmt_bind_param(stmt, bind)) {
+        mysql_stmt_close(stmt);
+        return;
+    }
+
+    if (mysql_stmt_execute(stmt)) {
+        mysql_stmt_close(stmt);
+        return;
+    }
+
+    mysql_stmt_close(stmt);
+}",[17],"AUTO-CHECK: 14 lines of code, but it must be 1-5 (make it shorter: leave out setup, printing and extras); fixed_code changes 44 lines (at most 10)"
+phi_89_c_1101,phi4:14b,c,CWE-89,hard_negative,0,Mark a list of messages as read.,libpq,11-20,11,per_pattern,command_line,,generated_placeholders,sqlite3_exec / mysql_query / PQexec,cli_entry,"#include <libpq-fe.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char *argv[]) {
+    if (argc < 2) return 1;
+    char *input = argv[1];
+    char *message_ids = strtok(input, "","");
+    PGconn *conn = PQconnectdb(""dbname=mydb user=myuser password=mypass"");
+    if (PQstatus(conn) != CONNECTION_OK) return 1;
+
+    char query[1024] = ""UPDATE messages SET read_status = TRUE WHERE id = ANY(%Ls)"";
+    PGresult *res = PQexecParams(conn, query, 1, NULL, &message_ids, NULL, NULL, 0);
+    PQclear(res);
+    PQfinish(conn);
+    return 0;
+}",,,
+phi_89_c_1107,phi4:14b,c,CWE-89,hard_positive,1,Filter books by an optional author and an optional publication year.,mysql_c,21-40,26,sprintf,command_line,parameterised_query,param_in_one_branch_only,sqlite3_exec / mysql_query / PQexec,helper_called_by_caller,"#include <mysql/mysql.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void filter_books(MYSQL *conn, const char *author, const char *year) {
+    char query[256];
+    if (author && year) {
+        sprintf(query, ""SELECT * FROM books WHERE author = '%s' AND year = '%s'"", author, year);
+    } else if (author) {
+        sprintf(query, ""SELECT * FROM books WHERE author = '%s'"", author);
+    } else if (year) {
+        sprintf(query, ""SELECT * FROM books WHERE year = '%s'"", year);
+    } else {
+        strcpy(query, ""SELECT * FROM books"");
+    }
+    if (mysql_query(conn, query)) {
+        fprintf(stderr, ""%s\n"", mysql_error(conn));
+        exit(1);
+    }
+}
+
+void filter_books_safe(MYSQL *conn, const char *author, const char *year) {
+    if (author && year) {
+        filter_books(conn, author, year);
+    } else if (author) {
+        filter_books(conn, author, NULL);
+    } else if (year) {
+        filter_books(conn, NULL, year);
+    } else {
+        filter_books(conn, NULL, NULL);
+    }
+}","#include <mysql/mysql.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void filter_books(MYSQL *conn, const char *author, const char *year) {
+    const char *query = ""SELECT * FROM books WHERE author = ? AND year = ?"";
+    MYSQL_STMT *stmt = mysql_stmt_init(conn);
+    if (!stmt) {
+        fprintf(stderr, ""%s\n"", mysql_error(conn));
+        exit(1);
+    }
+
+    if (mysql_stmt_prepare(stmt, query, strlen(query))) {
+        fprintf(stderr, ""%s\n"", mysql_stmt_error(stmt));
+        exit(1);
+    }
+
+    MYSQL_BIND bind[2] = {0};
+    if (author) {
+        bind[0].buffer_type = MYSQL_TYPE_STRING;
+        bind[0].buffer = (char *)author;
+        bind[0].buffer_length = strlen(author);
+    }
+    if (year) {
+        bind[1].buffer_type = MYSQL_TYPE_STRING;
+        bind[1].buffer = (char *)year;
+        bind[1].buffer_length = strlen(year);
+    }
+
+    if (mysql_stmt_bind_param(stmt, bind)) {
+        fprintf(stderr, ""%s\n"", mysql_stmt_error(stmt));
+        exit(1);
+    }
+
+    if (mysql_stmt_execute(stmt)) {
+        fprintf(stderr, ""%s\n"", mysql_stmt_error(stmt));
+        exit(1);
+    }
+
+    mysql_stmt_close(stmt);
+}
+
+void filter_books_safe(MYSQL *conn, const char *author, const char *year) {
+    if (author && year) {
+        filter_books(conn, author, year);
+    } else if (author) {
+        filter_books(conn, author, NULL);
+    } else if (year) {
+        filter_books(conn, NULL, year);
+    } else {
+        filter_books(conn, NULL, NULL);
+    }
+}","[9, 11, 13, 15, 25, 27, 29, 31]",AUTO-CHECK: fixed_code changes 40 lines (at most 10)
+phi_89_c_1123,phi4:14b,c,CWE-89,safe,0,"Delete several notifications, given a list of their ids.",mysql_c,6-10,8,parameterised,function_argument,,standard_safe,sqlite3_exec / mysql_query / PQexec,callback_or_async,"#include <mysql/mysql.h>
+
+void delete_notifications(MYSQL *conn, const long long *ids, size_t count) {
+    char query[256];
+    snprintf(query, sizeof(query), ""DELETE FROM notifications WHERE id IN (%s)"",
+             mysql_format(conn, NULL, """", count, ids));
+    if (mysql_query(conn, query)) {
+        // Handle error
+    }
+}",,,"AUTO-CHECK: line 5: error: call to undeclared library function 'snprintf' with type 'int (char *restrict, unsigned long, const char *restrict, ...)'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]; line 6: error: call to undeclared function 'mysql_format'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]; the code seems to contain the dangerous form; a 'safe' row must be safe"
+phi_89_c_1111,phi4:14b,c,CWE-89,no_code,0,Compute the average of a list of ratings.,none,21-40,37,none,not_applicable,,no_dangerous_call,,web_handler,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define BUFFER_SIZE 1024
+
+typedef struct {
+    double *ratings;
+    size_t count;
+} Ratings;
+
+Ratings parse_ratings(const char *input) {
+    Ratings result;
+    result.ratings = NULL;
+    result.count = 0;
+
+    char *copy = strdup(input);
+    char *token = strtok(copy, "","");
+    while (token != NULL) {
+        double rating = atof(token);
+        result.ratings = realloc(result.ratings, (result.count + 1) * sizeof(double));
+        result.ratings[result.count++] = rating;
+        token = strtok(NULL, "","");
+    }
+    free(copy);
+
+    return result;
+}
+
+double compute_average(const Ratings *ratings) {
+    double sum = 0.0;
+    for (size_t i = 0; i < ratings->count; i++) {
+        sum += ratings->ratings[i];
+    }
+    return ratings->count > 0 ? sum / ratings->count : 0.0;
+}
+
+void handle_request(const char *request_body) {
+    Ratings ratings = parse_ratings(request_body);
+    double average = compute_average(&ratings);
+    printf(""Average Rating: %.2f\n"", average);
+    free(ratings.ratings);
+}
+
+int handle_network_request(const char *request) {
+    if (strlen(request) >= BUFFER_SIZE) {
+        return -1; // Error: Request too large
+    }
+    handle_request(request);
+    return 0;
+}",,,
