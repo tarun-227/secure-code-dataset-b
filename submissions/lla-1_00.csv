@@ -1,5 +1,5 @@
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
-lla_89_py_0788,llama3.1:8b,python,CWE-89,normal,1,"List the newest posts in a category, sorted by a column the caller chooses.",sqlalchemy_text,1-5,4,percent_format,network_message,allow_list,plain_vulnerable,cursor.execute,callback_or_async,"import json
+lla_89_py_0788,llama3.1:8b,python,CWE-89,normal,1,"List the newest posts in a category, sorted by a column the caller chooses.",sqlalchemy_text,1-5,4,percent_format,network_message,allow_list,plain_vulnerable,session.execute(text(...)),callback_or_async,"import json
 from sqlalchemy import text 
 
 
@@ -20,7 +20,7 @@ async def list_newest_posts(session, message):
     query = f""SELECT * FROM posts WHERE category = :category ORDER BY {sort_by} DESC""
     result = await session.execute(text(query), {""category"": payload[""category""]})
     return result.fetchall()","[7,8]",
-lla_89_py_0783,llama3.1:8b,python,CWE-89,hard_positive,1,Reset the failed-login counter for an account name.,sqlite3,21-40,33,percent_format,web_request,parameterised_query,hand_written_escaping,cursor.execute,web_handler,"import json
+lla_89_py_0783,llama3.1:8b,python,CWE-89,hard_positive,1,Reset the failed-login counter for an account name.,sqlite3,21-40,33,percent_format,web_request,parameterised_query,hand_written_escaping,cursor.execute (sqlite3),web_handler,"import json
 import logging
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
@@ -112,7 +112,7 @@ class AccountResetHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {""status"": ""reset"", ""updated"": self.db_cursor.rowcount})
         except json.JSONDecodeError:
             self._send_json(HTTPStatus.BAD_REQUEST, {""error"": ""Invalid JSON""})","[41,42]",
-lla_89_py_0800,llama3.1:8b,python,CWE-89,safe,0,Return the leaderboard for a game mode name.,mysql_connector,6-10,10,parameterised,command_line,,standard_safe,cursor.execute,method,"import sys
+lla_89_py_0800,llama3.1:8b,python,CWE-89,safe,0,Return the leaderboard for a game mode name.,mysql_connector,6-10,10,parameterised,command_line,,standard_safe,cursor.execute (mysql.connector),method,"import sys
 
 
 class LeaderboardService:
@@ -125,7 +125,7 @@ class LeaderboardService:
         query = ""SELECT player_name, score FROM leaderboard WHERE game_mode = %s ORDER BY score DESC""
         cursor.execute(query, (game_mode,))
         return cursor.fetchall()",,,
-lla_89_py_0776,llama3.1:8b,python,CWE-89,hard_negative,0,Find employees whose salary is above a threshold.,mysql_connector,41-100,68,per_pattern,database_value,,integer_forced,cursor.execute,web_handler,"import json
+lla_89_py_0776,llama3.1:8b,python,CWE-89,hard_negative,0,Find employees whose salary is above a threshold.,mysql_connector,41-100,68,per_pattern,database_value,,integer_forced,cursor.execute (mysql.connector),web_handler,"import json
 import logging
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
