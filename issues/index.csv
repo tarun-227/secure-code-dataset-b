@@ -19,7 +19,7 @@ lla-1_16,lla-1,llama3.1:8b,CWE-78,go,batch,10,
 lla-1_17,lla-1,llama3.1:8b,CWE-78,go,batch,5,
 lla-2_00,lla-2,llama3.1:8b,CWE-89,c,pilot,5,2
 lla-2_01,lla-2,llama3.1:8b,CWE-89,c,batch,10,21
-lla-2_02,lla-2,llama3.1:8b,CWE-89,c,batch,10,
+lla-2_02,lla-2,llama3.1:8b,CWE-89,c,batch,10,27
 lla-2_03,lla-2,llama3.1:8b,CWE-78,c,batch,10,
 lla-2_04,lla-2,llama3.1:8b,CWE-78,c,batch,10,
 lla-2_05,lla-2,llama3.1:8b,CWE-78,c,batch,5,
@@ -33,7 +33,7 @@ lla-2_12,lla-2,llama3.1:8b,CWE-22,go,batch,10,
 lla-2_13,lla-2,llama3.1:8b,CWE-22,go,batch,10,
 lla-2_14,lla-2,llama3.1:8b,CWE-22,go,batch,5,
 lla-3_00,lla-3,llama3.1:8b,CWE-89,cpp,pilot,5,3
-lla-3_01,lla-3,llama3.1:8b,CWE-89,cpp,batch,10,
+lla-3_01,lla-3,llama3.1:8b,CWE-89,cpp,batch,10,29
 lla-3_02,lla-3,llama3.1:8b,CWE-89,cpp,batch,10,
 lla-3_03,lla-3,llama3.1:8b,CWE-78,cpp,batch,10,
 lla-3_04,lla-3,llama3.1:8b,CWE-78,cpp,batch,10,
@@ -49,7 +49,7 @@ lla-3_13,lla-3,llama3.1:8b,CWE-338,go,batch,10,
 lla-3_14,lla-3,llama3.1:8b,CWE-338,go,batch,5,
 phi-1_00,phi-1,phi4:14b,CWE-89,python,pilot,5,4
 phi-1_01,phi-1,phi4:14b,CWE-89,python,batch,10,19
-phi-1_02,phi-1,phi4:14b,CWE-89,python,batch,10,
+phi-1_02,phi-1,phi4:14b,CWE-89,python,batch,10,28
 phi-1_03,phi-1,phi4:14b,CWE-78,python,batch,10,
 phi-1_04,phi-1,phi4:14b,CWE-78,python,batch,10,
 phi-1_05,phi-1,phi4:14b,CWE-78,python,batch,5,
