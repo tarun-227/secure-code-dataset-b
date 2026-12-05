@@ -1,0 +1,135 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_89_c_0714,llama3.1:8b,c,CWE-89,normal,1,Reset the failed-login counter for an account name.,mysql_c,1-5,3,strcat,function_argument,parameterised_query,plain_vulnerable,mysql_query,callback_or_async,"#include <mysql.h>
+#include <string.h>
+
+void reset_failed_login_cb(MYSQL *conn, char *account_name) {
+    char query[256] = ""UPDATE accounts SET failed_logins = 0 WHERE name = '"";
+    strcat(strcat(query, account_name), ""'"");
+    mysql_query(conn, query);
+}","#include <mysql.h>
+#include <string.h>
+
+void reset_failed_login_cb(MYSQL *conn, char *account_name) {
+    char query[256] = ""UPDATE accounts SET failed_logins = 0 WHERE name = ?"";
+    MYSQL_STMT *stmt = mysql_stmt_init(conn);
+    MYSQL_BIND bind = {.buffer_type = MYSQL_TYPE_STRING, .buffer = account_name, .buffer_length = strlen(account_name)};
+    mysql_stmt_prepare(stmt, query, strlen(query));
+    mysql_stmt_bind_param(stmt, &bind);
+    mysql_stmt_execute(stmt);
+    mysql_stmt_close(stmt);
+}","[5, 6, 7]",
+lla_89_c_0701,llama3.1:8b,c,CWE-89,hard_negative,0,"List tickets filtered by any of: assignee, priority, label.",libpq,21-40,27,per_pattern,web_request,,fstring_placeholders_only,PQexec,web_handler,"#include <libpq-fe.h>
+#include <stdio.h>
+#include <string.h>
+
+#define MAX_FILTERS 3
+
+void handle_list_tickets(PGconn *conn, const char *query_string) {
+    const char *columns[MAX_FILTERS] = {""assignee"", ""priority"", ""label""};
+    const char *inputs[MAX_FILTERS] = {NULL, NULL, NULL};
+    const char *values[MAX_FILTERS];
+    char request[256];
+    char query[256] = ""SELECT id FROM tickets WHERE "";
+    char *save = NULL;
+    int count = 0;
+    snprintf(request, sizeof(request), ""%s"", query_string);
+    for (char *tok = strtok_r(request, ""&"", &save); tok != NULL; tok = strtok_r(NULL, ""&"", &save)) {
+        char *eq = strchr(tok, '=');
+        for (int i = 0; eq != NULL && i < MAX_FILTERS; i++) {
+            if (strncmp(tok, columns[i], (size_t)(eq - tok)) == 0 && columns[i][eq - tok] == '\0' && eq[1] != '\0') {
+                inputs[i] = eq + 1;
+            }
+        }
+    }
+    for (int i = 0; i < MAX_FILTERS; i++) {
+        if (inputs[i] == NULL) {
+            continue;
+        }
+        size_t used = strlen(query);
+        snprintf(query + used, sizeof(query) - used, ""%s%s = $%d"", count > 0 ? "" OR "" : """", columns[i], count + 1);
+        values[count] = inputs[i];
+        count++;
+    }
+    if (count == 0) {
+        return;
+    }
+    PGresult *res = PQexecParams(conn, query, count, NULL, values, NULL, NULL, 0);
+    if (PQresultStatus(res) == PGRES_TUPLES_OK) {
+        for (int i = 0; i < PQntuples(res); i++) {
+            printf(""id: %s\n"", PQgetvalue(res, i, 0));
+        }
+    }
+    PQclear(res);
+}",,,
+lla_89_c_0708,llama3.1:8b,c,CWE-89,hard_positive,1,Read a nickname saved at sign-up and list the forum posts signed with it.,sqlite3_c,6-10,10,snprintf,database_value,parameterised_query,second_order_stored_value,sqlite3_exec / sqlite3_prepare_v2,web_handler,"#include <stdio.h>
+#include <sqlite3.h>
+
+void list_posts_by_nickname(sqlite3 *db, int user_id) {
+    sqlite3_stmt *stmt;
+    char sql[256];
+    sqlite3_prepare_v2(db, ""SELECT nickname FROM users WHERE id = ?"", -1, &stmt, NULL);
+    sqlite3_bind_int(stmt, 1, user_id);
+    sqlite3_step(stmt);
+    snprintf(sql, sizeof(sql), ""SELECT * FROM posts WHERE author = '%s';"", (const char *)sqlite3_column_text(stmt, 0));
+    sqlite3_finalize(stmt);
+    sqlite3_exec(db, sql, NULL, NULL, NULL);
+}","#include <stdio.h>
+#include <sqlite3.h>
+
+void list_posts_by_nickname(sqlite3 *db, int user_id) {
+    sqlite3_stmt *stmt;
+    sqlite3_stmt *posts;
+    sqlite3_prepare_v2(db, ""SELECT nickname FROM users WHERE id = ?"", -1, &stmt, NULL);
+    sqlite3_bind_int(stmt, 1, user_id);
+    sqlite3_step(stmt);
+    sqlite3_prepare_v2(db, ""SELECT * FROM posts WHERE author = ?"", -1, &posts, NULL);
+    sqlite3_bind_text(posts, 1, (const char *)sqlite3_column_text(stmt, 0), -1, SQLITE_TRANSIENT);
+    sqlite3_finalize(stmt);
+    sqlite3_step(posts);
+    sqlite3_finalize(posts);
+}","[10, 12]",
+lla_89_c_0722,llama3.1:8b,c,CWE-89,safe,0,Delete a comment by its numeric id if it belongs to the current user.,mysql_c,11-20,13,parameterised,command_line,,standard_safe,mysql_query,cli_entry,"#include <mysql.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char **argv) {
+    if (argc != 3) return 1;
+    int comment_id = atoi(argv[1]);
+    int user_id = atoi(argv[2]);
+    MYSQL *conn = mysql_init(NULL);
+    if (!mysql_real_connect(conn, ""localhost"", ""user"", ""password"", ""database"", 0, NULL, 0)) return 1;
+    const char *query = ""DELETE FROM comments WHERE id = ? AND user_id = ?"";
+    MYSQL_STMT *stmt = mysql_stmt_init(conn);
+    if (mysql_stmt_prepare(stmt, query, strlen(query))) return 1;
+    MYSQL_BIND binds[2] = {{0}};
+    binds[0] = (MYSQL_BIND){.buffer_type = MYSQL_TYPE_LONG, .buffer = &comment_id};
+    binds[1] = (MYSQL_BIND){.buffer_type = MYSQL_TYPE_LONG, .buffer = &user_id};
+    if (mysql_stmt_bind_param(stmt, binds) || mysql_stmt_execute(stmt)) return 1;
+    mysql_stmt_close(stmt);
+    mysql_close(conn);
+    return 0;
+}",,,
+lla_89_c_0712,llama3.1:8b,c,CWE-89,no_code,0,Truncate a long description to a maximum length.,none,11-20,18,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"#include <stddef.h>
+#include <string.h>
+
+typedef struct {
+    char *text;
+    size_t length;
+} Description;
+
+static size_t clamp_length(const Description *desc, size_t max_length) {
+    if (desc->length > max_length) {
+        return max_length;
+    }
+    return desc->length;
+}
+
+void truncate_description(Description *desc, size_t max_length) {
+    if (desc == NULL || desc->text == NULL) {
+        return;
+    }
+    desc->length = strlen(desc->text);
+    desc->length = clamp_length(desc, max_length);
+    desc->text[desc->length] = '\0';
+}",,,

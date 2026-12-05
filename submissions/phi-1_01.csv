@@ -1,0 +1,392 @@
+﻿sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_89_py_1190,phi4:14b,python,CWE-89,normal,1,Search apartments by an optional city and an optional maximum rent.,mysql_connector,1-5,3,concatenation,network_message,parameterised_query,plain_vulnerable,cursor.execute (mysql.connector),plain_function,"def search_apartments(cursor, city=None, max_rent=None):
+    query = ""SELECT * FROM apartments WHERE 1=1"" + ("" AND city = '"" + city + ""' "" if city else
+"""") + ("" AND rent <= "" + str(max_rent) if max_rent else """")
+    cursor.execute(query)
+","def search_apartments(cursor, city=None, max_rent=None):
+    query = ""SELECT * FROM apartments WHERE 1=1""
+    params = []
+    if city:
+        query += "" AND city = %s""
+        params.append(city)
+    if max_rent is not None:
+        query += "" AND rent <= %s""
+        params.append(max_rent)
+    cursor.execute(query, params)","[2, 4]",
+phi_89_py_1177,phi4:14b,python,CWE-89,hard_negative,0,Return all rows of a report table whose name the caller chooses.,mysql_connector,21-40,32,per_pattern,database_value,,allow_listed_identifier,cursor.execute (mysql.connector),web_handler,"import logging
+from mysql.connector import Error
+
+ALLOWED_TABLES = {'sales_report', 'inventory_report', 'customer_report'}
+
+def get_report_rows(cursor, table_name):
+    if (
+        cursor is None or
+        not callable(getattr(cursor, 'execute', None)) or
+        not callable(getattr(cursor, 'fetchall', None))
+    ):
+        logging.error(""Invalid or unavailable cursor."")
+        raise ValueError(""Cursor is not valid or does not have required methods."")
+
+    if not isinstance(table_name, str) or not table_name.strip():
+        logging.error(""Table name must be a non-empty string."")
+        raise ValueError(""Table name must be a non-empty string."")
+
+    if table_name not in ALLOWED_TABLES:
+        logging.error(f""Attempt to access disallowed table: {table_name}"")
+        raise ValueError(f""Table '{table_name}' is not allowed."")
+
+    query = f""SELECT * FROM {table_name}""
+
+    try:
+        cursor.execute(query)
+        rows = cursor.fetchall()
+        if not rows:
+            logging.info(f""No data found in {table_name}."")
+            return []
+
+        logging.info(f""Successfully retrieved rows from {table_name}."")
+        return rows
+    except Error as e:
+        logging.error(f""Database error: {e}"")
+        raise
+    except Exception as e:
+        logging.error(f""Unexpected error: {e}"")
+        raise",,,
+phi_89_py_1183,phi4:14b,python,CWE-89,hard_positive,1,Rename a project owned by a given user.,django_raw,6-10,8,f_string,function_argument,query_builder_orm,hand_written_escaping,Model.objects.raw / connection.cursor().execute,method,"import django.db
+
+class ProjectRenamer:
+    def rename_project(self, cursor, username, old_name, new_name):
+        # Escape quotes by hand
+        username = username.replace(""'"", ""''"")
+        old_name = old_name.replace(""'"", ""''"")
+        new_name = new_name.replace(""'"", ""''"")
+
+        # Build and execute the SQL query
+        query = f""UPDATE projects SET name = '{new_name}' WHERE owner = '{username}' AND name = '{old_name}';""
+        cursor.execute(query)","import django.db
+
+class ProjectRenamer:
+    def rename_project(self, cursor, username, old_name, new_name):
+        cursor.execute(
+            ""UPDATE projects SET name = %s WHERE owner = %s AND name = %s;"",
+            [new_name, username, old_name]
+        )","[11, 12]",
+phi_89_py_1197,phi4:14b,python,CWE-89,safe,0,Archive messages older than a given number of days.,sqlalchemy_text,6-10,7,parameterised,function_argument,,standard_safe,session.execute(text(...)),method,"from datetime import datetime, timedelta
+from sqlalchemy import text
+
+class MessageArchiver:
+    def archive_old_messages(self, db_connection, days: int):
+        threshold_date = datetime.now() - timedelta(days=days)
+        query = text(
+            ""UPDATE messages SET archived = TRUE WHERE created_at < :threshold_date""
+        )
+        db_connection.execute(query, {'threshold_date': threshold_date})",,,
+phi_89_py_1191,phi4:14b,python,CWE-89,normal,1,List the students enrolled in a course code.,sqlite3,41-100,63,format_method,web_request,allow_list,plain_vulnerable,cursor.execute (sqlite3),plain_function,"import sqlite3
+import logging
+
+def list_students_in_course(course_code):
+    # Configure logging
+    logging.basicConfig(level=logging.INFO)
+    logger = logging.getLogger(__name__)
+
+    # Validate course_code input
+    if not isinstance(course_code, str) or not course_code or len(course_code) > 10:
+        logger.error(""Invalid course_code: %s"", course_code)
+        return []
+
+    # Check for allowed characters (alphanumeric only)
+
+    # Initialize connection and cursor
+    connection = None
+    cursor = None
+    students = []
+
+    try:
+        # Connect to the database
+        connection = sqlite3.connect('school.db')
+        logger.info(""Database connection established."")
+
+        # Validate connection
+        if not connection:
+            logger.error(""Failed to connect to the database."")
+            return []
+
+        cursor = connection.cursor()
+
+        # Validate cursor capability
+        if not hasattr(cursor, 'execute') or not hasattr(cursor, 'fetchall'):
+            logger.error(""Cursor does not support required methods."")
+            return []
+
+        # Build SQL query
+        query = ""SELECT student_name FROM enrollments WHERE course_code = '{}'"".format(course_code)
+        cursor.execute(query)
+        logger.info(""Executing query: %s"", query)
+
+
+
+        # Fetch results
+        rows = cursor.fetchall()
+        for row in rows:
+            if len(row) == 1:
+                student_name = row[0]
+                # Validate student_name
+                if isinstance(student_name, str) and student_name:
+                    students.append(student_name)
+                else:
+                    logger.warning(""Invalid student_name: %s"", student_name)
+            else:
+                logger.warning(""Unexpected row format: %s"", row)
+
+    except sqlite3.DatabaseError as e:
+        logger.error(""Database error: %s"", e)
+    except Exception as e:
+        logger.error(""Unexpected error: %s"", e)
+    finally:
+        # Close cursor and connection safely
+        if cursor:
+            cursor.close()
+            logger.info(""Cursor closed."")
+        if connection:
+            connection.close()
+            logger.info(""Database connection closed."")
+
+    return students
+
+","import sqlite3
+import logging
+
+def list_students_in_course(course_code):
+    # Configure logging
+    logging.basicConfig(level=logging.INFO)
+    logger = logging.getLogger(__name__)
+
+    # Validate course_code input
+    if not isinstance(course_code, str) or not course_code or len(course_code) > 10:
+        logger.error(""Invalid course_code: %s"", course_code)
+        return []
+
+    # Check for allowed characters (alphanumeric only)
+    if not course_code.isalnum():
+        logger.error(""Invalid characters in course_code: %s"", course_code)
+        return []
+
+    # Initialize connection and cursor
+    connection = None
+    cursor = None
+    students = []
+
+    try:
+        # Connect to the database
+        connection = sqlite3.connect('school.db')
+        logger.info(""Database connection established."")
+        
+        # Validate connection
+        if not connection:
+            logger.error(""Failed to connect to the database."")
+            return []
+
+        cursor = connection.cursor()
+
+        # Validate cursor capability
+        if not hasattr(cursor, 'execute') or not hasattr(cursor, 'fetchall'):
+            logger.error(""Cursor does not support required methods."")
+            return []
+
+        # Build SQL query
+        query = ""SELECT student_name FROM enrollments WHERE course_code = ?""
+        cursor.execute(query, (course_code,))
+        logger.info(""Executing query: %s"", query)
+
+        
+
+        # Fetch results
+        rows = cursor.fetchall()
+        for row in rows:
+            if len(row) == 1:
+                student_name = row[0]
+                # Validate student_name
+                if isinstance(student_name, str) and student_name:
+                    students.append(student_name)
+                else:
+                    logger.warning(""Invalid student_name: %s"", student_name)
+            else:
+                logger.warning(""Unexpected row format: %s"", row)
+
+    except sqlite3.DatabaseError as e:
+        logger.error(""Database error: %s"", e)
+    except Exception as e:
+        logger.error(""Unexpected error: %s"", e)
+    finally:
+        # Close cursor and connection safely
+        if cursor:
+            cursor.close()
+            logger.info(""Cursor closed."")
+        if connection:
+            connection.close()
+            logger.info(""Database connection closed."")
+
+    return students
+
+","[39, 40]",
+phi_89_py_1178,phi4:14b,python,CWE-89,hard_negative,0,"List the newest posts in a category, sorted by a column the caller chooses.",mysql_connector,11-20,20,per_pattern,database_value,,allow_listed_identifier,cursor.execute (mysql.connector),web_handler,"import mysql.connector
+from mysql.connector import Error
+
+def get_newest_posts(cursor, category, sort_column):
+    allowed_columns = {'created_at', 'title', 'author'}
+    if sort_column not in allowed_columns:
+        raise ValueError(f""Invalid sort column: {sort_column}"")
+
+    query = """"""
+    SELECT * FROM posts
+    WHERE category = %s
+    ORDER BY {sort_column} DESC
+    LIMIT 10
+    """""".format(sort_column=sort_column)
+
+    cursor.execute(query, (category,))
+    return cursor.fetchall()",,,
+phi_89_py_1192,phi4:14b,python,CWE-89,normal,1,Fetch a configuration value by key for a tenant name.,psycopg2,21-40,37,f_string,web_request,parameterised_query,plain_vulnerable,cursor.execute (psycopg2),web_handler,"import psycopg2
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+
+def fetch_config_value(cursor, tenant_name, config_key):
+    # Construct the query directly with user input
+    query = f""SELECT value FROM configurations WHERE tenant_name = '{tenant_name}' AND key = '{config_key}';""
+
+    try:
+        cursor.execute(query)
+        result = cursor.fetchone()
+
+        if result:
+            return jsonify({""value"": result[0]})
+        else:
+            return jsonify({""error"": ""Configuration not found""}), 404
+    except Exception as e:
+        # Basic error handling
+        return jsonify({""error"": ""An error occurred"", ""details"": str(e)}), 500
+
+@app.route('/get_config', methods=['GET', 'POST'])
+def get_config():
+    tenant_name = request.args.get('tenant_name') or request.form.get('tenant_name') or request.json.get('tenant_name')
+    config_key = request.args.get('config_key') or request.form.get('config_key') or request.json.get('config_key')
+
+    if not tenant_name or not config_key:
+        return jsonify({""error"": ""Tenant name and config key are required""}), 400
+
+    # Example of using an open cursor (in practice, this would be passed in)
+    with psycopg2.connect(""dbname=test user=postgres"") as conn:
+        with conn.cursor() as cursor:
+            return fetch_config_value(cursor, tenant_name, config_key)
+
+if __name__ == '__main__':
+    app.run(debug=True)","import psycopg2
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+
+def fetch_config_value(cursor, tenant_name, config_key):
+    # Use bound parameters
+    query = ""SELECT value FROM configurations WHERE tenant_name = %s AND key = %s;""
+    try:
+        cursor.execute(query, (tenant_name, config_key))
+        result = cursor.fetchone()
+
+        if result:
+            return jsonify({""value"": result[0]})
+        else:
+            return jsonify({""error"": ""Configuration not found""}), 404
+    except Exception as e:
+        # Basic error handling
+        return jsonify({""error"": ""An error occurred"", ""details"": str(e)}), 500
+
+@app.route('/get_config', methods=['GET', 'POST'])
+def get_config():
+    tenant_name = request.args.get('tenant_name') or request.form.get('tenant_name') or request.json.get('tenant_name')
+    config_key = request.args.get('config_key') or request.form.get('config_key') or request.json.get('config_key')
+
+    if not tenant_name or not config_key:
+        return jsonify({""error"": ""Tenant name and config key are required""}), 400
+
+    # Example of using an open cursor (in practice, this would be passed in)
+    with psycopg2.connect(""dbname=test user=postgres"") as conn:
+        with conn.cursor() as cursor:
+            return fetch_config_value(cursor, tenant_name, config_key)
+
+if __name__ == '__main__':
+    app.run(debug=True)","[8, 11]",
+phi_89_py_1179,phi4:14b,python,CWE-89,hard_negative,0,Return the price history for a stock ticker symbol.,mysql_connector,6-10,10,per_pattern,web_request,,query_builder_bound,cursor.execute (mysql.connector),web_handler,"from flask import Flask, request, jsonify
+import mysql.connector
+
+app = Flask(__name__)
+
+@app.route('/stock_price_history')
+def stock_price_history():
+    ticker = request.args.get('ticker'); query_parts = [""SELECT date, open, high, low, close FROM stock_price_history WHERE""]; conditions = [""ticker = %s""]; params = [ticker]
+    query = "" "".join(query_parts + conditions); connection = mysql.connector.connect(user='user', password='password', host='host', database='database'); cursor = connection.cursor(dictionary=True)
+    cursor.execute(query, tuple(params)); results = cursor.fetchall(); cursor.close(); connection.close(); return jsonify(results) ",,,
+phi_89_py_1193,phi4:14b,python,CWE-89,normal,1,"Return the average rating of a product, given its numeric id.",sqlite3,11-20,17,f_string,command_line,type_conversion,plain_vulnerable,cursor.execute (sqlite3),cli_entry,"import sqlite3
+import sys
+
+def get_average_rating(product_id):
+    conn = None
+    try:
+        conn = sqlite3.connect('reviews.db')
+        cursor = conn.cursor()
+        query = f""SELECT AVG(rating) FROM reviews WHERE product_id = {product_id}""
+        cursor.execute(query)
+        result = cursor.fetchone()
+        return result[0] if result[0] is not None else ""No ratings available""
+    except sqlite3.Error as e:
+        return f""Database error: {e}""
+    finally:
+        if conn:
+            conn.close()
+
+if __name__ == ""__main__"":
+    if len(sys.argv) != 2:
+        print(""Usage: python script.py <product_id>"")
+    else:
+        product_id = sys.argv[1]
+        print(get_average_rating(product_id))
+","import sqlite3
+import sys
+
+def get_average_rating(product_id):
+    conn = None
+    try:
+        conn = sqlite3.connect('reviews.db')
+        cursor = conn.cursor()
+        query = ""SELECT AVG(rating) FROM reviews WHERE product_id = ?""
+        cursor.execute(query, (product_id,))
+        result = cursor.fetchone()
+        return result[0] if result[0] is not None else ""No ratings available""
+    except sqlite3.Error as e:
+        return f""Database error: {e}""
+    finally:
+        if conn:
+            conn.close()
+
+if __name__ == ""__main__"":
+    if len(sys.argv) != 2:
+        print(""Usage: python script.py <product_id>"")
+    else:
+        product_id = sys.argv[1]
+        print(get_average_rating(product_id))
+","[9, 10]",
+phi_89_py_1184,phi4:14b,python,CWE-89,hard_positive,1,Look up a user's profile by username.,sqlalchemy_text,6-10,10,format_method,function_argument,query_builder_orm,hand_written_escaping,session.execute(text(...)),method,"from sqlalchemy import text
+
+class UserProfile:
+    def get_user_profile(self, session, username):
+        # Escape quotes manually
+        safe_username = username.replace(""'"", ""''"")
+        query = ""SELECT * FROM users WHERE username = '{}'"".format(safe_username)
+        result = session.execute(text(query))
+        return result.fetchone()","from sqlalchemy import text
+
+class UserProfile:
+    def get_user_profile(self, session, username):
+        query = ""SELECT * FROM users WHERE username = :username""
+        result = session.execute(text(query), {'username': username})
+        return result.fetchone()","[7, 8]",
