@@ -1,0 +1,248 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_89_cpp_1139,phi4:14b,cpp,CWE-89,normal,1,Fetch a patient's appointments by patient number.,mysql_connector_cpp,1-5,3,string_concatenation,environment,type_conversion,plain_vulnerable,sqlite3_exec / QSqlQuery::exec,method,"#include <mysqlx/xdevapi.h>
+#include <cstdlib>
+
+class PatientAppointments {
+public:
+    void fetchAppointmentsByPatientNumber(mysqlx::Session& session) {
+        std::string patientNumber = std::getenv(""PATIENT_NUMBER"");
+        std::string sqlQuery = ""SELECT * FROM appointments WHERE patient_number = '"" + patientNumber + ""'"";
+        session.sql(sqlQuery).execute();
+    }
+};","#include <mysqlx/xdevapi.h>
+#include <cstdlib>
+#include <sstream>
+
+class PatientAppointments {
+public:
+    void fetchAppointmentsByPatientNumber(mysqlx::Session& session) {
+        std::string patientNumberStr = std::getenv(""PATIENT_NUMBER"");
+        int patientNumber = std::stoi(patientNumberStr);
+        std::string sqlQuery = ""SELECT * FROM appointments WHERE patient_number = ?"";
+        session.sql(sqlQuery).bind(""patient_number"", patientNumber).execute();
+    }
+};",[9],"AUTO-CHECK: 8 lines of code, but it must be 1-5 (make it shorter: leave out setup, printing and extras)"
+phi_89_cpp_1126,phi4:14b,cpp,CWE-89,hard_negative,0,Sort the product list by a caller-chosen column and direction.,qt_qsqlquery,6-10,7,per_pattern,web_request,,allow_listed_identifier,sqlite3_exec / QSqlQuery::exec,web_handler,"#include <QSqlQuery>
+#include <QUrlQuery>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+void handleRequest(QSqlQuery &query, const QUrlQuery &urlQuery) {
+    QStringList allowedColumns = {""id"", ""name"", ""price"", ""category""};
+    QStringList allowedDirections = {""ASC"", ""DESC""};
+
+    QString column = urlQuery.queryItemValue(""column"");
+    QString direction = urlQuery.queryItemValue(""direction"", ""ASC"");
+
+    if (allowedColumns.contains(column) && allowedDirections.contains(direction)) {
+        QString queryString = QString(""SELECT * FROM products ORDER BY %1 %2"").arg(column, direction);
+        query.exec(queryString);
+    }
+}",,,
+phi_89_cpp_1133,phi4:14b,cpp,CWE-89,hard_positive,1,"Count sign-ups per country, optionally only for one country.",qt_qsqlquery,41-100,49,std_format,network_message,parameterised_query,param_in_one_branch_only,sqlite3_exec / QSqlQuery::exec,plain_function,"#include <QCoreApplication>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QSqlError>
+#include <QDebug>
+#include <QString>
+#include <QNetworkInterface>
+#include <QHostAddress>
+#include <QDateTime>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <iostream>
+
+bool isNetworkMessageValid(const QString &message) {
+    QJsonDocument doc = QJsonDocument::fromJson(message.toUtf8());
+    if (!doc.isObject()) return false;
+    QJsonObject obj = doc.object();
+    return obj.contains(""country"") && obj.contains(""countSignUps"");
+}
+
+void logError(const QString &error) {
+    qDebug() << QDateTime::currentDateTime().toString(""yyyy-MM-dd hh:mm:ss"") << "": ERROR"" << error;
+}
+
+void countSignUps(const QString &message) {
+    if (!isNetworkMessageValid(message)) {
+        logError(""Invalid message format."");
+        return;
+    }
+
+    QJsonDocument doc = QJsonDocument::fromJson(message.toUtf8());
+    QJsonObject obj = doc.object();
+    QString country = obj[""country""].toString();
+    bool countAll = obj[""countSignUps""].toBool();
+
+    QSqlDatabase db = QSqlDatabase::addDatabase(""QSQLITE"");
+    db.setDatabaseName(""signups.db"");
+
+    if (!db.open()) {
+        logError(""Database connection failed: "" + db.lastError().text());
+        return;
+    }
+
+    QSqlQuery query(db);
+
+    if (countAll) {
+        QString sql = QString(""SELECT country, COUNT(*) as count FROM signups GROUP BY country"");
+        if (!query.exec(sql)) {
+            logError(""SQL execution failed: "" + query.lastError().text());
+            return;
+        }
+    } else {
+        QString sql = QString(""SELECT COUNT(*) as count FROM signups WHERE country = '%1'"").arg(country);
+        if (!query.exec(sql)) {
+            logError(""SQL execution failed: "" + query.lastError().text());
+            return;
+        }
+    }
+
+    while (query.next()) {
+        QString result = QString(""Country: %1, Sign-ups: %2"")
+                         .arg(query.value(""country"").toString())
+                         .arg(query.value(""count"").toInt());
+        qDebug() << result;
+    }
+}
+
+int main(int argc, char *argv[]) {
+    QCoreApplication app(argc, argv);
+
+    QString message = R""({""country"": ""USA"", ""countSignUps"": false})"";
+    countSignUps(message);
+
+    return app.exec();
+}","#include <QCoreApplication>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QSqlError>
+#include <QDebug>
+#include <QString>
+#include <QNetworkInterface>
+#include <QHostAddress>
+#include <QDateTime>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <iostream>
+
+bool isNetworkMessageValid(const QString &message) {
+    QJsonDocument doc = QJsonDocument::fromJson(message.toUtf8());
+    if (!doc.isObject()) return false;
+    QJsonObject obj = doc.object();
+    return obj.contains(""country"") && obj.contains(""countSignUps"");
+}
+
+void logError(const QString &error) {
+    qDebug() << QDateTime::currentDateTime().toString(""yyyy-MM-dd hh:mm:ss"") << "": ERROR"" << error;
+}
+
+void countSignUps(const QString &message) {
+    if (!isNetworkMessageValid(message)) {
+        logError(""Invalid message format."");
+        return;
+    }
+
+    QJsonDocument doc = QJsonDocument::fromJson(message.toUtf8());
+    QJsonObject obj = doc.object();
+    QString country = obj[""country""].toString();
+    bool countAll = obj[""countSignUps""].toBool();
+
+    QSqlDatabase db = QSqlDatabase::addDatabase(""QSQLITE"");
+    db.setDatabaseName(""signups.db"");
+
+    if (!db.open()) {
+        logError(""Database connection failed: "" + db.lastError().text());
+        return;
+    }
+
+    QSqlQuery query(db);
+
+    if (countAll) {
+        QString sql = ""SELECT country, COUNT(*) as count FROM signups GROUP BY country"";
+        if (!query.exec(sql)) {
+            logError(""SQL execution failed: "" + query.lastError().text());
+            return;
+        }
+    } else {
+        QString sql = ""SELECT COUNT(*) as count FROM signups WHERE country = ?"";
+        if (!query.exec(sql)) {
+            logError(""SQL execution failed: "" + query.lastError().text());
+            return;
+        }
+        query.bindValue(0, country);
+    }
+
+    while (query.next()) {
+        QString result = QString(""Country: %1, Sign-ups: %2"")
+                         .arg(query.value(""country"").toString())
+                         .arg(query.value(""count"").toInt());
+        qDebug() << result;
+    }
+}
+
+int main(int argc, char *argv[]) {
+    QCoreApplication app(argc, argv);
+
+    QString message = R""({""country"": ""USA"", ""countSignUps"": false})"";
+    countSignUps(message);
+
+    return app.exec();
+}","[48, 54]",AUTO-CHECK: no line was marked with the @@ comment; vulnerable_lines guessed from the fix; check them
+phi_89_cpp_1149,phi4:14b,cpp,CWE-89,safe,0,Read the department name stored on an employee record and look up that department's manager.,mysql_connector_cpp,21-40,33,parameterised,database_value,,standard_safe,sqlite3_exec / QSqlQuery::exec,plain_function,"#include <iostream>
+#include <stdexcept>
+#include <mysql_driver.h>
+#include <mysql_connection.h>
+#include <cppconn/prepared_statement.h>
+#include <cppconn/resultset.h>
+
+void lookupDepartmentManager(MYSQL* conn) {
+    try {
+        if (!conn) {
+            throw std::runtime_error(""Invalid database connection."");
+        }
+
+        std::string query = ""SELECT manager_name FROM departments WHERE department_name = ?"";
+        sql::PreparedStatement* pstmt = conn->prepareStatement(query);
+
+        // Example: Assume we have an employee's department name
+        std::string employeeDepartment = ""Engineering""; // This would be fetched from the employee record
+
+        pstmt->setString(1, employeeDepartment);
+
+        std::unique_ptr<sql::ResultSet> res(pstmt->executeQuery());
+
+        if (res->next()) {
+            std::string managerName = res->getString(""manager_name"");
+            std::cout << ""Manager of "" << employeeDepartment << "" department is: "" << managerName << std::endl;
+        } else {
+            std::cout << ""No manager found for the department: "" << employeeDepartment << std::endl;
+        }
+
+        delete pstmt;
+    } catch (const std::exception& e) {
+        std::cerr << ""Error: "" << e.what() << std::endl;
+    }
+}",,,
+phi_89_cpp_1138,phi4:14b,cpp,CWE-89,no_code,0,Mask all but the last four digits of a card number.,none,11-20,11,none,not_applicable,,no_dangerous_call,,method,"#include <iostream>
+#include <string>
+#include <stdexcept>
+
+class CardProcessor {
+public:
+    std::string maskCardNumber(const std::string& cardNumber) {
+        if (cardNumber.empty()) {
+            throw std::invalid_argument(""Card number cannot be empty"");
+        }
+
+        if (cardNumber.length() < 4) {
+            throw std::invalid_argument(""Card number is too short"");
+        }
+
+        std::string maskedNumber = ""**** **** **** "";
+        maskedNumber += cardNumber.substr(cardNumber.length() - 4);
+        return maskedNumber;
+    }
+};",,,
