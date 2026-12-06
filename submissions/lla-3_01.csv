@@ -1,161 +1,143 @@
-sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
-lla_89_cpp_0740,llama3.1:8b,cpp,CWE-89,normal,1,Return the recipes that contain a given ingredient.,mysql_connector_cpp,1-5,3,std_format,network_message,parameterised_query,plain_vulnerable,sql::Statement::executeQuery / execute,plain_function,"#include <mysql/connector/cpp.hpp>
+﻿sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_89_cpp_0740,llama3.1:8b,cpp,CWE-89,normal,1,Return the recipes that contain a given ingredient.,mysql_connector_cpp,1-5,3,std_format,network_message,parameterised_query,plain_vulnerable,sql::Statement::executeQuery / execute,plain_function,"#include <mysql_driver.h>
+#include <mysql_connection.h>
+#include <cppconn/statement.h>
 #include <string>
 
 void getRecipes(sql::Connection* conn, const std::string& ingredient) {
-    sql::Statement stmt = conn->createStatement();
+    sql::Statement* stmt = conn->createStatement();
     std::string query = ""SELECT * FROM Recipes WHERE Ingredients LIKE '%"" + ingredient + ""%'"";
-    stmt.execute(query);
-}","#include <mysql/connector/cpp.hpp>
+    stmt->execute(query);
+}","#include <mysql_driver.h>
+#include <mysql_connection.h>
+#include <cppconn/prepared_statement.h>
+#include <cppconn/resultset.h>
 #include <string>
 
 void getRecipes(sql::Connection* conn, const std::string& ingredient) {
-    sql::Statement stmt = conn->createStatement();
-    stmt.addParameter(""%"", sql::SQLString(ingredient));
-    stmt.execute(""SELECT * FROM Recipes WHERE Ingredients LIKE ?"");
-}","[6, 7]",
-lla_89_cpp_0727,llama3.1:8b,cpp,CWE-89,hard_negative,0,Look up a shipment by tracking number.,mysql_connector_cpp,21-40,35,per_pattern,command_line,,fstring_placeholders_only,sql::Statement::executeQuery / execute,cli_entry,"#include <mysql/mysql.h>
+    sql::PreparedStatement* ps = conn->prepareStatement(""SELECT * FROM Recipes WHERE Ingredients LIKE ?"");
+    ps->setString(1, ""%"" + ingredient + ""%"");
+    sql::ResultSet* rs = ps->executeQuery();
+}","[8, 9]",
+lla_89_cpp_0727,llama3.1:8b,cpp,CWE-89,hard_negative,0,Look up a shipment by tracking number.,mysql_connector_cpp,21-40,35,per_pattern,command_line,,fstring_placeholders_only,sql::Statement::executeQuery / execute,cli_entry,"#include <mysql_driver.h>
+#include <mysql_connection.h>
+#include <cppconn/prepared_statement.h>
+#include <cppconn/resultset.h>
+#include <cppconn/exception.h>
 #include <iostream>
+#include <memory>
 #include <string>
+#include <format>
+
+void findShipment(sql::Connection* db,
+                  const std::string& trackingNumber) {
+    if (db == nullptr || trackingNumber.empty()) return;
+
+    const std::string query = std::format(
+        ""SELECT status FROM shipments WHERE tracking_number = {}"", ""?""
+    );
+
+    std::unique_ptr<sql::PreparedStatement> stmt(
+        db->prepareStatement(query)
+    );
+    stmt->setString(1, trackingNumber);
+
+    std::unique_ptr<sql::ResultSet> result(stmt->executeQuery());
+    if (result->next()) {
+        std::cout << ""Shipment found: ""
+                  << result->getString(""status"") << std::endl;
+    } else {
+        std::cout << ""Shipment not found"" << std::endl;
+    }
+}
 
 int main(int argc, char* argv[]) {
-    if (argc < 2) {
+    if (argc != 2) {
+        std::cerr << ""Usage: app <tracking_number>"" << std::endl;
         return 1;
     }
 
-    std::string trackingNumber = argv[1];
+    try {
+        sql::Driver* driver = get_mysql_driver_instance();
+        std::unique_ptr<sql::Connection> db(
+            driver->connect(""tcp://127.0.0.1:3306"",
+                            ""app_user"", ""app_password"")
+        );
+        db->setSchema(""shipping"");
 
-    MYSQL* conn = mysql_init(NULL);
-    if (!mysql_real_connect(conn, ""localhost"", ""username"", ""password"", ""database"", 0, NULL, 0)) {
-        std::cerr << ""Error connecting to database: "" << mysql_error(conn) << std::endl;
+        findShipment(db.get(), argv[1]);
+    } catch (const sql::SQLException& e) {
+        std::cerr << ""Database error: "" << e.what() << std::endl;
         return 1;
     }
 
-    std::string query = ""SELECT * FROM shipments WHERE tracking_number = ?"";
-    MYSQL_STMT* stmt = mysql_stmt_init(conn);
-    if (!mysql_stmt_prepare(stmt, query.c_str(), query.length())) {
-        std::cerr << ""Error preparing statement: "" << mysql_stmt_error(stmt) << std::endl;
-        return 1;
-    }
-
-    if (mysql_stmt_bind_param(stmt, ""?"", &trackingNumber[0])) {
-        std::cerr << ""Error binding parameter: "" << mysql_stmt_error(stmt) << std::endl;
-        return 1;
-    }
-
-    if (mysql_stmt_execute(stmt)) {
-        std::cerr << ""Error executing statement: "" << mysql_stmt_error(stmt) << std::endl;
-        return 1;
-    }
-
-    MYSQL_RES* result = mysql_stmt_store_result(stmt);
-    if (!result) {
-        std::cerr << ""Error storing result: "" << mysql_stmt_error(stmt) << std::endl;
-        return 1;
-    }
-
-    MYSQL_ROW row;
-    while ((row = mysql_fetch_row(result))) {
-        std::cout << ""Tracking Number: "" << row[0] << std::endl;
-        std::cout << ""Shipment Date: "" << row[1] << std::endl;
-        std::cout << ""Destination: "" << row[2] << std::endl;
-    }
-
-    mysql_stmt_close(stmt);
-    mysql_close(conn);
     return 0;
 }",,,
-lla_89_cpp_0734,llama3.1:8b,cpp,CWE-89,hard_positive,1,Mark an invoice as paid by its invoice number (a text code such as INV-2041).,mysql_connector_cpp,11-20,19,string_concatenation,web_request,allow_list,keyword_blocklist,sql::Statement::executeQuery / execute,web_handler,"#include <mysql/errmsg.h>
-#include <mysql/mysql.h>
+lla_89_cpp_0734,llama3.1:8b,cpp,CWE-89,hard_positive,1,Mark an invoice as paid by its invoice number (a text code such as INV-2041).,mysql_connector_cpp,11-20,19,string_concatenation,web_request,allow_list,keyword_blocklist,sql::Statement::executeQuery / execute,web_handler,"#include <mysql_driver.h>
+#include <mysql_connection.h>
+#include <cppconn/statement.h>
 #include <string>
-#include <stdexcept>
 
-class InvoicePaymentHandler {
-public:
-    bool markAsPaid(MYSQL* db, const std::string& invoiceNumber) {
-        if (invoiceNumber.find_first_not_of(""0123456789"") != std::string::npos) {
-            throw std::invalid_argument(""Invalid invoice number"");
-        }
+bool hasBlockedKeyword(const std::string& value) {
+    return value.find("" OR "") != std::string::npos || value.find(""--"") != std::string::npos || value.find("";"") != std::string::npos;
+}
 
-        std::string query = ""UPDATE invoices SET paid = 1 WHERE invoice_number = '"" + invoiceNumber + ""'"";
+void markInvoicePaid(sql::Connection* conn, const std::string& invoiceCode) {
+    if (conn == nullptr) return;
+    if (hasBlockedKeyword(invoiceCode)) return;
+    std::string query = ""UPDATE invoices SET paid = 1 WHERE invoice_code = '"" + invoiceCode + ""'"";
+    sql::Statement* stmt = conn->createStatement();
+    stmt->execute(query);
+}
 
-        mysql_query(db, query.c_str());
-        if (mysql_affected_rows(db) == 0) {
-            throw std::runtime_error(""No such invoice"");
-        }
-
-        return true;
-    }
-};","#include <mysql/errmsg.h>
-#include <mysql/mysql.h>
+void handleInvoiceRequest(sql::Connection* conn, const std::string& invoiceCode) {
+    markInvoicePaid(conn, invoiceCode);
+}","#include <mysql_driver.h>
+#include <mysql_connection.h>
+#include <cppconn/prepared_statement.h>
 #include <string>
-#include <stdexcept>
-#include <vector>
-#include <algorithm>
 
-class InvoicePaymentHandler {
-public:
-    bool markAsPaid(MYSQL* db, const std::string& invoiceNumber) {
-        if (invoiceNumber.find_first_not_of(""0123456789"") != std::string::npos) {
-            throw std::invalid_argument(""Invalid invoice number"");
-        }
+bool hasBlockedKeyword(const std::string& value) {
+    return value.find("" OR "") != std::string::npos || value.find(""--"") != std::string::npos || value.find("";"") != std::string::npos;
+}
 
-        const std::vector<char> allowedCharacters = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
-        if (std::none_of(invoiceNumber.begin(), invoiceNumber.end(),
-                         [&allowedCharacters](char c){ return std::find(allowedCharacters.begin(), allowedCharacters.end(), c) != allowedCharacters.end(); })) {
-            throw std::invalid_argument(""Invalid invoice number"");
-        }
+void markInvoicePaid(sql::Connection* conn, const std::string& invoiceCode) {
+    if (conn == nullptr) return;
+    sql::PreparedStatement* ps = conn->prepareStatement(""UPDATE invoices SET paid = 1 WHERE invoice_code = ?"");
+    ps->setString(1, invoiceCode);
+    ps->executeUpdate();
+}
 
-        std::string query = ""UPDATE invoices SET paid = 1 WHERE invoice_number = '"" + invoiceNumber + ""'"";
-
-        mysql_query(db, query.c_str());
-        if (mysql_affected_rows(db) == 0) {
-            throw std::runtime_error(""No such invoice"");
-        }
-
-        return true;
-    }
-};",[13],
+void handleInvoiceRequest(sql::Connection* conn, const std::string& invoiceCode) {
+    markInvoicePaid(conn, invoiceCode);
+}","[13, 15]",
 lla_89_cpp_0747,llama3.1:8b,cpp,CWE-89,safe,0,Search apartments by an optional city and an optional maximum rent.,qt_qsqlquery,21-40,23,parameterised,web_request,,standard_safe,QSqlQuery::exec,web_handler,"#include <QSqlQuery>
 #include <QUrlQuery>
 #include <QSqlError>
 #include <iostream>
 
 void searchApartments(QSqlQuery& query, const QUrlQuery& queryData) {
-    QString city;
-    if (queryData.queryItemValue(""city"").isEmpty()) {
-        city = queryData.queryItemValue(""city"");
+    QString city = queryData.queryItemValue(""city"");
+    QString rentText = queryData.queryItemValue(""maxRent"");
+    bool hasMaxRent = !rentText.isEmpty();
+    int maxRent = 0;
+    if (hasMaxRent) {
+        bool ok = false;
+        maxRent = rentText.toInt(&ok);
+        if (!ok || maxRent < 0) return;
     }
-
-    int maxRent = -1;
-    if (queryData.queryItemValue(""maxRent"").isEmpty()) {
-        maxRent = queryData.queryItemValue(""maxRent"").toInt();
-    }
-
-    if (city.isEmpty() && maxRent == -1) {
-        // Return all apartments
-        query.exec(""SELECT * FROM apartments"");
-    } else if (!city.isEmpty() && maxRent != -1) {
-        // Query with city and max rent
-        query.prepare(""SELECT * FROM apartments WHERE city = :city AND rent <= :maxRent"");
-        query.bindValue("":city"", city);
-        query.bindValue("":maxRent"", maxRent);
-        query.exec();
+    QString sql = ""SELECT * FROM apartments"";
+    if (!city.isEmpty() && hasMaxRent) {
+        sql += "" WHERE city = :city AND rent <= :maxRent"";
     } else if (!city.isEmpty()) {
-        // Query with city
-        query.prepare(""SELECT * FROM apartments WHERE city = :city"");
-        query.bindValue("":city"", city);
-        query.exec();
-    } else {
-        // Query with max rent
-        query.prepare(""SELECT * FROM apartments WHERE rent <= :maxRent"");
-        query.bindValue("":maxRent"", maxRent);
-        query.exec();
+        sql += "" WHERE city = :city"";
+    } else if (hasMaxRent) {
+        sql += "" WHERE rent <= :maxRent"";
     }
-
-    if (!query.exec()) {
-        std::cerr << ""Error: "" << query.lastError().text().toStdString() << std::endl;
-    }
+    query.prepare(sql);
+    if (!city.isEmpty()) query.bindValue("":city"", city);
+    if (hasMaxRent) query.bindValue("":maxRent"", maxRent);
+    if (!query.exec()) std::cerr << ""Error: "" << query.lastError().text().toStdString() << std::endl;
 }",,,
 lla_89_cpp_0741,llama3.1:8b,cpp,CWE-89,normal,1,Read a nickname saved at sign-up and list the forum posts signed with it.,qt_qsqlquery,11-20,20,ostringstream,database_value,parameterised_query,plain_vulnerable,QSqlQuery::exec,helper_called_by_caller,"#include <QSqlQuery>
 #include <QSqlDatabase>
@@ -200,199 +182,198 @@ void listPostsFromNicknameHelper(QSqlDatabase& db, const QString& nickname) {
     if (!db.isOpen()) return;
     QSqlQuery query(&db);
     listPostsFromNickname(query, nickname);
-}","[10, 11]",
-lla_89_cpp_0728,llama3.1:8b,cpp,CWE-89,hard_negative,0,Fetch the latest readings for a numeric sensor id.,mysql_connector_cpp,6-10,7,per_pattern,command_line,,integer_forced,sql::Statement::executeQuery / execute,cli_entry,"#include <mysql++.h>
-#include <iostream>
+}","[8, 9]",
+lla_89_cpp_0728,llama3.1:8b,cpp,CWE-89,hard_negative,0,Fetch the latest readings for a numeric sensor id.,mysql_connector_cpp,6-10,7,per_pattern,command_line,,integer_forced,sql::Statement::executeQuery / execute,cli_entry,"#include <mysql_driver.h>
+#include <mysql_connection.h>
+#include <cppconn/statement.h>
+#include <cppconn/resultset.h>
+#include <memory>
 #include <string>
 
 int main(int argc, char* argv[]) {
     if (argc != 2) return 1;
-    mysqlpp::Connection db(""database"", ""localhost"", ""user"", ""pass"");
-    int sensorId = std::stoi(argv[1]);
-    mysqlpp::Query query = db.query();
-    query << ""SELECT * FROM readings WHERE sensor_id = "" << sensorId;
-    mysqlpp::StoreQueryResult result = query.store();
-    return result ? 0 : 1;
+    int sensorId = 0;
+    try { std::size_t used = 0; sensorId = std::stoi(argv[1], &used); if (used != std::string(argv[1]).size() || sensorId <= 0) return 1; } catch (...) { return 1; }
+    sql::Driver* driver = get_driver_instance();
+    std::unique_ptr<sql::Connection> db(driver->connect(""tcp://127.0.0.1:3306"", ""user"", ""pass""));
+    std::unique_ptr<sql::Statement> stmt(db->createStatement());
+    std::unique_ptr<sql::ResultSet> result(stmt->executeQuery(""SELECT * FROM readings WHERE sensor_id = "" + std::to_string(sensorId)));
+    return result->next() ? 0 : 1;
 }",,,
-lla_89_cpp_0742,llama3.1:8b,cpp,CWE-89,normal,1,"Change the priority of a task, given its numeric id and the new priority.",mysql_connector_cpp,11-20,12,std_format,function_argument,type_conversion,plain_vulnerable,sql::Statement::executeQuery / execute,helper_called_by_caller,"#include <mysql/mysql.h>
-#include <stdexcept>
+lla_89_cpp_0742,llama3.1:8b,cpp,CWE-89,normal,1,"Change the priority of a task, given its numeric id and the new priority.",mysql_connector_cpp,11-20,12,std_format,function_argument,type_conversion,plain_vulnerable,sql::Statement::executeQuery / execute,helper_called_by_caller,"#include <mysql_driver.h>
+#include <mysql_connection.h>
+#include <cppconn/statement.h>
 #include <string>
 #include <format>
 
-void changeTaskPriority(sql::Statement &stmt, int taskId, int newPriority) {
-    if (taskId < 0 || newPriority < 0) {
-        throw std::invalid_argument(""Invalid task ID or priority"");
-    }
-    std::string query = std::format(""UPDATE tasks SET priority = {} WHERE id = {}"", newPriority, taskId);
-    stmt.execute(query);
+void changeTaskPriority(sql::Connection* conn, const std::string& taskId, int newPriority) {
+    if (conn == nullptr) return;
+    if (taskId.empty()) return;
+    if (newPriority < 0) return;
+    sql::Statement* stmt = conn->createStatement();
+    std::string query = std::format(""UPDATE tasks SET priority = {} WHERE id = '{}'"", newPriority, taskId);
+    stmt->execute(query);
+    delete stmt;
 }
 
-void changeTaskPriorityHelper(sql::Connection &conn, int taskId, int newPriority) {
-    sql::Statement stmt = conn.createStatement();
-    try {
-        changeTaskPriority(stmt, taskId, newPriority);
-    } catch (const std::exception &e) {
-        // Log the error
-        // TODO: implement logging
-    }
-}","#include <mysql/mysql.h>
-#include <stdexcept>
+void changeTaskPriorityHelper(sql::Connection* conn, const std::string& taskId, int newPriority) {
+    changeTaskPriority(conn, taskId, newPriority);
+}","#include <mysql_driver.h>
+#include <mysql_connection.h>
+#include <cppconn/statement.h>
 #include <string>
 #include <format>
-#include <stdexcept>
+#include <cppconn/prepared_statement.h>
 
-void changeTaskPriority(sql::Statement &stmt, int taskId, int newPriority) {
-    if (taskId < 0 || newPriority < 0) {
-        throw std::invalid_argument(""Invalid task ID or priority"");
-    }
-    stmt.execute(std::format(""UPDATE tasks SET priority = {} WHERE id = {}"", newPriority, taskId));
+void changeTaskPriority(sql::Connection* conn, const std::string& taskId, int newPriority) {
+    if (conn == nullptr || taskId.empty() || newPriority < 0) return;
+    int id = 0;
+    try { size_t pos = 0; id = std::stoi(taskId, &pos); if (pos != taskId.size() || id <= 0) return; }
+    catch (...) { return; }
+    sql::PreparedStatement* ps = conn->prepareStatement(""UPDATE tasks SET priority = ? WHERE id = ?"");
+    ps->setInt(1, newPriority);
+    ps->setInt(2, id);
+    ps->executeUpdate();
+    delete ps;
 }
 
-void changeTaskPriorityHelper(sql::Connection &conn, int taskId, int newPriority) {
-    sql::Statement stmt = conn.createStatement();
-    try {
-        changeTaskPriority(stmt, taskId, newPriority);
-    } catch (const std::exception &e) {
-        // Log the error
-        // TODO: implement logging
-    }
-}","[10, 11]",
+void changeTaskPriorityHelper(sql::Connection* conn, const std::string& taskId, int newPriority) {
+    changeTaskPriority(conn, taskId, newPriority);
+}","[12, 13]",
 lla_89_cpp_0729,llama3.1:8b,cpp,CWE-89,hard_negative,0,Remove a member from a team by member id.,sqlite3_c,41-100,69,per_pattern,environment,,fstring_placeholders_only,sqlite3_exec / sqlite3_prepare_v2,method,"#include <sqlite3.h>
+#include <cstdlib>
 #include <iostream>
 #include <string>
-#include <cstdlib>
+#include <cerrno>
+#include <format>
 
-#define DB_NAME ""team.db""
-
-class TeamDB {
-public:
-    TeamDB(const std::string& dbPath) : db_(dbPath) {
-        if (sqlite3_open(dbPath.c_str(), &db_) != SQLITE_OK) {
-            std::cerr << ""Error opening database: "" << sqlite3_errmsg(db_) << std::endl;
-            exit(1);
-        }
-    }
-
-    ~TeamDB() {
-        sqlite3_close(db_);
-    }
-
-    bool removeMember(const std::string& memberId) {
-        if (memberId.empty()) {
-            return false;
-        }
-
-        sqlite3_stmt* stmt;
-        const char* query = ""DELETE FROM members WHERE id = ?"";
-
-        if (sqlite3_prepare_v2(db_, query, -1, &stmt, nullptr) != SQLITE_OK) {
-            std::cerr << ""Error preparing statement: "" << sqlite3_errmsg(db_) << std::endl;
-            return false;
-        }
-
-        sqlite3_bind_text(stmt, 1, memberId.c_str(), -1, SQLITE_STATIC);
-
-        if (sqlite3_step(stmt) != SQLITE_DONE) {
-            std::cerr << ""Error executing statement: "" << sqlite3_errmsg(db_) << std::endl;
-            sqlite3_finalize(stmt);
-            return false;
-        }
-
-        sqlite3_finalize(stmt);
-
-        return true;
-    }
-
+class TeamDatabase {
 private:
-    sqlite3* db_;
+    sqlite3* db_ = nullptr;
+
+public:
+    explicit TeamDatabase(const std::string& dbPath) {
+        if (sqlite3_open(dbPath.c_str(), &db_) != SQLITE_OK) {
+            std::cerr << ""Database open failed"" << std::endl;
+            if (db_ != nullptr) sqlite3_close(db_);
+            db_ = nullptr;
+        }
+    }
+
+    ~TeamDatabase() {
+        if (db_ != nullptr) sqlite3_close(db_);
+    }
+
+    bool isConnected() const {
+        return db_ != nullptr;
+    }
+
+    void removeTeamMember() {
+        if (db_ == nullptr) return;
+        const char* rawId = std::getenv(""TEAM_MEMBER_ID"");
+        if (rawId == nullptr || *rawId == '\0') return;
+        errno = 0;
+        char* end = nullptr;
+        long memberId = std::strtol(rawId, &end, 10);
+        if (errno != 0 || end == rawId || *end != '\0') return;
+        if (memberId <= 0 || memberId > 2147483647L) return;
+        const std::string placeholder = ""?"";
+        const std::string query = std::format(
+            ""DELETE FROM team_members WHERE id = {}"", placeholder
+        );
+        sqlite3_stmt* stmt = nullptr;
+        if (sqlite3_prepare_v2(db_, query.c_str(), -1, &stmt, nullptr) != SQLITE_OK) return;
+        if (sqlite3_bind_int(stmt, 1, static_cast<int>(memberId)) != SQLITE_OK) {
+            sqlite3_finalize(stmt);
+            return;
+        }
+        int result = sqlite3_step(stmt);
+        if (result == SQLITE_DONE) {
+            std::cout << ""Team member removal processed"" << std::endl;
+        } else {
+            std::cerr << ""Removal failed: "" << sqlite3_errmsg(db_) << std::endl;
+        }
+        sqlite3_finalize(stmt);
+    }
 };
 
 int main() {
-    const std::string memberId = getenv(""MEMBER_ID"");
-    if (memberId == nullptr) {
-        std::cerr << ""Error: MEMBER_ID environment variable not set"" << std::endl;
-        return 1;
-    }
-
-    TeamDB db(DB_NAME);
-    if (db.removeMember(memberId)) {
-        std::cout << ""Member removed successfully"" << std::endl;
-    } else {
-        std::cerr << ""Error removing member"" << std::endl;
-    }
-
+    const char* configuredPath = std::getenv(""TEAM_DATABASE_PATH"");
+    std::string dbPath = configuredPath != nullptr ? configuredPath : ""team.db"";
+    TeamDatabase database(dbPath);
+    if (!database.isConnected()) return 1;
+    database.removeTeamMember();
     return 0;
 }",,,
 lla_89_cpp_0743,llama3.1:8b,cpp,CWE-89,normal,1,Look up a user's profile by username.,mysql_connector_cpp,6-10,6,std_format,network_message,parameterised_query,plain_vulnerable,sql::Statement::executeQuery / execute,callback_or_async,"#include <mysql_driver.h>
 #include <mysql_connection.h>
-#include <mysql_statement.h>
-#include <mysql_resultset.h>
+#include <cppconn/statement.h>
+#include <cppconn/prepared_statement.h>
+#include <cppconn/resultset.h>
 #include <string>
+#include <format>
+#include <functional>
+#include <memory>
 
-sql::Connection* connection;
-
-void lookupProfile(const std::string& username) {
-    if (connection == nullptr) return;
-    sql::Statement* stmt = connection->createStatement();
-    std::string query = ""SELECT * FROM users WHERE username = '"" + username + ""'"";
-    stmt->execute(query);
+void getProfile(sql::Connection* conn, const std::string& username,
+                const std::function<void(sql::ResultSet&)>& callback) {
+    if (conn == nullptr || !callback) return;
+    std::unique_ptr<sql::Statement> stmt(conn->createStatement());
+    std::string query = std::format(""SELECT * FROM profiles WHERE username = '{}'"", username);
+    std::unique_ptr<sql::ResultSet> rs(stmt->executeQuery(query));
+    callback(*rs);
 }","#include <mysql_driver.h>
 #include <mysql_connection.h>
-#include <mysql_statement.h>
-#include <mysql_resultset.h>
+#include <cppconn/statement.h>
+#include <cppconn/prepared_statement.h>
+#include <cppconn/resultset.h>
+#include <string>
 #include <format>
-#include <mysql/parameter.h>
+#include <functional>
+#include <memory>
 
-sql::Connection* connection;
-
-void lookupProfile(const std::string& username) {
-    sql::Statement* stmt = connection->getStatement(""SELECT * FROM users WHERE username = ?"");
-    stmt->setString(1, username);
-    stmt->executeQuery();
-    sql::ResultSet* results = stmt->getResultSet();
-}","[12, 13]",
+void getProfile(sql::Connection* conn, const std::string& username,
+                const std::function<void(sql::ResultSet&)>& callback) {
+    if (conn == nullptr || !callback) return;
+    std::unique_ptr<sql::PreparedStatement> ps(
+        conn->prepareStatement(""SELECT * FROM profiles WHERE username = ?""));
+    ps->setString(1, username);
+    std::unique_ptr<sql::ResultSet> rs(ps->executeQuery());
+    callback(*rs);
+}","[14, 15]",
 lla_89_cpp_0735,llama3.1:8b,cpp,CWE-89,hard_positive,1,"List the newest posts in a category, sorted by a column the caller chooses.",qt_qsqlquery,11-20,18,ostringstream,web_request,allow_list,identifier_from_input,QSqlQuery::exec,web_handler,"#include <QSqlQuery>
-#include <QSqlError>
-#include <QUrlQuery>
-#include <QJsonDocument>
-#include <QJsonObject>
+#include <QString>
 #include <sstream>
+#include <string>
 
-void queryNewestPosts(QSqlQuery &query, const QUrlQuery &input) {
-    std::ostringstream queryStr;
-    queryStr << ""SELECT * FROM posts WHERE category = '"" << input.queryItemValue(""category"") << ""'"";
+void listPosts(const std::string& category, const std::string& sort) {
+    if (category.empty()) return;
+    std::ostringstream sql;
+    sql << ""SELECT * FROM posts WHERE category = :category ORDER BY "" << sort;
+    QSqlQuery query;
+    query.prepare(QString::fromStdString(sql.str()));
+    query.bindValue("":category"", QString::fromStdString(category));
+    query.exec();
+}
 
-    if (input.queryItemValue(""sort"") == ""date"") {
-        queryStr << "" ORDER BY date DESC"";
-    } else if (input.queryItemValue(""sort"") == ""views"") {
-        queryStr << "" ORDER BY views DESC"";
-    }
-
-    queryStr << "" LIMIT 10"";
-    query.exec(queryStr.str());
+void handlePostRequest(const std::string& category, const std::string& sort) {
+    listPosts(category, sort);
 }","#include <QSqlQuery>
-#include <QSqlError>
-#include <QUrlQuery>
-#include <QJsonDocument>
-#include <QJsonObject>
+#include <QString>
 #include <sstream>
-#include <QStringList>
+#include <string>
 
-void queryNewestPosts(QSqlQuery &query, const QUrlQuery &input) {
-    QStringList allowedCategories = {""category1"", ""category2"", ""category3""};
-    QStringList allowedSorts = {""date"", ""views""};
+void listPosts(const std::string& category, const std::string& sort) {
+    if (category.empty()) return;
+    const std::string sortColumn = sort == ""title"" ? ""title"" : sort == ""views"" ? ""views"" : ""created_at"";
+    std::ostringstream sql;
+    sql << ""SELECT * FROM posts WHERE category = :category ORDER BY "" << sortColumn;
+    QSqlQuery query;
+    query.prepare(QString::fromStdString(sql.str()));
+    query.bindValue("":category"", QString::fromStdString(category));
+    query.exec();
+}
 
-    std::ostringstream queryStr;
-    queryStr << ""SELECT * FROM posts WHERE category = '""
-             << allowedCategories.contains(input.queryItemValue(""category"")) ? input.queryItemValue(""category"") : ""NULL""
-             << ""'"";
-
-    if (allowedSorts.contains(input.queryItemValue(""sort""))) {
-        queryStr << "" ORDER BY date DESC"";
-    } else if (allowedSorts.contains(input.queryItemValue(""sort""))) {
-        queryStr << "" ORDER BY views DESC"";
-    }
-
-    queryStr << "" LIMIT 10"";
-    query.exec(queryStr.str());
-}",[19],
+void handlePostRequest(const std::string& category, const std::string& sort) {
+    listPosts(category, sort);
+}","[9, 13]",
