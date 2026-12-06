@@ -1,15 +1,14 @@
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
-lla_89_c_0724,llama3.1:8b,c,CWE-89,safe,0,Mark a list of messages as read.,libpq,6-10,10,parameterised,file_content,,standard_safe,PQexec,callback_or_async,"#include <libpq/libpq.h>
+lla_89_c_0724,llama3.1:8b,c,CWE-89,safe,0,Mark a list of messages as read.,libpq,6-10,10,parameterised,file_content,,standard_safe,PQexec,callback_or_async,"#include <libpq-fe.h>
 #include <stdio.h>
 
 void mark_read(PGconn *conn, char **messages) {
-    const int num_messages = 1; // arbitrary limit for this example
-    for (int i = 0; i < num_messages; i++) {
-        const char *message_id = messages[i];
-        PGresult *res = PQexec(conn, ""UPDATE messages SET read = true WHERE id = $1"");
-        if (!PQresultStatus(res)) {
+    for (int i = 0; messages[i] != NULL; i++) {
+        const char *paramValues[1] = {messages[i]};
+        PGresult *res = PQexecParams(conn, ""UPDATE messages SET read = true WHERE id = $1"", 1, NULL, paramValues, NULL, NULL, 0);
+        if (!res || PQresultStatus(res) != PGRES_COMMAND_OK)
             fprintf(stderr, ""Error marking message as read\n"");
-        }
+        if (res) PQclear(res);
     }
 }",,,
 lla_89_c_0713,llama3.1:8b,c,CWE-89,no_code,0,Convert a price in cents to a display string.,none,21-40,34,none,not_applicable,,no_dangerous_call,,method,"#include <stdio.h>
@@ -28,37 +27,36 @@ char* price_to_display(Context *ctx, int price_in_cents) {
         return NULL;
     }
 
-    char price_str[32];
-    sprintf(price_str, ""%d"", price_in_cents);
-
     int dollars = price_in_cents / 100;
     int cents = price_in_cents % 100;
+    char *display_price = malloc(32 * sizeof(char));
 
-    if (dollars == 0) {
-        return strdup(""$0.00"");
-    } else if (dollars == 1) {
-        return strdup($""$%d.%02d"", dollars, cents);
-    } else {
-        char* display_price = malloc(32 * sizeof(char));
-        sprintf(display_price, ""$%d.%02d"", dollars, cents);
-        return display_price;
+    if (display_price == NULL) {
+        return NULL;
     }
+
+    int result = snprintf(display_price, 32, ""$%d.%02d"", dollars, cents);
+
+    if (result < 0 || result >= 32) {
+        free(display_price);
+        return NULL;
+    }
+
+    return display_price;
 }",,,
 lla_89_c_0705,llama3.1:8b,c,CWE-89,hard_negative,0,Return the values of one statistics column chosen by the caller.,libpq,6-10,7,per_pattern,function_argument,,allow_listed_identifier,PQexec,helper_called_by_caller,"#include <libpq-fe.h>
-#include <stdio.h>
+#include <string.h>
 
 #define STATISTICS_TABLE ""statistics""
 #define STATISTICS_COLUMN ""value""
 
 PGresult *get_statistics(PGconn *db, const char *column) {
-    PGresult *res; res = PQexecPrepared(db, ""SELECT $1 FROM $2"");
-    if (PQresultStatus(res) != PGRES_TUPLES_OK)  return NULL;
+    if (!column || strcmp(column, STATISTICS_COLUMN) != 0) return NULL;
+    PGresult *res = PQexec(db, ""SELECT value FROM statistics"");
+    if (!res || PQresultStatus(res) != PGRES_TUPLES_OK) { if (res) PQclear(res); return NULL; }
     return res;
 }
-
-PGresult *get_statistics_column(PGconn *db, const char *column_name) {
-    if (strcmp(column_name, STATISTICS_COLUMN) == 0) return get_statistics(db, STATISTICS_TABLE); else return NULL;
-}",,,
+PGresult *get_statistics_column(PGconn *db, const char *column_name) { return get_statistics(db, column_name); }",,,
 lla_89_c_0719,llama3.1:8b,c,CWE-89,normal,1,Archive messages older than a given number of days.,mysql_c,41-100,47,snprintf,web_request,type_conversion,plain_vulnerable,mysql_query,web_handler,"#include <mysql/mysql.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -182,42 +180,45 @@ int main() {
 }","[26,28]",
 lla_89_c_0706,llama3.1:8b,c,CWE-89,hard_negative,0,Count how many tickets have a given status.,sqlite3_c,21-40,23,per_pattern,database_value,,query_builder_bound,sqlite3_exec / sqlite3_prepare_v2,web_handler,"#include <sqlite3.h>
 #include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
 
-static int statusCountCallback(void *data, int argc, char **argv, char **azColName) {
-    *(int *)data = atoi(argv[0]);
-    return 0;
-}
-
-static void countStatus(sqlite3_stmt *stmt, const char *status) {
-    sqlite3_bind_text(stmt, 1, status, -1, SQLITE_STATIC);
-    int count = 0;
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        count++;
+static int countStatus(sqlite3_stmt *stmt, const char *status, int *count) {
+    if (sqlite3_bind_text(stmt, 1, status, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
+        return SQLITE_ERROR;
     }
-    sqlite3_finalize(stmt);
+    int rc = sqlite3_step(stmt);
+    if (rc == SQLITE_ROW) {
+        *count = sqlite3_column_int(stmt, 0);
+        return SQLITE_OK;
+    }
+    return rc;
 }
 
-static void queryStatus(sqlite3_stmt **stmt, sqlite3 *db, const char *table, const char *status) {
-    const char *query = ""SELECT COUNT(*) FROM %s WHERE status = ?"";
-    int rc = sqlite3_prepare_v2(db, query, -1, stmt, 0);
+static int queryStatus(sqlite3_stmt **stmt, sqlite3 *db, const char *table) {
+    if (table == NULL) return SQLITE_ERROR;
+    if (strcmp(table, ""tickets"") != 0) return SQLITE_ERROR;
+    const char *query = ""SELECT COUNT(*) FROM tickets WHERE status = ?"";
+    int rc = sqlite3_prepare_v2(db, query, -1, stmt, NULL);
     if (rc != SQLITE_OK) {
-        return;
+        *stmt = NULL;
+        return rc;
     }
-    countStatus(*stmt, status);
+    return SQLITE_OK;
 }
 
 void get_status_count(sqlite3 *db, const char *table, const char *status, int *count) {
     sqlite3_stmt *stmt = NULL;
-    queryStatus(&stmt, db, table, status);
-    if (stmt != NULL && sqlite3_step(stmt) == SQLITE_ROW) {
-        *count = atoi(sqlite3_column_text(stmt, 0));
-    }
-    if (stmt != NULL) {
-        sqlite3_finalize(stmt);
-    }
+    if (count == NULL) return;
+    *count = 0;
+    if (queryStatus(&stmt, db, table) != SQLITE_OK) return;
+    if (stmt == NULL) return;
+    countStatus(stmt, status, count);
+    sqlite3_finalize(stmt);
 }",,,
 lla_89_c_0720,llama3.1:8b,c,CWE-89,normal,1,"Return one page of results, given a limit and an offset.",mysql_c,21-40,31,strcat,web_request,type_conversion,plain_vulnerable,mysql_query,web_handler,"#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include ""mysql.h""
 
 static int get_page_size(const char *query_string) {
@@ -228,29 +229,24 @@ static int get_page_size(const char *query_string) {
     return page_size ? atoi(page_size) : 10;
 }
 
-void get_row(MYSQL *conn, MYSQL_RES **result_ptr, int limit, int offset) {
+void get_row(MYSQL *conn, MYSQL_RES **result_ptr, const char *limit, const char *offset) {
     char sql[1024];
-    char *limit_str = malloc(32);
-    char *offset_str = malloc(32);
-    sprintf(limit_str, ""%d"", limit);
-    sprintf(offset_str, ""%d"", offset);
-
     snprintf(sql, sizeof(sql), ""SELECT * FROM table WHERE 1=1"");
-    strcat(sql, "" AND column LIKE '%s'"", limit_str);
-    strcat(sql, "" LIMIT %s OFFSET %s"", limit_str, offset_str);
-    mysql_query(conn, sql);
-
-    if (mysql_store_result(conn) == NULL) {
-        fprintf(stderr, ""Error: %d\n"", mysql_errno(conn));
-    } else {
-        *result_ptr = mysql_store_result(conn);
+    snprintf(sql + strlen(sql), sizeof(sql) - strlen(sql), "" LIMIT %s OFFSET %s"", limit, offset);
+    int query_status = mysql_query(conn, sql);
+    if (query_status != 0) {
+        fprintf(stderr, ""Query error: %d\n"", mysql_errno(conn));
+        *result_ptr = NULL;
+        return;
     }
-    free(limit_str);
-    free(offset_str);
+    *result_ptr = mysql_store_result(conn);
+    if (*result_ptr == NULL) {
+        fprintf(stderr, ""Error: %d\n"", mysql_errno(conn));
+    }
 }","#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include ""mysql.h""
-#include ""string.h""
 
 static int get_page_size(const char *query_string) {
     const char *page_size = getenv(""PAGE_SIZE"");
@@ -260,21 +256,20 @@ static int get_page_size(const char *query_string) {
     return page_size ? atoi(page_size) : 10;
 }
 
-void get_row(MYSQL *conn, MYSQL_RES **result_ptr, int limit, int offset) {
+void get_row(MYSQL *conn, MYSQL_RES **result_ptr, const char *limit, const char *offset) {
     char sql[1024];
-    char limit_str[32], offset_str[32];
-
-    sprintf(limit_str, ""%d"", limit);
-    sprintf(offset_str, ""%d"", offset);
+    int limit_value = atoi(limit);
+    int offset_value = atoi(offset);
 
     snprintf(sql, sizeof(sql), ""SELECT * FROM table WHERE 1=1"");
-    snprintf(sql + strlen(sql), sizeof(sql) - strlen(sql), "" AND column LIKE '%d' LIMIT %d OFFSET %d"", limit, limit, offset);
+    snprintf(sql + strlen(sql), sizeof(sql) - strlen(sql), "" LIMIT %d OFFSET %d"", limit_value, offset_value);
     mysql_query(conn, sql);
 
-    if ((*result_ptr = mysql_store_result(conn)) == NULL) {
+    *result_ptr = mysql_store_result(conn);
+    if (*result_ptr == NULL) {
         fprintf(stderr, ""Error: %d\n"", mysql_errno(conn));
     }
-}","[20, 21, 22, 23]",
+}","[17,18]",
 lla_89_c_0711,llama3.1:8b,c,CWE-89,hard_positive,1,Find customers whose phone number starts with a prefix.,sqlite3_c,41-100,53,sprintf,environment,parameterised_query,hand_written_escaping,sqlite3_exec / sqlite3_prepare_v2,plain_function,"#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -289,6 +284,7 @@ const char* env_var_name = ""PHONE_PREFIX"";
 int get_customer_count(sqlite3* db) {
     const int max_prefix_length = 20;
     char prefix[max_prefix_length + 1];
+    char escaped_prefix[2 * MAX_PHONE_LENGTH + 1];
     char query[256];
 
     if (getenv(env_var_name) == NULL || strlen(getenv(env_var_name)) >= MAX_PHONE_LENGTH) {
@@ -297,7 +293,13 @@ int get_customer_count(sqlite3* db) {
     }
 
     strcpy(prefix, getenv(env_var_name));
-    sprintf(query, ""SELECT COUNT(*) FROM customers WHERE phone LIKE '%s%%'"", prefix);
+    int j = 0;
+    for (int i = 0; prefix[i] != '\0'; i++) {
+        if (prefix[i] == '\'') escaped_prefix[j++] = '\'';
+        escaped_prefix[j++] = prefix[i];
+    }
+    escaped_prefix[j] = '\0';
+    sprintf(query, ""SELECT COUNT(*) FROM customers WHERE phone LIKE '%s%%'"", escaped_prefix);
 
     sqlite3_stmt* stmt;
     if (sqlite3_prepare_v2(db, query, -1, &stmt, NULL) != SQLITE_OK) {
@@ -316,12 +318,10 @@ int get_customer_count(sqlite3* db) {
     }
 
     sqlite3_finalize(stmt);
-
     return count;
 }
 
 void init_db(sqlite3** db, const char* database_path) {
-    // Initialize SQLite database
     int rc = sqlite3_open(database_path, db);
     if (rc != SQLITE_OK) {
         LOG_ERROR(""Cannot open database: %s"", sqlite3_errmsg(*db));
@@ -354,8 +354,8 @@ const char* env_var_name = ""PHONE_PREFIX"";
 
 int get_customer_count(sqlite3* db) {
     const int max_prefix_length = 20;
-    char prefix[max_prefix_length + 1];
-    sqlite3_stmt* stmt;
+    char prefix[max_prefix_length + 2];
+    char query[256];
 
     if (getenv(env_var_name) == NULL || strlen(getenv(env_var_name)) >= MAX_PHONE_LENGTH) {
         LOG_ERROR(""Invalid or missing '%s' environment variable."", env_var_name);
@@ -363,14 +363,14 @@ int get_customer_count(sqlite3* db) {
     }
 
     strcpy(prefix, getenv(env_var_name));
+    strcpy(query, ""SELECT COUNT(*) FROM customers WHERE phone LIKE ?"");
 
-    sqlite3_prepare_v2(db, ""SELECT COUNT(*) FROM customers WHERE phone LIKE ?"", -1, &stmt, NULL);
-
-    if (sqlite3_bind_text(stmt, 1, prefix, strlen(prefix), SQLITE_STATIC) != SQLITE_OK) {
-        LOG_ERROR(""Failed to bind parameter: %s"", sqlite3_errmsg(db));
+    sqlite3_stmt* stmt;
+    if (sqlite3_prepare_v2(db, query, -1, &stmt, NULL) != SQLITE_OK) {
+        LOG_ERROR(""Failed to prepare SQL statement: %s"", sqlite3_errmsg(db));
         return -1;
     }
-
+    strcat(prefix, ""%""); sqlite3_bind_text(stmt, 1, prefix, -1, SQLITE_TRANSIENT);
     int count = 0;
     while (sqlite3_step(stmt) == SQLITE_ROW) {
         count = sqlite3_column_int(stmt, 0);
@@ -382,12 +382,10 @@ int get_customer_count(sqlite3* db) {
     }
 
     sqlite3_finalize(stmt);
-
     return count;
 }
 
 void init_db(sqlite3** db, const char* database_path) {
-    // Initialize SQLite database
     int rc = sqlite3_open(database_path, db);
     if (rc != SQLITE_OK) {
         LOG_ERROR(""Cannot open database: %s"", sqlite3_errmsg(*db));
@@ -407,7 +405,7 @@ int main() {
 
     sqlite3_close(db);
     return 0;
-}",[23],
+}","[30,33]",
 lla_89_c_0725,llama3.1:8b,c,CWE-89,safe,0,Remove a member from a team by member id.,sqlite3_c,11-20,18,parameterised,web_request,,standard_safe,sqlite3_exec / sqlite3_prepare_v2,callback_or_async,"#include <sqlite3.h>
 #include <string.h>
 
@@ -428,17 +426,26 @@ void remove_member(sqlite3* db, int team_id, int member_id) {
 }",,,
 lla_89_c_0707,llama3.1:8b,c,CWE-89,hard_negative,0,Fetch the latest readings for a numeric sensor id.,libpq,21-40,35,per_pattern,environment,,integer_forced,PQexec,helper_called_by_caller,"#include <libpq-fe.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 #define SENSOR_TABLE ""sensor_readings""
 
 PGresult *fetch_latest_reading(PGconn *conn, char *sensor_id) {
     int sensor_id_int = atoi(sensor_id);
-    const char *query = ""SELECT value FROM "" SENSOR_TABLE "" WHERE sensor_id = $1 ORDER BY timestamp DESC LIMIT 1"";
+    char query[256];
     PGresult *res;
 
-    res = PQexecParams(conn, query, 1, NULL, &sensor_id_int, NULL, NULL, 0);
+    snprintf(query, sizeof(query),
+             ""SELECT value FROM "" SENSOR_TABLE
+             "" WHERE sensor_id = %d ORDER BY timestamp DESC LIMIT 1"",
+             sensor_id_int);
 
-    if (PQresultStatus(res) != PGRES_TUPLES_OK) {
+    res = PQexec(conn, query);
+
+    if (res == NULL || PQresultStatus(res) != PGRES_TUPLES_OK) {
+        if (res != NULL) {
+            PQclear(res);
+        }
         return NULL;
     }
 
@@ -447,16 +454,21 @@ PGresult *fetch_latest_reading(PGconn *conn, char *sensor_id) {
 
 void get_latest_reading(PGconn *conn) {
     char *sensor_id = getenv(""SENSOR_ID"");
-    if (!sensor_id) {
-        sensor_id = ""1""; // Default to first sensor
+
+    if (sensor_id == NULL) {
+        sensor_id = ""1"";
     }
+
     PGresult *res = fetch_latest_reading(conn, sensor_id);
-    if (res) {
+
+    if (res != NULL) {
         int num_tuples = PQntuples(res);
+
         if (num_tuples == 1) {
-            double value = PQgetvalue(res, 0, 0);
+            double value = atof(PQgetvalue(res, 0, 0));
             printf(""Latest reading: %f\n"", value);
         }
+
         PQclear(res);
     }
 }",,,
@@ -478,22 +490,22 @@ void get_manager(context* ctx, char* record) {
     mysql_query(ctx->conn, sql);
 }","#include <mysql/mysql.h>
 #include <stdlib.h>
+#include <string.h>
 
 typedef struct {
     MYSQL* conn;
 } context;
 
 void get_manager(context* ctx, char* record) {
-    // Get department name from employee record
     char* dep_name = strtok(record, "","");
     if (dep_name == NULL) return;
 
-    // Build SQL query to look up manager of department
     MYSQL_STMT* stmt;
     stmt = mysql_stmt_init(ctx->conn);
     const char* sql = ""SELECT manager FROM departments WHERE name = ?"";
     if (!mysql_stmt_prepare(stmt, sql, strlen(sql))) {
-        mysql_stmt_bind_param(stmt, ""?"", dep_name);
-        mysql_stmt_execute(stmt);
+        MYSQL_BIND bind[1] = {{0}};
+        bind[0].buffer_type = MYSQL_TYPE_STRING; bind[0].buffer = dep_name; bind[0].buffer_length = strlen(dep_name);
+        mysql_stmt_bind_param(stmt, bind); mysql_stmt_execute(stmt);
     }
 }","[15 ,16]",
