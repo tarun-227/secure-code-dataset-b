@@ -1,15 +1,20 @@
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
-dsk_89_c_0314,deepseek-coder-v2:16b,c,CWE-89,normal,1,"Return one page of results, given a limit and an offset.",libpq,1-5,5,snprintf,environment,parameterised_query,plain_vulnerable,PQexec,method,"#include <stdlib.h>
-#include <libpq/libpq.h>
+dsk_89_c_0314,deepseek-coder-v2:16b,c,CWE-89,normal,1,"Return one page of results, given a limit and an offset.",libpq,1-5,5,snprintf,environment,parameterised_query,plain_vulnerable,PQexec,method,"#include <libpq-fe.h>
+#include <stdlib.h>
+#include <stdio.h>
 
 void fetch_page(PGconn *conn) { const char *limit = getenv(""LIMIT""), *offset = getenv(""OFFSET"");
     char query[100];
-    snprintf(query, sizeof(query), ""SELECT * FROM table LIMIT %s OFFSET %s"", limit, offset); // @ @
-    PQexec(conn, query); // @ @
-}","void fetch_page(PGconn *conn) { const char *limit = getenv(""LIMIT""), *offset = getenv(""OFFSET"");
-static const char *query = ""SELECT * FROM your_table LIMIT $1 OFFSET $2"";
-const char *paramValues[2] = {limit, offset};
-PQexecParams(conn, query, 2, NULL, paramValues, NULL, 0);
+    snprintf(query, sizeof(query), ""SELECT * FROM table LIMIT %s OFFSET %s"", limit, offset);
+    PQexec(conn, query);
+}","#include <libpq-fe.h>
+#include <stdlib.h>
+#include <stdio.h>
+
+void fetch_page(PGconn *conn) { const char *limit = getenv(""LIMIT""), *offset = getenv(""OFFSET"");
+    static const char *query = ""SELECT * FROM table LIMIT $1 OFFSET $2"";
+    const char *paramValues[2] = {limit, offset};
+    PQexecParams(conn, query, 2, NULL, paramValues, NULL, NULL, 0);
 }","[6, 7]",
 dsk_89_c_0301,deepseek-coder-v2:16b,c,CWE-89,hard_negative,0,Look up a session record by session token.,sqlite3_c,21-40,37,per_pattern,database_value,,fstring_placeholders_only,sqlite3_exec / sqlite3_prepare_v2,web_handler,"#include <sqlite3.h>
 #include <stdio.h>
@@ -45,7 +50,10 @@ void fetch_config_value(MYSQL *conn, const char *tenant_name, const char *key) {
     strcat(query, escaped[0]); strcat(query, ""' AND `key` = '"");
     strcat(query, escaped[1]); strcat(query, ""';"");
     mysql_query(conn, query);
-}","void fetch_config_value(MYSQL *conn, const char *tenant_name, const char *key) {
+}","#include <mysql.h>
+#include <string.h>
+
+void fetch_config_value(MYSQL *conn, const char *tenant_name, const char *key) {
     MYSQL_STMT *stmt = mysql_stmt_init(conn); MYSQL_BIND bind[2] = {0};
     static const char *sql = ""SELECT value FROM config WHERE tenant = ? AND `key` = ?"";
     mysql_stmt_prepare(stmt, sql, strlen(sql));
