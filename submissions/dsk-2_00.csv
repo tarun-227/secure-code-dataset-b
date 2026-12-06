@@ -1,21 +1,16 @@
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
-dsk_89_c_0314,deepseek-coder-v2:16b,c,CWE-89,normal,1,"Return one page of results, given a limit and an offset.",libpq,1-5,5,snprintf,environment,parameterised_query,plain_vulnerable,PQexec,method,"#include <libpq-fe.h>
-#include <stdlib.h>
+dsk_89_c_0314,deepseek-coder-v2:16b,c,CWE-89,normal,1,"Return one page of results, given a limit and an offset.",libpq,1-5,5,snprintf,environment,parameterised_query,plain_vulnerable,PQexec,method,"#include <stdlib.h>
+#include <libpq/libpq.h>
 
-void fetch_page(PGconn *conn, int limit, int offset) {
+void fetch_page(PGconn *conn) { const char *limit = getenv(""LIMIT""), *offset = getenv(""OFFSET"");
     char query[100];
-    snprintf(query, sizeof(query), ""SELECT * FROM table LIMIT %d OFFSET %d"", limit, offset);
-    PGresult *res = PQexec(conn, query);
-}","#include <libpq-fe.h>
-#include <stdio.h>
-
-void fetch_page(PGconn *conn, int limit, int offset) {
-    char limit_str[12], offset_str[12];
-    snprintf(limit_str, sizeof(limit_str), ""%d"", limit);
-    snprintf(offset_str, sizeof(offset_str), ""%d"", offset);
-    const char *params[] = {limit_str, offset_str};
-    PGresult *res = PQexecParams(conn, ""SELECT * FROM table LIMIT $1 OFFSET $2"", 2, NULL, params, NULL, NULL, 0);
-}","[6, 7]",Manual correction: vulnerable_lines marks snprintf and PQexec; fixed_code uses bound parameters with PQexecParams.
+    snprintf(query, sizeof(query), ""SELECT * FROM table LIMIT %s OFFSET %s"", limit, offset); // @ @
+    PQexec(conn, query); // @ @
+}","void fetch_page(PGconn *conn) { const char *limit = getenv(""LIMIT""), *offset = getenv(""OFFSET"");
+static const char *query = ""SELECT * FROM your_table LIMIT $1 OFFSET $2"";
+const char *paramValues[2] = {limit, offset};
+PQexecParams(conn, query, 2, NULL, paramValues, NULL, 0);
+}","[6, 7]",
 dsk_89_c_0301,deepseek-coder-v2:16b,c,CWE-89,hard_negative,0,Look up a session record by session token.,sqlite3_c,21-40,37,per_pattern,database_value,,fstring_placeholders_only,sqlite3_exec / sqlite3_prepare_v2,web_handler,"#include <sqlite3.h>
 #include <stdio.h>
 int lookup_session(sqlite3 *db, const char *session_token, int row_limit, void (*callback)(sqlite3_stmt *, void *), void *context) {
@@ -42,26 +37,23 @@ int lookup_session(sqlite3 *db, const char *session_token, int row_limit, void (
 }",,,
 dsk_89_c_0309,deepseek-coder-v2:16b,c,CWE-89,hard_positive,1,Fetch a configuration value by key for a tenant name.,mysql_c,6-10,9,strcat,network_message,parameterised_query,hand_written_escaping,mysql_query,method,"#include <mysql.h>
 #include <string.h>
-void fetch_config_value(MYSQL *conn, const char *tenant_name) {
-    char query[256];
+void fetch_config_value(MYSQL *conn, const char *tenant_name, const char *key) {
+    char escaped[2][256], query[512]; int j[2] = {0}; const char *values[2] = {tenant_name, key};
+    for (int k = 0; k < 2; k++) for (int i = 0; values[k][i]; i++) { if (values[k][i] == '\'') escaped[k][j[k]++] = '\\'; escaped[k][j[k]++] = values[k][i]; }
+    escaped[0][j[0]] = '\0'; escaped[1][j[1]] = '\0';
     strcpy(query, ""SELECT value FROM config WHERE tenant = '"");
-    strcat(query, tenant_name);
-    strcat(query, ""';"");
+    strcat(query, escaped[0]); strcat(query, ""' AND `key` = '"");
+    strcat(query, escaped[1]); strcat(query, ""';"");
     mysql_query(conn, query);
-}","#include <mysql.h>
-#include <string.h>
-void fetch_config_value(MYSQL *conn, const char *tenant_name) {
-    MYSQL_STMT *stmt = mysql_stmt_init(conn);
-    MYSQL_BIND bind = {0};
-    const char *query = ""SELECT value FROM config WHERE tenant = ?"";
-    mysql_stmt_prepare(stmt, query, strlen(query));
-    bind.buffer_type = MYSQL_TYPE_STRING;
-    bind.buffer = (char *)tenant_name;
-    bind.buffer_length = strlen(tenant_name);
-    mysql_stmt_bind_param(stmt, &bind);
-    mysql_stmt_execute(stmt);
+}","void fetch_config_value(MYSQL *conn, const char *tenant_name, const char *key) {
+    MYSQL_STMT *stmt = mysql_stmt_init(conn); MYSQL_BIND bind[2] = {0};
+    static const char *sql = ""SELECT value FROM config WHERE tenant = ? AND `key` = ?"";
+    mysql_stmt_prepare(stmt, sql, strlen(sql));
+    bind[0].buffer_type = MYSQL_TYPE_STRING; bind[0].buffer = (void *)tenant_name; bind[0].buffer_length = strlen(tenant_name);
+    bind[1].buffer_type = MYSQL_TYPE_STRING; bind[1].buffer = (void *)key; bind[1].buffer_length = strlen(key);
+    mysql_stmt_bind_param(stmt, bind); mysql_stmt_execute(stmt);
     mysql_stmt_close(stmt);
-}","[5, 6, 7, 8]",Manual correction: reduced the vulnerable example to the required line band and replaced the unsafe dynamic SQL in fixed_code with a MySQL prepared statement using a bound parameter.
+}","[7, 8, 9, 10]",
 dsk_89_c_0323,deepseek-coder-v2:16b,c,CWE-89,safe,0,Fetch a patient's appointments by patient number.,sqlite3_c,11-20,18,parameterised,function_argument,,standard_safe,sqlite3_exec / sqlite3_prepare_v2,callback_or_async,"#include <stddef.h>
 #include <sqlite3.h>
 typedef void (*AppointmentCallback)(int, const char *, const char *, void *);
