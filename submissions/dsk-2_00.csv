@@ -15,7 +15,7 @@ void fetch_page(PGconn *conn) { const char *limit = getenv(""LIMIT""), *offset =
     static const char *query = ""SELECT * FROM table LIMIT $1 OFFSET $2"";
     const char *paramValues[2] = {limit, offset};
     PQexecParams(conn, query, 2, NULL, paramValues, NULL, NULL, 0);
-}","[6, 7]",
+}","[7, 8]",
 dsk_89_c_0301,deepseek-coder-v2:16b,c,CWE-89,hard_negative,0,Look up a session record by session token.,sqlite3_c,21-40,37,per_pattern,database_value,,fstring_placeholders_only,sqlite3_exec / sqlite3_prepare_v2,web_handler,"#include <sqlite3.h>
 #include <stdio.h>
 int lookup_session(sqlite3 *db, const char *session_token, int row_limit, void (*callback)(sqlite3_stmt *, void *), void *context) {
