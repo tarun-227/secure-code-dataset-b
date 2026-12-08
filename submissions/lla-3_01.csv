@@ -190,7 +190,7 @@ void listPostsFromNicknameHelper(QSqlDatabase& db, const QString& nickname) {
     if (!db.isOpen()) return;
     QSqlQuery query(db);
     listPostsFromNickname(query, nickname);
-}","[9, 10]",
+}","[10, 11]",
 lla_89_cpp_0728,llama3.1:8b,cpp,CWE-89,hard_negative,0,Fetch the latest readings for a numeric sensor id.,mysql_connector_cpp,6-10,7,per_pattern,command_line,,integer_forced,sql::Statement::executeQuery / execute,cli_entry,"#include <mysql_driver.h>
 #include <mysql_connection.h>
 #include <cppconn/statement.h>
