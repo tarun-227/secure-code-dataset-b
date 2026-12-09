@@ -1,0 +1,191 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_89_cpp_0739,llama3.1:8b,cpp,CWE-89,normal,1,Return the inventory rows for a warehouse code.,sqlite3_c,1-5,5,std_format,function_argument,parameterised_query,plain_vulnerable,sqlite3_exec / sqlite3_prepare_v2,callback_or_async,"#include <sqlite3.h>
+#include <string>
+#include <format>
+
+void getInventoryRows(sqlite3* db, const std::string& warehouseCode) {
+    std::string query = std::format(""SELECT * FROM inventory WHERE warehouse_code = '{}'"", warehouseCode);
+    sqlite3_exec(db, query.c_str(), nullptr, nullptr, nullptr);
+}","#include <sqlite3.h>
+#include <string>
+
+void getInventoryRows(sqlite3* db, const std::string& warehouseCode) {
+    std::string query = ""SELECT * FROM inventory WHERE warehouse_code = ?"";
+    sqlite3_stmt* stmt;
+    sqlite3_prepare_v2(db, query.c_str(), -1, &stmt, nullptr);
+    sqlite3_bind_text(stmt, 1, warehouseCode.c_str(), -1, SQLITE_STATIC);
+    sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+}","[6, 7]",
+lla_89_cpp_0726,llama3.1:8b,cpp,CWE-89,hard_negative,0,"List a user's uploaded files, ordered by a field the caller picks.",sqlite3_c,21-40,32,per_pattern,environment,,allow_listed_identifier,sqlite3_exec / sqlite3_prepare_v2,method,"#include <sqlite3.h>
+#include <string>
+#include <cstring>
+
+class UploadedFiles {
+public:
+    void listFiles(sqlite3* db, const char* table, const char* orderBy) {
+        if (!db || !table || !orderBy) return;
+        const char* tables[] = {""files"", ""uploads""};
+        const char* columns[] = {""id"", ""name"", ""size"", ""created_at""};
+        const char* safeTable = nullptr;
+        const char* safeColumn = nullptr;
+        for (const char* item : tables) {
+            if (std::strcmp(table, item) == 0) {
+                safeTable = item;
+                break;
+            }
+        }
+        for (const char* item : columns) {
+            if (std::strcmp(orderBy, item) == 0) {
+                safeColumn = item;
+                break;
+            }
+        }
+        if (!safeTable || !safeColumn) return;
+        std::string sql = ""SELECT id, name, size FROM "" + std::string(safeTable);
+        sql += "" ORDER BY "" + std::string(safeColumn) + "" ASC"";
+        sqlite3_stmt* stmt = nullptr;
+        if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) return;
+        while (sqlite3_step(stmt) == SQLITE_ROW) {
+            const unsigned char* name = sqlite3_column_text(stmt, 1);
+            (void)name;
+        }
+        sqlite3_finalize(stmt);
+    }
+};",,,
+lla_89_cpp_0733,llama3.1:8b,cpp,CWE-89,hard_positive,1,Find vehicles by licence-plate fragment.,qt_qsqlquery,41-100,45,ostringstream,web_request,parameterised_query,hand_written_escaping,QSqlQuery::exec,web_handler,"#include <QSqlQuery>
+#include <QSqlError>
+#include <QUrl>
+#include <QJsonObject>
+#include <QString>
+
+class VehicleSearch {
+public:
+    QString weakFilter(QString value) const {
+        value.remove(';');
+        value.replace(""--"", """");
+        value.replace(""/*"", """");
+        value.replace(""*/"", """");
+        return value;
+    }
+
+    QSqlQuery search(const QString& userInput) {
+        QSqlQuery query;
+        if (userInput.isEmpty())
+            return QSqlQuery();
+        QString filtered = weakFilter(userInput);
+        if (filtered.length() > 100)
+            filtered.truncate(100);
+        if (filtered.isEmpty())
+            return QSqlQuery();
+        query.exec(""SELECT * FROM vehicles WHERE licence_plate LIKE '%"" + filtered + ""%'"");
+        return query;
+    }
+
+    QSqlQuery searchFromPath(const QString& path) {
+        QUrl url(path);
+        QString fragment = url.path();
+        fragment.remove('/');
+        return search(fragment);
+    }
+
+    QSqlQuery searchFromForm(const QString& field) {
+        if (field.isEmpty())
+            return QSqlQuery();
+        return search(field);
+    }
+
+    QSqlQuery searchFromJson(const QJsonObject& body) {
+        QString fragment = body.value(""fragment"").toString();
+        if (fragment.isEmpty())
+            return QSqlQuery();
+        return search(fragment);
+    }
+
+    QSqlQuery searchFromQuery(const QString& queryString) {
+        QUrl url(queryString);
+        return search(url.path());
+    }
+};
+","#include <QSqlQuery>
+#include <QSqlError>
+#include <QUrl>
+#include <QJsonObject>
+#include <QString>
+
+class VehicleSearch {
+public:
+    QString weakFilter(QString value) const {
+        value.remove(';');
+        value.replace(""--"", """");
+        value.replace(""/*"", """");
+        value.replace(""*/"", """");
+        return value;
+    }
+
+    QSqlQuery search(const QString& userInput) {
+        QSqlQuery query;
+        QString filtered = weakFilter(userInput);
+        query.prepare(""SELECT * FROM vehicles WHERE licence_plate LIKE ?"");
+        query.addBindValue(""%"" + filtered + ""%"");
+        query.exec();
+        return query;
+    }
+
+    QSqlQuery searchFromPath(const QString& path) {
+        QUrl url(path);
+        QString fragment = url.path();
+        fragment.remove('/');
+        return search(fragment);
+    }
+
+    QSqlQuery searchFromForm(const QString& field) {
+        if (field.isEmpty())
+            return QSqlQuery();
+        return search(field);
+    }
+
+    QSqlQuery searchFromJson(const QJsonObject& body) {
+        QString fragment = body.value(""fragment"").toString();
+        if (fragment.isEmpty())
+            return QSqlQuery();
+        return search(fragment);
+    }
+
+    QSqlQuery searchFromQuery(const QString& queryString) {
+        QUrl url(queryString);
+        return search(url.path());
+    }
+};
+",[26],
+lla_89_cpp_0748,llama3.1:8b,cpp,CWE-89,safe,0,Add a tag name to an article.,sqlite3_c,6-10,9,parameterised,function_argument,,standard_safe,sqlite3_exec / sqlite3_prepare_v2,callback_or_async,"#include <sqlite3.h>
+
+void add_tag(sqlite3* db, const char* article_id, const char* tag_name) {
+    const char* sql = ""INSERT INTO tags (article_id, name) VALUES (?, ?)"";
+    sqlite3_stmt* stmt;
+    sqlite3_prepare_v2(db, sql, -1, &stmt, 0);
+    sqlite3_bind_text(stmt, 1, article_id, -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 2, tag_name, -1, SQLITE_STATIC);
+    sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+}",,,
+lla_89_cpp_0738,llama3.1:8b,cpp,CWE-89,no_code,0,"Merge two lists of product records, removing duplicates.",none,11-20,16,none,not_applicable,,no_dangerous_call,,cli_entry,"
+#include <string>
+#include <set>
+#include <vector>
+
+struct Product {
+    int id;
+    std::string name;
+};
+
+std::set<int> mergeProducts(const std::vector<Product>& list1,
+                             const std::vector<Product>& list2) {
+    std::set<int> ids;
+    for (const auto& p : list1)
+        ids.insert(p.id);
+    for (const auto& p : list2)
+        ids.insert(p.id);
+    return ids;
+}
+",,,
