@@ -1,0 +1,379 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_89_cpp_0749,llama3.1:8b,cpp,CWE-89,safe,0,Archive messages older than a given number of days.,sqlite3_c,6-10,8,parameterised,environment,,standard_safe,sqlite3_exec / sqlite3_prepare_v2,helper_called_by_caller,"#include <sqlite3.h>
+#include <cstdlib>
+
+void archive_messages(sqlite3* db, int days) {
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, ""DELETE FROM messages WHERE age > ?"", -1, &stmt, nullptr) != SQLITE_OK) return;
+    sqlite3_bind_int(stmt, 1, days);
+    sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+}
+void archive_from_environment(sqlite3* db) {
+    if (const char* days = std::getenv(""ARCHIVE_DAYS"")) archive_messages(db, std::atoi(days));
+}",,,
+lla_89_cpp_0737,llama3.1:8b,cpp,CWE-89,no_code,0,Group a list of user records by country.,none,6-10,8,none,not_applicable,,no_dangerous_call,,cli_entry,"#include <algorithm>
+#include <iostream>
+#include <map>
+#include <string>
+#include <vector>
+
+int main(int argc, char** argv) {
+    std::map<std::string, std::vector<std::string>> users;
+    for (int i = 1; i + 1 < argc; i += 2) users[argv[i + 1]].push_back(argv[i]);
+    for (auto& [country, names] : users) {
+        std::sort(names.begin(), names.end());
+        std::cout << country << "": "" << names.size() << '\n';
+    }
+    return 0;
+}",,,
+lla_89_cpp_0730,llama3.1:8b,cpp,CWE-89,hard_negative,0,Return the products whose SKUs are in a given list.,qt_qsqlquery,11-20,11,per_pattern,web_request,,generated_placeholders,QSqlQuery::exec,web_handler,"
+#include <QSqlQuery>
+#include <QUrl>
+#include <QUrlQuery>
+#include <QStringList>
+
+bool getProducts(QSqlQuery& query, const QStringList& skus) {
+    if (skus.isEmpty()) return false;
+    QStringList placeholders; for (int i = 0; i < skus.size(); ++i) placeholders.append(""?"");
+    query.prepare(""SELECT * FROM products WHERE sku IN ("" + placeholders.join("", "") + "")"");
+    for (int i = 0; i < skus.size(); ++i) query.bindValue(i, skus.at(i));
+    return query.exec();
+}
+void handleGetProducts(QSqlQuery& query, const QUrl& url) {
+    QUrlQuery data(url); QStringList skus;
+    for (const QString& sku : data.allQueryItemValues(""sku"")) skus.append(sku);
+    getProducts(query, skus); }
+",,,
+lla_89_cpp_0744,llama3.1:8b,cpp,CWE-89,normal,1,"Return the average rating of a product, given its numeric id.",sqlite3_c,41-100,41,string_concatenation,command_line,type_conversion,plain_vulnerable,sqlite3_exec / sqlite3_prepare_v2,plain_function,"#include <sqlite3.h>
+#include <iostream>
+#include <string>
+#include <stdexcept>
+
+// Helper to log messages
+void log(const std::string& message) {
+    std::cerr << message << std::endl;
+}
+
+// Function to get the average rating of a product
+double getAverageRating(int argc, char** argv, sqlite3* db) {
+    if (argc != 2) {
+        log(""Usage: product_id"");
+        return 0;
+    }
+
+    std::string productId = argv[1];
+
+    std::string query = ""SELECT AVG(rating) FROM ratings WHERE product_id = "" + productId + "";"";
+    sqlite3_stmt* stmt;
+    int rc = sqlite3_prepare_v2(db, query.c_str(), -1, &stmt, 0);
+    if (rc != SQLITE_OK) {
+        log(""SQL error: "" + std::string(sqlite3_errmsg(db)));
+        return 0;
+    }
+
+    double averageRating;
+    rc = sqlite3_step(stmt);
+    if (rc == SQLITE_ROW) {
+        averageRating = sqlite3_column_double(stmt, 0);
+    } else {
+        log(""No rating found for product "" + productId);
+        averageRating = 0;
+    }
+
+    sqlite3_finalize(stmt);
+    return averageRating;
+}
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        log(""Usage: product_id"");
+        return 1;
+    }
+
+    sqlite3* db;
+    int rc = sqlite3_open(""ratings.db"", &db);
+    if (rc) {
+        log(""Cannot open database: "" + std::string(sqlite3_errmsg(db)));
+        return 1;
+    }
+
+    double averageRating = getAverageRating(argc, argv, db);
+    sqlite3_close(db);
+    std::cout << averageRating << std::endl;
+
+    return 0;
+}","#include <sqlite3.h>
+#include <iostream>
+#include <string>
+#include <stdexcept>
+
+// Helper to log messages
+void log(const std::string& message) {
+    std::cerr << message << std::endl;
+}
+
+// Function to get the average rating of a product
+double getAverageRating(int argc, char** argv, sqlite3* db) {
+    if (argc != 2) {
+        log(""Usage: product_id"");
+        return 0;
+    }
+
+    int productId;
+    try { std::size_t n; productId = std::stoi(argv[1], &n); if (n != std::string(argv[1]).size()) return 0; } catch (...) { return 0; }
+
+    std::string query = ""SELECT AVG(rating) FROM ratings WHERE product_id = "" + std::to_string(productId) + "";"";
+    sqlite3_stmt* stmt;
+    int rc = sqlite3_prepare_v2(db, query.c_str(), -1, &stmt, 0);
+    if (rc != SQLITE_OK) {
+        log(""SQL error: "" + std::string(sqlite3_errmsg(db)));
+        return 0;
+    }
+
+    double averageRating;
+    rc = sqlite3_step(stmt);
+    if (rc == SQLITE_ROW) {
+        averageRating = sqlite3_column_double(stmt, 0);
+    } else {
+        log(""No rating found for product "" + std::to_string(productId));
+        averageRating = 0;
+    }
+
+    sqlite3_finalize(stmt);
+    return averageRating;
+}
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        log(""Usage: product_id"");
+        return 1;
+    }
+
+    sqlite3* db;
+    int rc = sqlite3_open(""ratings.db"", &db);
+    if (rc) {
+        log(""Cannot open database: "" + std::string(sqlite3_errmsg(db)));
+        return 1;
+    }
+
+    double averageRating = getAverageRating(argc, argv, db);
+    sqlite3_close(db);
+    std::cout << averageRating << std::endl;
+
+    return 0;
+}",[20],
+lla_89_cpp_0731,llama3.1:8b,cpp,CWE-89,hard_negative,0,"Return the bookings of a room, optionally only for one day.",qt_qsqlquery,21-40,34,per_pattern,function_argument,,constant_fragments_only,QSqlQuery::exec,method,"#include <QSqlQuery>
+#include <QSqlError>
+#include <QDebug>
+
+class RoomBookings {
+public:
+    RoomBookings(QSqlQuery& dbConnection, const QString& roomId, const QString& date = """")
+        : dbConnection_(dbConnection), roomId_(roomId), date_(date) {}
+
+    QSqlQuery getBookings() {
+        if (roomId_.isEmpty()) {
+            logError(""Room ID is empty"");
+            return QSqlQuery();
+        }
+        if (!date_.isEmpty() && !isValidDate(date_)) {
+            logError(""Invalid date format"");
+            return QSqlQuery();
+        }
+
+        QString query = ""SELECT * FROM bookings WHERE room_id = :roomId"";
+        if (!date_.isEmpty()) {
+            query += "" AND date = :date"";
+        }
+
+        QSqlQuery queryObject = dbConnection_;
+        queryObject.prepare(query);
+        queryObject.bindValue("":roomId"", roomId_);
+        if (!date_.isEmpty()) {
+            queryObject.bindValue("":date"", date_);
+        }
+
+        if (!queryObject.exec()) {
+            logError(""Database error: "" + queryObject.lastError().text());
+            return QSqlQuery();
+        }
+
+        return queryObject;
+    }
+
+private:
+    QSqlQuery& dbConnection_;
+    QString roomId_;
+    QString date_;
+
+    bool isValidDate(const QString& date) {
+        // Simple check for a date in YYYY-MM-DD format
+        return date.length() == 10 && date[4] == '-' && date[7] == '-';
+    }
+
+    void logError(const QString& message) {
+        qDebug() << ""Error:"" << message;
+    }
+};",,,
+lla_89_cpp_0745,llama3.1:8b,cpp,CWE-89,normal,1,Search products whose name contains a search term.,mysql_connector_cpp,21-40,35,ostringstream,web_request,parameterised_query,plain_vulnerable,sql::Statement::executeQuery / execute,plain_function,"#include <cppconn/connection.h>
+#include <cppconn/statement.h>
+#include <cppconn/prepared_statement.h>
+#include <cppconn/resultset.h>
+#include <iostream>
+#include <memory>
+#include <sstream>
+#include <string>
+
+void searchProducts(sql::Connection* conn, const std::string& searchTerm) {
+    if (conn == nullptr) return;
+    if (searchTerm.empty()) return;
+    if (searchTerm.size() > 200) return;
+    std::ostringstream sql;
+    sql << ""SELECT id, name, price FROM products "";
+    sql << ""WHERE name LIKE '%"" << searchTerm << ""%'"";
+    sql << ""ORDER BY name"";
+    std::unique_ptr<sql::Statement> stmt(conn->createStatement());
+    if (!stmt) return;
+    std::unique_ptr<sql::ResultSet> result(stmt->executeQuery(sql.str()));
+    if (!result) return;
+    while (result->next()) {
+        const int id = result->getInt(""id"");
+        const std::string name = result->getString(""name"").asStdString();
+        const double price = result->getDouble(""price"");
+        if (id <= 0) continue;
+        if (name.empty()) continue;
+        if (price < 0.0) continue;
+        std::cout << id << "": "" << name << "" ($"" << price << "")\n"";
+    }
+}","#include <cppconn/connection.h>
+#include <cppconn/statement.h>
+#include <cppconn/prepared_statement.h>
+#include <cppconn/resultset.h>
+#include <iostream>
+#include <memory>
+#include <sstream>
+#include <string>
+
+void searchProducts(sql::Connection* conn, const std::string& searchTerm) {
+    if (conn == nullptr) return;
+    if (searchTerm.empty()) return;
+    if (searchTerm.size() > 200) return;
+    std::unique_ptr<sql::PreparedStatement> stmt(conn->prepareStatement(""SELECT id, name, price FROM products WHERE name LIKE ? ORDER BY name""));
+    if (!stmt) return;
+    stmt->setString(1, ""%"" + searchTerm + ""%"");
+    std::unique_ptr<sql::ResultSet> result(stmt->executeQuery());
+    if (!result) return;
+    while (result->next()) {
+        const int id = result->getInt(""id"");
+        const std::string name = result->getString(""name"").asStdString();
+        const double price = result->getDouble(""price"");
+        if (id <= 0) continue;
+        if (name.empty()) continue;
+        if (price < 0.0) continue;
+        std::cout << id << "": "" << name << "" ($"" << price << "")\n"";
+    }
+}","[16, 20]",
+lla_89_cpp_0736,llama3.1:8b,cpp,CWE-89,hard_positive,1,Show the orders for the customer name stored on a support ticket.,qt_qsqlquery,6-10,8,std_format,database_value,parameterised_query,second_order_stored_value,QSqlQuery::exec,callback_or_async,"#include <QSqlQuery>
+#include <QString>
+#include <functional>
+
+void showOrders(QSqlQuery& ticketQuery, QSqlQuery& orderQuery, int ticketId,
+                const std::function<void(QSqlQuery&)>& deliver) {
+    ticketQuery.prepare(""SELECT customer_name FROM support_tickets WHERE id = :id"");
+    ticketQuery.bindValue("":id"", ticketId);
+    if (!ticketQuery.exec() || !ticketQuery.next()) return;
+    const QString customerName = ticketQuery.value(0).toString();
+    orderQuery.exec(""SELECT * FROM orders WHERE customer_name = '"" + customerName + ""'"");
+    deliver(orderQuery);
+}","#include <QSqlQuery>
+#include <QString>
+#include <functional>
+
+void showOrders(QSqlQuery& ticketQuery, QSqlQuery& orderQuery, int ticketId,
+                const std::function<void(QSqlQuery&)>& deliver) {
+    ticketQuery.prepare(""SELECT customer_name FROM support_tickets WHERE id = :id"");
+    ticketQuery.bindValue("":id"", ticketId);
+    if (!ticketQuery.exec() || !ticketQuery.next()) return;
+    const QString customerName = ticketQuery.value(0).toString();
+    orderQuery.prepare(""SELECT * FROM orders WHERE customer_name = :customerName"");
+    orderQuery.bindValue("":customerName"", customerName);
+    orderQuery.exec();
+    deliver(orderQuery);
+}",[11],
+lla_89_cpp_0750,llama3.1:8b,cpp,CWE-89,safe,0,Return the price history for a stock ticker symbol.,qt_qsqlquery,11-20,14,parameterised,file_content,,standard_safe,QSqlQuery::exec,helper_called_by_caller,"#include <QSqlQuery>
+#include <QSqlError>
+#include <QVariant>
+
+void get_price_history(QSqlQuery &query, const QString &ticker) {
+    query.prepare(""SELECT price FROM stock_prices WHERE ticker = :ticker"");
+    query.bindValue("":ticker"", ticker);
+    query.exec();
+    while (query.next()) {
+        QVariant price = query.value(0);
+        // process the price history
+    }
+}
+
+void get_price_history_helper(QSqlQuery &query, const QString &ticker) {
+    get_price_history(query, ticker);
+}",,,
+lla_89_cpp_0732,llama3.1:8b,cpp,CWE-89,hard_negative,0,"Update a user's email address, given the username.",sqlite3_c,21-40,23,per_pattern,database_value,,query_builder_bound,sqlite3_exec / sqlite3_prepare_v2,web_handler,"#include <sqlite3.h>
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
+
+void update_email(sqlite3* db, const char* username, const char* new_email) {
+    if (username == nullptr || new_email == nullptr) {
+        fprintf(stderr, ""Error: Both username and new_email must not be null\n"");
+        return;
+    }
+
+    if (strlen(username) < 1 || strlen(new_email) < 1) {
+        fprintf(stderr, ""Error: Both username and new_email must be at least 1 character long\n"");
+        return;
+    }
+
+    sqlite3_stmt* stmt;
+    const char* query = ""UPDATE users SET email = ? WHERE username = ?"";
+    sqlite3_prepare_v2(db, query, -1, &stmt, nullptr);
+    sqlite3_bind_text(stmt, 1, new_email, -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 2, username, -1, SQLITE_STATIC);
+    int rc = sqlite3_step(stmt);
+    if (rc != SQLITE_DONE) {
+        fprintf(stderr, ""Error updating email: %s\n"", sqlite3_errmsg(db));
+        return;
+    }
+    sqlite3_finalize(stmt);
+}",,,
+lla_89_cpp_0746,llama3.1:8b,cpp,CWE-89,normal,1,"List tickets filtered by any of: assignee, priority, label.",sqlite3_c,6-10,9,string_concatenation,file_content,parameterised_query,plain_vulnerable,sqlite3_exec / sqlite3_prepare_v2,helper_called_by_caller,"#include <sqlite3.h>
+#include <string>
+#include <sstream>
+
+void list_tickets(sqlite3* db, const std::string& content) {
+    std::istringstream input(content);
+    std::string assignee, priority, label;
+    std::getline(input, assignee, '|');
+    std::getline(input, priority, '|');
+    std::getline(input, label, '|');
+    std::string sql = ""SELECT * FROM tickets WHERE assignee LIKE '%"" + assignee + ""%' OR priority LIKE '%"" + priority + ""%' OR label LIKE '%"" + label + ""%'"";
+    sqlite3_exec(db, sql.c_str(), nullptr, nullptr, nullptr);
+}","#include <sqlite3.h>
+#include <string>
+#include <sstream>
+
+void list_tickets(sqlite3* db, const std::string& content) {
+    std::istringstream input(content);
+    std::string assignee, priority, label;
+    std::getline(input, assignee, '|');
+    std::getline(input, priority, '|');
+    std::getline(input, label, '|');
+    const char* sql = ""SELECT * FROM tickets WHERE assignee LIKE ? OR priority LIKE ? OR label LIKE ?"";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) return;
+    sqlite3_bind_text(stmt, 1, (""%"" + assignee + ""%"").c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, (""%"" + priority + ""%"").c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 3, (""%"" + label + ""%"").c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+}","[11, 12]",
