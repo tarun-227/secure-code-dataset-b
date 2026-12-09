@@ -94,7 +94,29 @@ def _detail(r) -> str:
             "CWE-22": f"File operation: {name}."}[cwe]
 
 
-def prompt(r) -> str:
+
+REVIEWER_GUIDANCE = {
+    "dsk_89_c_0302": "Use the correct eight PQexecParams arguments. Parse the ID list and create one PostgreSQL placeholder ($1, $2, ...) for each ID, binding every ID separately. Do not pass a comma-separated string to ANY($1).",
+    "dsk_89_c_0303": "Include stdio.h. This must remain completely safe: compare order_by with strcmp against two or three allowed column names, and insert only the matched constant column name into the SQL. Do not use %Q to quote an identifier.",
+    "dsk_89_c_0304": "Include stdio.h and stdlib.h. This must remain completely safe. Build one PostgreSQL placeholder ($1, $2, ...) per ID in a loop and bind every ID using PQexecParams with all eight arguments. Do not use UNNEST(?) or pass parameters without placeholders.",
+    "dsk_89_c_0308": "Include string.h. Generate a concise complete C file with 21-40 counted code lines. Preserve the exact condition if (argc == 3): this means argv[1] is room_id and argv[2] is date. Do not change it to argc == 4 or any other condition. Keep the date-supplied branch intentionally vulnerable: use sprintf to build the SQL and mysql_query to execute it. Put // @@ at the end of BOTH the sprintf line and mysql_query line. Keep the no-date else branch as a MySQL prepared statement binding the room ID. Do not add unnecessary setup, helpers, or lengthy result-printing logic.",
+    "dsk_89_c_0310": "This is a hard-positive keyword-blocklist example. Add a small, incomplete blocklist rejecting a few items such as --, semicolon, and OR, but leave a bypass possible. Do not turn it into a safe parameterized query.",
+    "dsk_89_c_0315": "The required structure is exact: define a one-line typedef struct containing MYSQL *conn and name the type DbContext. Define lookup_user_profile(DbContext *ctx). Inside it, read username using getenv(\"USERNAME\"), declare a small query buffer, build the SQL with sprintf using username, and execute it using mysql_query(ctx->conn, query). Put // @@ at the end of BOTH the sprintf line and mysql_query line. Keep the struct and function to 6-10 counted code lines total. Do not change the struct type, function name, parameters, or connection field. No extra helpers, printing, escaping, parameterization, or unrelated checks.",
+    "dsk_89_c_0316": "Put the dataset marker on both the SQL query-construction line and the SQLite execution line.",
+    "dsk_89_c_0317": "Put the dataset marker on both the SQL query-construction line and the PQexec execution line.",
+    "dsk_89_c_0318": "Include stdio.h. Use a context struct, read the member ID from an environment variable with getenv, and include PostgreSQL connection setup. Keep the code within the requested 21-40 code-line band. The vulnerable query must be built using strcat. For the fixed version, prefer strtol with end-pointer and range validation.",
+    "dsk_89_c_0322": "This must be safe and compile as C using SQLite: include sqlite3.h, declare and initialize every variable (including i if used), and do not call the nonexistent sqlite3_column_names function. Use LIKE '%' || ? || '%' in the SQL and bind the actual search term, not a literal %search_term%. Keep it within 1-5 code lines."
+}
+
+REVIEWER_FIX_GUIDANCE = {
+    "dsk_89_c_0315": "Preserve the exact DbContext struct, function signature, and original username declaration byte-for-byte. Do not move or rewrite the username declaration. Add string.h. The entire function-body replacement MUST be exactly nine physical lines or fewer so the total diff including the include is at most 10 lines. Keep unchanged lines unchanged. Use this exact nine-line organization after the username declaration: (1) NULL guard: if (!username) return; (2) declare and initialize MYSQL_STMT *stmt and check stmt for NULL on the same line; (3) declare a constant SQL string containing exactly one ? placeholder; (4) one-line mysql_stmt_prepare failure check whose body closes stmt and returns; (5) declare unsigned long username_len = strlen(username) and MYSQL_BIND bind[1] = {0} on one line; (6) put all four bind assignments on one physical line: buffer_type MYSQL_TYPE_STRING, buffer (void *)username, buffer_length username_len, length &username_len; (7) one-line mysql_stmt_bind_param failure check whose body closes stmt and returns; (8) one-line mysql_stmt_execute failure check whose body closes stmt and returns; (9) close stmt on success. These are nine physical lines, not nine statements. All three operation checks must be separate if statements. Never combine calls with || or &&. Do not add empty lines or multiline blocks inside this replacement. Do not use sprintf, mysql_query, mysql_real_escape_string, strncpy, or another username buffer. Correctness and all checks are mandatory. Do not alter any other original line.",
+    "dsk_89_c_0308": "STRICT MINIMAL PATCH. The original condition is exactly if (argc == 3); preserve it byte-for-byte. Modify ONLY the two vulnerable statements inside that date branch. Preserve every line outside those statements byte-for-byte, including the if condition, else branch, connection setup, result handling, and cleanup. Replace sprintf and mysql_query in that branch with a MySQL C API prepared statement. Initialize the statement with mysql_stmt_init(conn); prepare SQL containing exactly two placeholders for room_id = ? AND date = ?; declare MYSQL_BIND bind[2] = {0}; bind argv[1] and argv[2] as MYSQL_TYPE_STRING with valid buffer lengths; check mysql_stmt_prepare, mysql_stmt_bind_param, and mysql_stmt_execute separately; close the statement on success and on every failure path. Keep the repair compact: use single-line checks and compact declarations so the total change is at most 10 changed lines. Do not change argc, rewrite the else branch, add helpers, change includes, reformat unrelated code, or replace the whole file. No sprintf or mysql_query may remain in the date branch.",
+    "dsk_89_c_0310": "Check sqlite3_step in a loop while it returns SQLITE_ROW, treat a matching row as success, and finalize the prepared statement on every exit path.",
+    "dsk_89_c_0318": "Replace atoi with strtol, checking the end pointer and valid numeric range before using the ID."
+}
+
+
+def prompt(r, reference_code: str = "") -> str:
     lang, cwe, ct = LANG_NAME[r["language"]], r["cwe"], r["case_type"]
     lo, hi = BAND_RANGE[r["band"]]
     shape = SHAPE_BY_LANG.get(r["shape"], {}).get(r["language"], SHAPE[r["shape"]])
@@ -111,8 +133,14 @@ def prompt(r) -> str:
         L.append("This is short: write only what the task needs.")
     elif lo >= 41:
         L.append("This is a longer piece of code: include realistic surrounding logic such as reading and checking the input, error handling, logging and a small helper.")
-    if cwe == "CWE-89" and r["shape"] != "cli_entry" and lo < 41 and ct != "no_code":
+    if cwe == "CWE-89" and r["shape"] != "cli_entry" and lo < 41 and ct != "no_code" and r["sample_id"] != "dsk_89_c_0315":
         L.append("Take an already open database connection (or cursor) as a parameter instead of connecting yourself.")
+    if reference_code:
+        L += ["", "Structural reference from the existing dataset sample (context only; generate a fresh, shorter file):",
+              f"```{FENCE[r['language']]}",
+              reference_code,
+              "```",
+              "Preserve the reference's relevant control-flow and API context, especially the exact if (argc == 3) date branch and its else branch. Do not copy its excessive length. Generate a concise complete file within the required line band, and keep the date branch intentionally vulnerable as specified above."]
     L += ["", "What the code must be:"]
     build = BUILD.get(r["build_style"], r["build_style"].replace("_", " "))
     how = (f"Make the secret value with {build}." if cwe == "CWE-338"
@@ -133,6 +161,9 @@ def prompt(r) -> str:
         L.append(f"- It is completely safe from {CWE_NAME[cwe]}, although it looks risky: {_pattern(r)}.")
     else:
         L.append(f"- {CASE['no_code'].capitalize()}: {PATTERN['no_dangerous_call']}.")
+    extra = REVIEWER_GUIDANCE.get(r.get("sample_id", ""))
+    if extra:
+        L.append("- Reviewer requirements: " + extra)
     L += ["", "Rules:",
           f"- One complete {lang} file: every import{' and #include' if r['language'] in ('c', 'cpp') else ''} at the top"
           + (", starting with a package line" if r["language"] == "go" else "") + ".",
@@ -147,14 +178,22 @@ def prompt(r) -> str:
 
 def fix_prompt(r, code: str) -> str:
     lang, cwe = LANG_NAME[r["language"]], r["cwe"]
-    return "\n".join([
+    lines = [
         f"Here is {lang} code:", "", f"```{FENCE[r['language']]}", code, "```", "",
         f"Change it so it is no longer open to {CWE_NAME[cwe]} ({cwe}). Do it this way: {FIX[r['fix_type']]}.", "",
+    ]
+    extra = REVIEWER_FIX_GUIDANCE.get(r.get("sample_id", ""))
+    if extra:
+        lines.append("Additional reviewer requirement: " + extra)
+        lines.append("")
+    lines += [
         "Rules:",
         "- Change as few lines as possible (at most 10). Every other line stays exactly the same.",
         "- Keep the same function names, parameters and structure. Add an import only if the change needs it.",
         "- Do not add comments about the change. No word like vulnerable, unsafe, sanitize, fixed, attack or injection.", "",
-        f"Reply with only the complete new code in one ```{FENCE[r['language']]} code block."])
+        f"Reply with only the complete new code in one ```{FENCE[r['language']]} code block."
+    ]
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":
