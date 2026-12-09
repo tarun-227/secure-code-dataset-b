@@ -34,21 +34,19 @@ phi_89_py_1180,phi4:14b,python,CWE-89,hard_negative,0,Find vehicles by licence-p
 import logging
 
 def find_vehicles_by_plate_fragment(cursor):
+    table_name = ""vehicles""
+    column_name = ""license_plate""
+    placeholder = ""%s""
     try:
-        license_plate_fragment = os.environ.get('LICENSE_PLATE_FRAGMENT')
+        license_plate_fragment = os.environ.get(""LICENSE_PLATE_FRAGMENT"", """").strip()
         if not license_plate_fragment:
             logging.error(""No license plate fragment provided in environment variable."")
             return []
-
-        query = """"""
-        SELECT * FROM vehicles
-        WHERE license_plate LIKE %s
-        """"""
-        formatted_fragment = f""{license_plate_fragment}%""
-        cursor.execute(query, [formatted_fragment])
+        query = f""SELECT * FROM {table_name} WHERE {column_name} LIKE {placeholder}""
+        cursor.execute(query, [f""%{license_plate_fragment}%""])
         return cursor.fetchall()
     except Exception as e:
-        logging.error(f""An error occurred: {e}"")
+        logging.error(""An error occurred: %s"", e)
         return []",,,
 phi_89_py_1194,phi4:14b,python,CWE-89,normal,1,"Change the priority of a task, given its numeric id and the new priority.",sqlite3,21-40,40,format_method,network_message,type_conversion,plain_vulnerable,cursor.execute (sqlite3),callback_or_async,"import json
 import logging
