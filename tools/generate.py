@@ -354,7 +354,7 @@ if __name__ == "__main__":
     for i, r in src.iterrows():
         if a.only and i + 1 != a.only:
             continue
-        if not a.only and d.at[i, "code"]:
+        if not a.repair_only and not a.only and d.at[i, "code"]:
             continue
         if a.repair_only:
             if r.label != "1" or not str(d.at[i, "code"]).strip():
