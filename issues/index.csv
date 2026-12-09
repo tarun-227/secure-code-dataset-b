@@ -66,7 +66,7 @@ phi-1_15,phi-1,phi4:14b,CWE-78,go,batch,10,
 phi-1_16,phi-1,phi4:14b,CWE-78,go,batch,10,
 phi-1_17,phi-1,phi4:14b,CWE-78,go,batch,5,
 phi-2_00,phi-2,phi4:14b,CWE-89,c,pilot,5,5
-phi-2_01,phi-2,phi4:14b,CWE-89,c,batch,10,
+phi-2_01,phi-2,phi4:14b,CWE-89,c,batch,10,39
 phi-2_02,phi-2,phi4:14b,CWE-89,c,batch,10,
 phi-2_03,phi-2,phi4:14b,CWE-78,c,batch,10,
 phi-2_04,phi-2,phi4:14b,CWE-78,c,batch,10,
