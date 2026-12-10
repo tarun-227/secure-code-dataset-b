@@ -25,6 +25,7 @@ import urllib.request
 from pathlib import Path
 
 from checks import extract_code, give_away, label_problems, syntax_problems, take_markers
+from review_checks import review_problems
 from common import BAND_RANGE, code_lines, ROOT, numbered, read_rows, write_rows
 from make_prompt import fix_prompt, prompt
 
@@ -62,6 +63,7 @@ def code_problems(r, code, marks):
     if give_away(code):
         p.append(f"contains the give-away word '{give_away(code)}'")
     p += label_problems(r, code)
+    p += [m.replace("vulnerable_lines", "the lines you marked with @@") for _, m in review_problems(r, code, "", marks)]
     if r["label"] == "1" and not marks:
         p.append("no line was marked with the @@ comment")
     return p
@@ -76,6 +78,7 @@ def fix_problems(r, code, fixed):
     if give_away(fixed):
         p.append(f"fixed_code contains the give-away word '{give_away(fixed)}'")
     p += label_problems(r, code, fixed)[len(label_problems(r, code)):]
+    p += [m for _, m in review_problems(r, code, fixed, []) if m.startswith(("fixed_code", "fix_type"))]
     return p
 
 
