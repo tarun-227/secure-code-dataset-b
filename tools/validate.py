@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 from checks import HINT, label_problems, syntax_problems
+from review_checks import review_problems
 from common import BAND_RANGE, code_lines, COLUMNS, FILLED, ROOT, SPEC, parse_lines, read_rows
 
 COMMENT = {"python": r"#.*|\"\"\"[\s\S]*?\"\"\"|'''[\s\S]*?'''", "c": r"//.*|/\*[\s\S]*?\*/", "cpp": r"//.*|/\*[\s\S]*?\*/", "go": r"//.*|/\*[\s\S]*?\*/"}
@@ -87,6 +88,12 @@ def check_row(r, errors, warnings):
                 w(f"{name}: {m} (your compiler may differ; check it)")
     for m in label_problems(r, code, r["fixed_code"]):
         w(m + " (rough automatic check; make sure the row is right)")
+    try:
+        vl_review = parse_lines(r["vulnerable_lines"])
+    except Exception:
+        vl_review = []
+    for level, m in review_problems(r, code, r["fixed_code"], vl_review):
+        (e if level == "error" else w)(m)
     if "AUTO-CHECK:" in r["notes"]:
         w("notes still lists AUTO-CHECK problems from generate.py; fix them, then delete that note")
     try:
@@ -171,7 +178,12 @@ def main():
     for m in errors:
         print("ERROR:", m)
     print(f"\n{len(d)} rows, {len(errors)} errors, {len(warnings)} warnings")
-    print("OK - you can commit and push this file" if not errors else "Fix the errors and run again.")
+    if errors:
+        print("Fix the errors and run again.")
+    elif warnings:
+        print("OK - you can commit and push this file, but read every WARNING first: reviewers ask for most of them to be fixed.")
+    else:
+        print("OK - you can commit and push this file")
     sys.exit(1 if errors else 0)
 
 

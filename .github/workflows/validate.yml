@@ -1,0 +1,47 @@
+# Runs tools/validate.py on the submission a pull request changes, and checks that a contributor's pull request
+# changes only its one submission file and says which issue it closes. The owner's maintenance PRs are skipped.
+name: Validate submission
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event.pull_request.user.login != github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Check the changed files and the description
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          changed=$(git diff --name-only "$BASE" HEAD)
+          echo "Changed files:"; echo "$changed"
+          others=$(echo "$changed" | grep -v '^submissions/[a-z]\+-[0-9]_[0-9]\+\.csv$' || true)
+          if [ -n "$others" ]; then
+            echo "::error::A pull request may change only its one submissions/<issue>.csv file. Undo the changes to: $others"
+            exit 1
+          fi
+          if [ "$(echo "$changed" | wc -l)" -ne 1 ]; then
+            echo "::error::Change exactly one submission file per pull request."
+            exit 1
+          fi
+          if ! echo "$BODY" | grep -Eq 'Closes #[0-9]+'; then
+            echo "::error::Write 'Closes #<issue number>' in the pull request description."
+            exit 1
+          fi
+      - name: Run the validator
+        run: |
+          f=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
+          python tools/validate.py "$f"
