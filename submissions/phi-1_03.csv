@@ -200,7 +200,7 @@ def build_user_command(username):
     stripped = username.strip()
     if not stripped:
         raise ValueError(""Username cannot be empty."")
-    return f""sudo useradd {stripped}""
+    return "" "".join([""sudo"", ""useradd"", stripped])
 
 async def notify_completion(callback, username, status):
     if callback is None:
@@ -253,7 +253,7 @@ def build_user_command(username):
     stripped = username.strip()
     if not stripped or any(ch not in ALLOWED_USERNAME_CHARS for ch in stripped):
         raise ValueError(""Username contains disallowed characters."")
-    return f""sudo useradd {stripped}""
+    return "" "".join([""sudo"", ""useradd"", stripped])
 
 async def notify_completion(callback, username, status):
     if callback is None:
@@ -296,95 +296,76 @@ async def run_batch(usernames, on_complete=None):
         ok = await create_system_user(name, on_complete=on_complete)
         results.append((name, ok))
     return results","[11, 32]",
-phi_78_py_1083,phi4:14b,python,CWE-78,hard_positive,1,Show the last lines of a log file chosen by the caller.,os_system,11-20,14,concatenation,web_request,argv_no_shell,validator_too_permissive,os.system,plain_function,"import os
-from flask import Flask, request
+phi_78_py_1083,phi4:14b,python,CWE-78,hard_positive,1,Show the last lines of a log file chosen by the caller.,os_system,11-20,14,concatenation,web_request,argv_no_shell,validator_too_permissive,os.system,plain_function,"import re
+import subprocess
+from flask import jsonify
 
-app = Flask(__name__)
+def show_log_tail(request):
+    log_file = request.args.get(""file"", """")
+    line_count = request.args.get(""lines"", ""20"")
+    if not log_file or not re.match(r""[\w.]+"", log_file):
+        return jsonify({""error"": ""Invalid log file""}), 400
+    if not line_count.isdigit():
+        return jsonify({""error"": ""Invalid line count""}), 400
+    cmd = f""tail -n {line_count} {log_file}""
+    result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    if result.returncode != 0:
+        return jsonify({""error"": result.stderr.strip()}), 500
+    return jsonify({""output"": result.stdout}), 200","import re
+import subprocess
+from flask import jsonify
 
-@app.route('/view-log', methods=['GET'])
-def view_log():
-    log_file = request.args.get('logfile', '')
-    num_lines = request.args.get('lines', '10')
-
-    # Validate file path and number of lines
-    if not log_file or not log_file.isalnum():
-        return ""Invalid logfile name"", 400
-    if not num_lines.isdigit() or int(num_lines) <= 0:
-        return ""Invalid number of lines"", 400
-
-    # Construct the command
-    command = 'tail -n ' + num_lines + ' ' + log_file + ''
-
-    # Execute the command
-    result = os.system(command)
-
-    return ""Command executed with result code: "" + str(result)
-
-# Run the Flask app if this script is executed directly
-if __name__ == '__main__':
-    app.run()","import os
-from flask import Flask, request
-from subprocess import run, PIPE
-
-app = Flask(__name__)
-
-@app.route('/view-log', methods=['GET'])
-def view_log():
-    log_file = request.args.get('logfile', '')
-    num_lines = request.args.get('lines', '10')
-
-    # Validate file path and number of lines
-    if not log_file or not log_file.isalnum():
-        return ""Invalid logfile name"", 400
-    if not num_lines.isdigit() or int(num_lines) <= 0:
-        return ""Invalid number of lines"", 400
-
-    # Construct the command
-    result = run(['tail', '-n', num_lines, log_file], stdout=PIPE, stderr=PIPE, text=True)
-
-    return ""Command executed with output: "" + result.stdout + "" and errors: "" + result.stderr
-
-# Run the Flask app if this script is executed directly
-if __name__ == '__main__':
-    app.run()",[18],
-phi_78_py_1098,phi4:14b,python,CWE-78,safe,0,Return the logged-in sessions of a given user name.,subprocess,21-40,32,argv,command_line,,standard_safe,subprocess.run / subprocess.call with shell=True,cli_entry,"import sys
-import json
+def show_log_tail(request):
+    log_file = request.args.get(""file"", """")
+    line_count = request.args.get(""lines"", ""20"")
+    if not log_file or not re.match(r""[\w.]+"", log_file):
+        return jsonify({""error"": ""Invalid log file""}), 400
+    if not line_count.isdigit():
+        return jsonify({""error"": ""Invalid line count""}), 400
+    cmd = [""tail"", ""-n"", line_count, ""--"", log_file]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        return jsonify({""error"": result.stderr.strip()}), 500
+    return jsonify({""output"": result.stdout}), 200","[12, 13]",
+phi_78_py_1098,phi4:14b,python,CWE-78,safe,0,Return the logged-in sessions of a given user name.,subprocess,21-40,32,argv,command_line,,standard_safe,subprocess.run / subprocess.call with shell=True,cli_entry,"import argparse
 import logging
 import subprocess
+import sys
 
-def get_logged_in_sessions(user_name):
+logging.basicConfig(level=logging.INFO)
+
+def is_valid_username(user_name):
+    if not user_name or len(user_name) > 32:
+        return False
+    return all(ch.isalnum() or ch in (""_"", ""-"") for ch in user_name)
+
+def get_user_sessions(user_name):
+    if not is_valid_username(user_name):
+        raise ValueError(""Invalid user name."")
+    result = subprocess.run(
+        [""last"", ""--"", user_name],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        logging.error(""Command failed: %s"", result.stderr.strip())
+        return []
+    lines = [line for line in result.stdout.splitlines() if line.strip()]
+    return lines
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=""Show logged-in sessions for a user."")
+    parser.add_argument(""user_name"", help=""System username to inspect"")
+    args = parser.parse_args(argv)
     try:
-        # Simulating fetching data from a hypothetical service
-        data = '{""sessions"": [{""user"": ""alice"", ""session_id"": ""abc123""}, {""user"": ""bob"", ""session_id"": ""def456""}, {""user"": ""alice"", ""session_id"": ""ghi789""}]}'
-        parsed_data = json.loads(data)
-        return [session for session in parsed_data['sessions'] if session['user'] == user_name]
-    except json.JSONDecodeError:
-        logging.error(""Failed to decode JSON data."")
-        return []
-    except KeyError:
-        logging.error(""Unexpected data format."")
-        return []
-
-def main():
-    if len(sys.argv) != 2:
-        print(""Usage: python script.py <username>"")
-        return
-
-    user_name = sys.argv[1]
-    if not user_name:
-        print(""Username cannot be empty."")
-        return
-
-    sessions = get_logged_in_sessions(user_name)
-    if sessions:
-        for session in sessions:
-            print(f""Session ID: {session['session_id']}"")
-    else:
-        print(""No sessions found for the given user."")
+        sessions = get_user_sessions(args.user_name)
+    except ValueError as exc:
+        logging.error(""Input error: %s"", exc)
+        return 1
+    for entry in sessions:
+        print(entry)
+    return 0
 
 if __name__ == ""__main__"":
-    logging.basicConfig(level=logging.ERROR)
-    main()
-
-# Example of running the program using subprocess without shell
-# subprocess.run([""python"", ""script.py"", ""alice""], check=True)",,,
+    sys.exit(main())",,,
