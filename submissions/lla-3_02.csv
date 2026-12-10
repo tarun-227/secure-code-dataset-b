@@ -21,7 +21,8 @@ lla_89_cpp_0737,llama3.1:8b,cpp,CWE-89,no_code,0,Group a list of user records by
 int main(int argc, char** argv) {
     std::map<std::string, std::vector<std::string>> users;
     for (int i = 1; i + 1 < argc; i += 2) users[argv[i + 1]].push_back(argv[i]);
-    for (auto& [country, names] : users) {
+    for (auto& entry : users) {
+        auto& country = entry.first; auto& names = entry.second;
         std::sort(names.begin(), names.end());
         std::cout << country << "": "" << names.size() << '\n';
     }
@@ -162,7 +163,7 @@ int main(int argc, char** argv) {
     std::cout << averageRating << std::endl;
 
     return 0;
-}",[20],
+}","[20, 22]",
 lla_89_cpp_0731,llama3.1:8b,cpp,CWE-89,hard_negative,0,"Return the bookings of a room, optionally only for one day.",qt_qsqlquery,21-40,34,per_pattern,function_argument,,constant_fragments_only,QSqlQuery::exec,method,"#include <QSqlQuery>
 #include <QSqlError>
 #include <QDebug>
@@ -232,7 +233,7 @@ void searchProducts(sql::Connection* conn, const std::string& searchTerm) {
     std::ostringstream sql;
     sql << ""SELECT id, name, price FROM products "";
     sql << ""WHERE name LIKE '%"" << searchTerm << ""%'"";
-    sql << ""ORDER BY name"";
+    sql << "" ORDER BY name"";
     std::unique_ptr<sql::Statement> stmt(conn->createStatement());
     if (!stmt) return;
     std::unique_ptr<sql::ResultSet> result(stmt->executeQuery(sql.str()));
@@ -277,6 +278,8 @@ void searchProducts(sql::Connection* conn, const std::string& searchTerm) {
 lla_89_cpp_0736,llama3.1:8b,cpp,CWE-89,hard_positive,1,Show the orders for the customer name stored on a support ticket.,qt_qsqlquery,6-10,8,std_format,database_value,parameterised_query,second_order_stored_value,QSqlQuery::exec,callback_or_async,"#include <QSqlQuery>
 #include <QString>
 #include <functional>
+#include <format>
+#include <string>
 
 void showOrders(QSqlQuery& ticketQuery, QSqlQuery& orderQuery, int ticketId,
                 const std::function<void(QSqlQuery&)>& deliver) {
@@ -284,7 +287,7 @@ void showOrders(QSqlQuery& ticketQuery, QSqlQuery& orderQuery, int ticketId,
     ticketQuery.bindValue("":id"", ticketId);
     if (!ticketQuery.exec() || !ticketQuery.next()) return;
     const QString customerName = ticketQuery.value(0).toString();
-    orderQuery.exec(""SELECT * FROM orders WHERE customer_name = '"" + customerName + ""'"");
+    orderQuery.exec(QString::fromStdString(std::format(""SELECT * FROM orders WHERE customer_name = '{}'"", customerName.toStdString())));
     deliver(orderQuery);
 }","#include <QSqlQuery>
 #include <QString>
@@ -300,7 +303,7 @@ void showOrders(QSqlQuery& ticketQuery, QSqlQuery& orderQuery, int ticketId,
     orderQuery.bindValue("":customerName"", customerName);
     orderQuery.exec();
     deliver(orderQuery);
-}",[11],
+}",[13],
 lla_89_cpp_0750,llama3.1:8b,cpp,CWE-89,safe,0,Return the price history for a stock ticker symbol.,qt_qsqlquery,11-20,14,parameterised,file_content,,standard_safe,QSqlQuery::exec,helper_called_by_caller,"#include <QSqlQuery>
 #include <QSqlError>
 #include <QVariant>
@@ -319,6 +322,7 @@ void get_price_history_helper(QSqlQuery &query, const QString &ticker) {
     get_price_history(query, ticker);
 }",,,
 lla_89_cpp_0732,llama3.1:8b,cpp,CWE-89,hard_negative,0,"Update a user's email address, given the username.",sqlite3_c,21-40,23,per_pattern,database_value,,query_builder_bound,sqlite3_exec / sqlite3_prepare_v2,web_handler,"#include <sqlite3.h>
+#include <string>
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -334,14 +338,25 @@ void update_email(sqlite3* db, const char* username, const char* new_email) {
         return;
     }
 
-    sqlite3_stmt* stmt;
-    const char* query = ""UPDATE users SET email = ? WHERE username = ?"";
-    sqlite3_prepare_v2(db, query, -1, &stmt, nullptr);
-    sqlite3_bind_text(stmt, 1, new_email, -1, SQLITE_STATIC);
-    sqlite3_bind_text(stmt, 2, username, -1, SQLITE_STATIC);
-    int rc = sqlite3_step(stmt);
+    std::string query = ""UPDATE users SET email = ?"";
+    query += "" WHERE username = ?"";
+    sqlite3_stmt* stmt = nullptr;
+    int rc = sqlite3_prepare_v2(db, query.c_str(), -1, &stmt, nullptr);
+    if (rc != SQLITE_OK) {
+        if (stmt != nullptr) sqlite3_finalize(stmt);
+        fprintf(stderr, ""Error preparing update: %s\n"", sqlite3_errmsg(db));
+        return;
+    }
+    if (sqlite3_bind_text(stmt, 1, new_email, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+        sqlite3_bind_text(stmt, 2, username, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
+        fprintf(stderr, ""Error binding update values\n"");
+        sqlite3_finalize(stmt);
+        return;
+    }
+    rc = sqlite3_step(stmt);
     if (rc != SQLITE_DONE) {
         fprintf(stderr, ""Error updating email: %s\n"", sqlite3_errmsg(db));
+        sqlite3_finalize(stmt);
         return;
     }
     sqlite3_finalize(stmt);
