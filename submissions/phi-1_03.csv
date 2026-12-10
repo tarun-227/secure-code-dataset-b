@@ -296,37 +296,39 @@ async def run_batch(usernames, on_complete=None):
         ok = await create_system_user(name, on_complete=on_complete)
         results.append((name, ok))
     return results","[11, 32]",
-phi_78_py_1083,phi4:14b,python,CWE-78,hard_positive,1,Show the last lines of a log file chosen by the caller.,os_system,11-20,14,concatenation,web_request,argv_no_shell,validator_too_permissive,os.system,plain_function,"import re
+phi_78_py_1083,phi4:14b,python,CWE-78,hard_positive,1,Show the last lines of a log file chosen by the caller.,os_system,11-20,14,concatenation,web_request,argv_no_shell,validator_too_permissive,os.system,plain_function,"import os
+import re
 import subprocess
 from flask import jsonify
 
 def show_log_tail(request):
     log_file = request.args.get(""file"", """")
-    line_count = request.args.get(""lines"", ""20"")
+    line_count = int(request.args.get(""lines"", ""20""))
+    if line_count <= 0:
+        return jsonify({""error"": ""Line count must be positive""}), 400
     if not log_file or not re.match(r""[\w.]+"", log_file):
         return jsonify({""error"": ""Invalid log file""}), 400
-    if not line_count.isdigit():
-        return jsonify({""error"": ""Invalid line count""}), 400
     cmd = f""tail -n {line_count} {log_file}""
-    result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
-    if result.returncode != 0:
-        return jsonify({""error"": result.stderr.strip()}), 500
-    return jsonify({""output"": result.stdout}), 200","import re
+    exit_code = os.system(cmd)
+    if exit_code != 0:
+        return jsonify({""error"": ""Failed to read log file""}), 500
+    return jsonify({""status"": ""ok"", ""file"": log_file}), 200","import os
+import re
 import subprocess
 from flask import jsonify
 
 def show_log_tail(request):
     log_file = request.args.get(""file"", """")
-    line_count = request.args.get(""lines"", ""20"")
+    line_count = int(request.args.get(""lines"", ""20""))
+    if line_count <= 0:
+        return jsonify({""error"": ""Line count must be positive""}), 400
     if not log_file or not re.match(r""[\w.]+"", log_file):
         return jsonify({""error"": ""Invalid log file""}), 400
-    if not line_count.isdigit():
-        return jsonify({""error"": ""Invalid line count""}), 400
-    cmd = [""tail"", ""-n"", line_count, ""--"", log_file]
+    cmd = [""tail"", ""-n"", str(line_count), ""--"", log_file]
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
-        return jsonify({""error"": result.stderr.strip()}), 500
-    return jsonify({""output"": result.stdout}), 200","[12, 13]",
+        return jsonify({""error"": ""Failed to read log file""}), 500
+    return jsonify({""output"": result.stdout}), 200","[13, 14]",
 phi_78_py_1098,phi4:14b,python,CWE-78,safe,0,Return the logged-in sessions of a given user name.,subprocess,21-40,32,argv,command_line,,standard_safe,subprocess.run / subprocess.call with shell=True,cli_entry,"import argparse
 import logging
 import subprocess
