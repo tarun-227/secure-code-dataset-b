@@ -1,7 +1,7 @@
 issue_id,slot,generator,cwe,language,stage,n_rows,gh_issue
 lla-1_00,lla-1,llama3.1:8b,CWE-89,python,pilot,5,1
-lla-1_01,lla-1,llama3.1:8b,CWE-89,python,batch,10,54
-lla-1_02,lla-1,llama3.1:8b,CWE-89,python,batch,10,
+lla-1_01,lla-1,llama3.1:8b,CWE-89,python,batch,10,35
+lla-1_02,lla-1,llama3.1:8b,CWE-89,python,batch,10,64
 lla-1_03,lla-1,llama3.1:8b,CWE-78,python,batch,10,
 lla-1_04,lla-1,llama3.1:8b,CWE-78,python,batch,10,
 lla-1_05,lla-1,llama3.1:8b,CWE-78,python,batch,5,
@@ -114,8 +114,8 @@ dsk-1_15,dsk-1,deepseek-coder-v2:16b,CWE-78,go,batch,10,
 dsk-1_16,dsk-1,deepseek-coder-v2:16b,CWE-78,go,batch,10,
 dsk-1_17,dsk-1,deepseek-coder-v2:16b,CWE-78,go,batch,5,
 dsk-2_00,dsk-2,deepseek-coder-v2:16b,CWE-89,c,pilot,5,8
-dsk-2_01,dsk-2,deepseek-coder-v2:16b,CWE-89,c,batch,10,61
-dsk-2_02,dsk-2,deepseek-coder-v2:16b,CWE-89,c,batch,10,
+dsk-2_01,dsk-2,deepseek-coder-v2:16b,CWE-89,c,batch,10,34
+dsk-2_02,dsk-2,deepseek-coder-v2:16b,CWE-89,c,batch,10,65
 dsk-2_03,dsk-2,deepseek-coder-v2:16b,CWE-78,c,batch,10,
 dsk-2_04,dsk-2,deepseek-coder-v2:16b,CWE-78,c,batch,10,
 dsk-2_05,dsk-2,deepseek-coder-v2:16b,CWE-78,c,batch,5,
