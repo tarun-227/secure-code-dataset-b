@@ -391,6 +391,7 @@ from myapp.models import Product
 
 def search_products(request, cursor=None):
     term = request.GET.get(""q"", """")
+    term = term.strip()
     qs = Product.objects.filter(name__icontains=term)
     results = list(qs.values(""id"", ""name"", ""price""))
     return JsonResponse({""products"": results})",,,
