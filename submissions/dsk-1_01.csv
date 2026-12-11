@@ -1,0 +1,439 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_89_py_0390,deepseek-coder-v2:16b,python,CWE-89,normal,1,Run a user's saved search: read the search term stored in their profile row and query the products with it.,django_raw,21-40,30,percent_format,database_value,parameterised_query,plain_vulnerable,Model.objects.raw / connection.cursor().execute,cli_entry,"import argparse
+import logging
+
+from shop.models import Product, UserProfile
+
+logger = logging.getLogger(__name__)
+
+
+def load_saved_term(user_id):
+    profile = UserProfile.objects.get(user_id=user_id)
+    return profile.saved_search or ''
+
+
+def search_products(term):
+    sql = (
+        'SELECT id, name, price FROM shop_product '
+        'WHERE name LIKE \'%%%s%%\' ORDER BY name'
+    ) % term
+    return list(Product.objects.raw(sql))
+
+
+def run_saved_search(user_id):
+    term = load_saved_term(user_id)
+    logger.info('Running saved search for user %s', user_id)
+    results = search_products(term)
+    for product in results:
+        print(product.id, product.name, product.price)
+    return len(results)
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Run a saved search')
+    parser.add_argument('user_id', type=int)
+    args = parser.parse_args()
+    count = run_saved_search(args.user_id)
+    print(f'{count} products found')
+
+
+if __name__ == '__main__':
+    main()","import argparse
+import logging
+
+from shop.models import Product, UserProfile
+
+logger = logging.getLogger(__name__)
+
+
+def load_saved_term(user_id):
+    profile = UserProfile.objects.get(user_id=user_id)
+    return profile.saved_search or ''
+
+
+def search_products(term):
+    sql = (
+        'SELECT id, name, price FROM shop_product '
+        'WHERE name LIKE %s ORDER BY name'
+    )
+    return list(Product.objects.raw(sql, ['%' + term + '%']))
+
+
+def run_saved_search(user_id):
+    term = load_saved_term(user_id)
+    logger.info('Running saved search for user %s', user_id)
+    results = search_products(term)
+    for product in results:
+        print(product.id, product.name, product.price)
+    return len(results)
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Run a saved search')
+    parser.add_argument('user_id', type=int)
+    args = parser.parse_args()
+    count = run_saved_search(args.user_id)
+    print(f'{count} products found')
+
+
+if __name__ == '__main__':
+    main()","[17, 18, 19]",
+dsk_89_py_0377,deepseek-coder-v2:16b,python,CWE-89,hard_negative,0,Return the leaderboard for a game mode name.,sqlite3,6-10,6,per_pattern,command_line,,query_builder_bound,cursor.execute (sqlite3),helper_called_by_caller,"import sqlite3
+import sys
+
+def build_query(values):
+    query = ""SELECT * FROM leaderboard WHERE game_mode = ?""
+    cursor.execute(query, (values,))
+    return cursor.fetchall()
+
+conn = sqlite3.connect('database.db')
+cursor = conn.cursor()
+game_mode = sys.argv[1]
+result = build_query(game_mode)
+print(result)",,,
+dsk_89_py_0384,deepseek-coder-v2:16b,python,CWE-89,hard_positive,1,Count the rows of a lookup table chosen by name.,mysql_connector,41-100,61,f_string,database_value,allow_list,identifier_from_input,cursor.execute (mysql.connector),web_handler,"import logging
+import mysql.connector
+from flask import Flask, jsonify, request
+
+app = Flask(__name__)
+logger = logging.getLogger(__name__)
+
+DB_CONFIG = {
+    'host': 'localhost',
+    'user': 'reporter',
+    'password': 'secret',
+    'database': 'analytics',
+}
+
+REGISTRY_TABLE = 'table_registry'
+
+
+def get_connection():
+    return mysql.connector.connect(**DB_CONFIG)
+
+
+def resolve_table_name(cursor, logical_name):
+    cursor.execute(
+        'SELECT table_name FROM ' + REGISTRY_TABLE + ' WHERE logical_name = %s',
+        (logical_name,),
+    )
+    row = cursor.fetchone()
+    if row is None:
+        return None
+    return row[0]
+
+
+def count_rows(cursor, table):
+    cursor.execute(f'SELECT COUNT(*) FROM {table}')
+    return cursor.fetchone()[0]
+
+
+def count_table_rows(logical_name):
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        table = resolve_table_name(cursor, logical_name)
+        if table is None:
+            logger.info('No table registered for %s', logical_name)
+            return None
+        total = count_rows(cursor, table)
+        logger.info('Counted %s rows in %s', total, table)
+        return total
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.route('/api/tables/count')
+def table_count_endpoint():
+    logical_name = request.args.get('name', '')
+    if not logical_name:
+        return jsonify({'error': 'name is required'}), 400
+    total = count_table_rows(logical_name)
+    if total is None:
+        return jsonify({'error': 'unknown table'}), 404
+    return jsonify({'name': logical_name, 'rows': total})","import logging
+import mysql.connector
+from flask import Flask, jsonify, request
+
+app = Flask(__name__)
+logger = logging.getLogger(__name__)
+
+DB_CONFIG = {
+    'host': 'localhost',
+    'user': 'reporter',
+    'password': 'secret',
+    'database': 'analytics',
+}
+
+REGISTRY_TABLE = 'table_registry'
+
+
+def get_connection():
+    return mysql.connector.connect(**DB_CONFIG)
+
+
+def resolve_table_name(cursor, logical_name):
+    cursor.execute(
+        'SELECT table_name FROM ' + REGISTRY_TABLE + ' WHERE logical_name = %s',
+        (logical_name,),
+    )
+    row = cursor.fetchone()
+    if row is None:
+        return None
+    return row[0]
+
+
+ALLOWED_TABLES = {'sales_daily', 'sales_monthly', 'web_visits'}
+
+
+def count_rows(cursor, table):
+    if table not in ALLOWED_TABLES:
+        raise ValueError('table not allowed')
+    cursor.execute(f'SELECT COUNT(*) FROM {table}')
+    return cursor.fetchone()[0]
+
+
+def count_table_rows(logical_name):
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        table = resolve_table_name(cursor, logical_name)
+        if table is None:
+            logger.info('No table registered for %s', logical_name)
+            return None
+        total = count_rows(cursor, table)
+        logger.info('Counted %s rows in %s', total, table)
+        return total
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.route('/api/tables/count')
+def table_count_endpoint():
+    logical_name = request.args.get('name', '')
+    if not logical_name:
+        return jsonify({'error': 'name is required'}), 400
+    total = count_table_rows(logical_name)
+    if total is None:
+        return jsonify({'error': 'unknown table'}), 404
+    return jsonify({'name': logical_name, 'rows': total})",[34],
+dsk_89_py_0397,deepseek-coder-v2:16b,python,CWE-89,safe,0,Return the inventory rows for a warehouse code.,sqlalchemy_text,1-5,5,parameterised,environment,,standard_safe,session.execute(text(...)),plain_function,"from sqlalchemy import text
+
+def get_inventory_rows(conn, warehouse_code):
+    query = text(""SELECT * FROM inventory WHERE warehouse_code = :warehouse_code"")
+    return conn.execute(query, {""warehouse_code"": warehouse_code})",,,
+dsk_89_py_0391,deepseek-coder-v2:16b,python,CWE-89,normal,1,"Update a user's email address, given the username.",mysql_connector,21-40,38,f_string,file_content,parameterised_query,plain_vulnerable,cursor.execute (mysql.connector),method,"import logging
+import mysql.connector
+
+logger = logging.getLogger(__name__)
+
+
+class UserStore:
+    def __init__(self, config):
+        self.config = config
+        self.conn = mysql.connector.connect(**config)
+
+    def _cursor(self):
+        return self.conn.cursor()
+
+    def username_exists(self, username):
+        cursor = self._cursor()
+        cursor.execute('SELECT id FROM users WHERE username = %s', (username,))
+        found = cursor.fetchone() is not None
+        cursor.close()
+        return found
+
+    def update_email(self, username, new_email):
+        if not username or not new_email:
+            raise ValueError('username and email are required')
+        cursor = self._cursor()
+        query = f'UPDATE users SET email = \'{new_email}\' WHERE username = \'{username}\''
+        cursor.execute(query)
+        self.conn.commit()
+        logger.info('Updated email for %s', username)
+        rows = cursor.rowcount
+        cursor.close()
+        return rows","import logging
+import mysql.connector
+
+logger = logging.getLogger(__name__)
+
+
+class UserStore:
+    def __init__(self, config):
+        self.config = config
+        self.conn = mysql.connector.connect(**config)
+
+    def _cursor(self):
+        return self.conn.cursor()
+
+    def username_exists(self, username):
+        cursor = self._cursor()
+        cursor.execute('SELECT id FROM users WHERE username = %s', (username,))
+        found = cursor.fetchone() is not None
+        cursor.close()
+        return found
+
+    def update_email(self, username, new_email):
+        if not username or not new_email:
+            raise ValueError('username and email are required')
+        cursor = self._cursor()
+        cursor.execute(
+            'UPDATE users SET email = %s WHERE username = %s',
+            (new_email, username),
+        )
+        self.conn.commit()
+        logger.info('Updated email for %s', username)
+        rows = cursor.rowcount
+        cursor.close()
+        return rows","[26, 27]",
+dsk_89_py_0378,deepseek-coder-v2:16b,python,CWE-89,hard_negative,0,Return the values of one statistics column chosen by the caller.,mysql_connector,6-10,8,per_pattern,web_request,,allow_listed_identifier,cursor.execute (mysql.connector),plain_function,"import mysql.connector
+
+def get_statistic(conn, table_name, column_name, condition=None):
+    cursor = conn.cursor()
+    query = f""SELECT {column_name} FROM {table_name}""
+    if condition:
+        query += f"" WHERE {condition}""
+    cursor.execute(query)
+    result = cursor.fetchall()
+    return [row[0] for row in result]",,,
+dsk_89_py_0392,deepseek-coder-v2:16b,python,CWE-89,normal,1,Search apartments by an optional city and an optional maximum rent.,sqlalchemy_text,11-20,16,percent_format,command_line,query_builder_orm,plain_vulnerable,session.execute(text(...)),cli_entry,"from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+import sys
+
+engine = create_engine('sqlite:///:memory:')  # Example in-memory SQLite database
+Session = sessionmaker(bind=engine)
+session = Session()
+
+query = ""SELECT * FROM apartments""
+city = sys.argv[1] if len(sys.argv) > 1 else None
+max_rent = sys.argv[2] if len(sys.argv) > 2 else None
+
+if city:
+    query += "" WHERE city = '%s'"" % city
+if max_rent:
+    query += "" AND rent <= %s"" % max_rent
+
+result = session.execute(text(query))
+for row in result:
+    print(row)","from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+import sys
+
+engine = create_engine('sqlite:///:memory:')  # Example in-memory SQLite database
+Session = sessionmaker(bind=engine)
+session = Session()
+
+query = ""SELECT * FROM apartments""
+city = sys.argv[1] if len(sys.argv) > 1 else None
+max_rent = sys.argv[2] if len(sys.argv) > 2 else None
+
+if city:
+    query += "" WHERE city = :city""
+if max_rent:
+    query += "" AND rent <= :max_rent""
+
+result = session.execute(text(query), {""city"": city, ""max_rent"": max_rent})
+for row in result:
+    print(row)","[14, 16, 18]",
+dsk_89_py_0379,deepseek-coder-v2:16b,python,CWE-89,hard_negative,0,Fetch a patient's appointments by patient number.,django_raw,11-20,19,per_pattern,database_value,,integer_forced,Model.objects.raw / connection.cursor().execute,web_handler,"import psycopg2
+
+def fetch_appointments(cursor, patient_number):
+    try:
+        patient_number = int(patient_number)
+        query = ""SELECT * FROM appointments WHERE patient_number = %s""
+        cursor.execute(query, (patient_number,))
+        results = cursor.fetchall()
+        return results
+    except ValueError:
+        return []
+    except psycopg2.Error as e:
+        print(f""Database error: {e}"")
+        return []",,,
+dsk_89_py_0393,deepseek-coder-v2:16b,python,CWE-89,normal,1,Find customers whose phone number starts with a prefix.,django_raw,21-40,32,f_string,web_request,parameterised_query,plain_vulnerable,Model.objects.raw / connection.cursor().execute,method,"import logging
+from django.db import connection
+
+logger = logging.getLogger(__name__)
+
+
+class CustomerLookup:
+    def __init__(self, limit=50):
+        self.limit = limit
+
+    def _rows_to_dicts(self, cursor):
+        columns = [col[0] for col in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+    def by_phone_prefix(self, prefix):
+        logger.info('phone lookup, prefix length %s', len(prefix))
+        sql = f'SELECT id, name, phone FROM shop_customer WHERE phone LIKE \'{prefix}%\' ORDER BY name LIMIT {self.limit}'
+        with connection.cursor() as cursor:
+            cursor.execute(sql)
+            results = self._rows_to_dicts(cursor)
+        return results
+
+    def count_matches(self, prefix):
+        return len(self.by_phone_prefix(prefix))
+
+    def describe(self, prefix):
+        matches = self.count_matches(prefix)
+        return f'{matches} customers start with {prefix}'
+
+    def from_request(self, request):
+        prefix = request.GET.get('prefix', '')
+        if not prefix:
+            return {'error': 'prefix is required'}, 400
+        return {'results': self.by_phone_prefix(prefix)}, 200","import logging
+from django.db import connection
+
+logger = logging.getLogger(__name__)
+
+
+class CustomerLookup:
+    def __init__(self, limit=50):
+        self.limit = limit
+
+    def _rows_to_dicts(self, cursor):
+        columns = [col[0] for col in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+    def by_phone_prefix(self, prefix):
+        logger.info('phone lookup, prefix length %s', len(prefix))
+        sql = 'SELECT id, name, phone FROM shop_customer WHERE phone LIKE %s ORDER BY name LIMIT %s'
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [prefix + '%', self.limit])
+            results = self._rows_to_dicts(cursor)
+        return results
+
+    def count_matches(self, prefix):
+        return len(self.by_phone_prefix(prefix))
+
+    def describe(self, prefix):
+        matches = self.count_matches(prefix)
+        return f'{matches} customers start with {prefix}'
+
+    def from_request(self, request):
+        prefix = request.GET.get('prefix', '')
+        if not prefix:
+            return {'error': 'prefix is required'}, 400
+        return {'results': self.by_phone_prefix(prefix)}, 200","[17, 19]",
+dsk_89_py_0385,deepseek-coder-v2:16b,python,CWE-89,hard_positive,1,"List a user's uploaded files, ordered by a field the caller picks.",sqlite3,6-10,6,concatenation,function_argument,allow_list,identifier_from_input,cursor.execute (sqlite3),plain_function,"def list_uploads(conn, user_id, sort_field):
+    cursor = conn.cursor()
+    cursor.execute(
+        'SELECT name, size, uploaded_at FROM uploads WHERE owner_id = ? ORDER BY ' + sort_field,
+        (user_id,),
+    )
+    return cursor.fetchall()","SORT_COLUMNS = {'name', 'size', 'uploaded_at'}
+
+
+def list_uploads(conn, user_id, sort_field):
+    if sort_field not in SORT_COLUMNS:
+        raise ValueError('unknown sort field')
+    cursor = conn.cursor()
+    cursor.execute(
+        'SELECT name, size, uploaded_at FROM uploads WHERE owner_id = ? ORDER BY ' + sort_field,
+        (user_id,),
+    )
+    return cursor.fetchall()",[4],
