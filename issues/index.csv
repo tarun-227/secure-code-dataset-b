@@ -35,7 +35,7 @@ lla-2_14,lla-2,llama3.1:8b,CWE-22,go,batch,5,
 lla-3_00,lla-3,llama3.1:8b,CWE-89,cpp,pilot,5,3
 lla-3_01,lla-3,llama3.1:8b,CWE-89,cpp,batch,10,29
 lla-3_02,lla-3,llama3.1:8b,CWE-89,cpp,batch,10,41
-lla-3_03,lla-3,llama3.1:8b,CWE-78,cpp,batch,10,
+lla-3_03,lla-3,llama3.1:8b,CWE-78,cpp,batch,10,49
 lla-3_04,lla-3,llama3.1:8b,CWE-78,cpp,batch,10,
 lla-3_05,lla-3,llama3.1:8b,CWE-78,cpp,batch,5,
 lla-3_06,lla-3,llama3.1:8b,CWE-22,cpp,batch,10,
