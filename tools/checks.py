@@ -143,11 +143,27 @@ def _strings(line):
     return re.findall(STR, line)
 
 
+def _python_sql_names(code):
+    """Variables holding SQL text, also when built from other such variables (t = a + b)."""
+    names = set()
+    for _ in range(3):
+        for m in re.finditer(r"^\s*(\w+)\s*=\s*(.+)$", code, re.M):
+            rhs = m.group(2)
+            if re.search(SQL, " ".join(_strings(rhs))) or (names and re.fullmatch(r"[\w\s+()]+", rhs) and set(re.findall(r"\w+", rhs)) & names):
+                names.add(m.group(1))
+    return names
+
+
 def _89(code, lang):
+    sql_names = _python_sql_names(code) if lang == "python" else set()
     for line in code.split("\n"):
         s = " ".join(_strings(line))
-        has_sql = re.search(SQL, s) or re.search(r"""['"]\s*\w*\s*=\s*'['"]""", line)  # ... name = '" + x
+        has_sql = re.search(SQL, s) or re.search(r"""['"][^'"\n]*\b\w+\s*=\s*'['"]""", line)  # ... name = '" + x
         if lang == "python":
+            # template.format(x) / template % x, where template holds SQL text built on earlier lines
+            for m in re.finditer(r"\b(\w+)\s*\.format\(|\b(\w+)\s*\)?\s*%\s*[\w(]", line):
+                if (m.group(1) or m.group(2)) in sql_names:
+                    return True
             if re.search(r"""\b[fF][rR]?("[^"]*\{|'[^']*\{)""", line) and re.search(SQL, line):
                 return True
             if has_sql and re.search(r"""["']\s*%\s*[\w(]|\.format\(|["']\s*\+\s*\w|\w\s*\+\s*["']""", line):
