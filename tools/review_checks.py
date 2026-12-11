@@ -198,6 +198,12 @@ def blocklist_terms(code):
     pairs += re.findall(r"\b(\w+)\.find\s*\(\s*\"([^\"]+)\"", code)
     pairs += [(v, t) for t, v in re.findall(r"""["']([^"'\n]+)["']\s+in\s+(\w+)""", code)]
     pairs += re.findall(r"strings\.Contains\w*\s*\(\s*(\w+)\s*,\s*\"([^\"]+)\"", code)
+    # a list of terms checked in a loop: for term in BLOCKED: if term in value / value.find(term) / strstr(value, term)
+    for name, body in re.findall(r"(\w+)\s*(?:\[\s*\]\s*)?=\s*[\[({]\s*((?:[\"'][^\"'\n]*[\"']\s*,?\s*)+)[\])}]", code):
+        terms = re.findall(r"[\"']([^\"'\n]+)[\"']", body)
+        for var in re.findall(rf"\bfor\s*\(?\s*(?:[\w:&*\s]+?\s)?(\w+)\s*(?:in|:)\s*{name}\b", code):
+            checked = re.findall(rf"\b{var}\s+in\s+(\w+)|\b(\w+)\.(?:find|contains|Contains|includes)\s*\(\s*{var}\b|\bstrstr\s*\(\s*(\w+)\s*,\s*{var}\b", code)
+            pairs += [(next(x for x in c if x), t) for c in checked for t in terms]
     return pairs
 
 
@@ -234,7 +240,9 @@ def pattern_problems(r, code):
             if self_hit:
                 w(f"keyword_blocklist: the check looks for {self_hit} in the built query, which itself contains that text, so every request is rejected. Check the input value instead")
         if p == "param_in_one_branch_only":
-            bound = any(re.search(r"\?|\$\d|%s|:\w+", s) for s in sql_strings(body))
+            # also fragments such as " AND label = %s" that hold no SELECT of their own
+            bound = any(re.search(r"\?|\$\d|%s|:\w+", s) for s in sql_strings(body)) or \
+                any(re.search(r"(?i)(=|<|>|\blike|\bin\s*\(|,)\s*(\?|\$\d+|%s|:\w+)", s) for s in strings(body))
             if not bound or not flagged(code, lang, cwe):
                 w("param_in_one_branch_only: one branch must bind parameters and another must build the query from input")
         if p == "identifier_from_input" and not re.search(r"(?i)(order\s+by|from|group\s+by)\s*[\"'`]\s*(\+|<<|%|\.)|(order\s+by|from)\s+(\{|%s|%v)", body):
