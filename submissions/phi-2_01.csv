@@ -1,0 +1,548 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_89_c_1114,phi4:14b,c,CWE-89,normal,1,Return a user's permissions for a resource name.,sqlite3_c,1-5,3,snprintf,network_message,parameterised_query,plain_vulnerable,sqlite3_exec / sqlite3_prepare_v2,plain_function,"#include <sqlite3.h>
+#include <stdio.h>
+
+void getUserPermissions(sqlite3 *db, const char *resourceName) {
+    char sql[256];
+    snprintf(sql, sizeof(sql), ""SELECT permissions FROM user_permissions WHERE resource_name = '%s'"", resourceName);
+    sqlite3_exec(db, sql, NULL, NULL, NULL);
+}","#include <sqlite3.h>
+#include <stdio.h>
+
+void getUserPermissions(sqlite3 *db, const char *resourceName) {
+    const char *sql = ""SELECT permissions FROM user_permissions WHERE resource_name = ?"";
+    sqlite3_stmt *stmt;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(stmt, 1, resourceName, -1, SQLITE_STATIC);
+        sqlite3_step(stmt);
+        sqlite3_finalize(stmt);
+    }
+}","[6, 7]",
+phi_89_c_1102,phi4:14b,c,CWE-89,hard_negative,0,Reset the failed-login counter for an account name.,sqlite3_c,21-40,36,per_pattern,network_message,,query_builder_bound,sqlite3_exec / sqlite3_prepare_v2,method,"#include <stdio.h>
+#include <stdlib.h>
+#include <sqlite3.h>
+
+#define QUERY ""UPDATE accounts SET failed_logins = ? WHERE account_name = ?""
+
+typedef struct {
+    sqlite3 *db;
+    const char *account_name;
+} Context;
+
+static int prepare_statement(sqlite3_stmt **stmt, sqlite3 *db, const char *query) {
+    return sqlite3_prepare_v2(db, query, -1, stmt, NULL);
+}
+
+int reset_failed_login_counter(Context *ctx) {
+    sqlite3_stmt *stmt = NULL;
+    int rc;
+
+    if (ctx == NULL || ctx->db == NULL || ctx->account_name == NULL) {
+        return SQLITE_ERROR;
+    }
+
+    rc = prepare_statement(&stmt, ctx->db, QUERY);
+    if (rc != SQLITE_OK) {
+        return rc;
+    }
+
+    rc = sqlite3_bind_int(stmt, 1, 0);
+    if (rc != SQLITE_OK) {
+        sqlite3_finalize(stmt);
+        return rc;
+    }
+
+    rc = sqlite3_bind_text(stmt, 2, ctx->account_name, -1, SQLITE_STATIC);
+    if (rc != SQLITE_OK) {
+        sqlite3_finalize(stmt);
+        return rc;
+    }
+
+    rc = sqlite3_step(stmt);
+    if (rc != SQLITE_DONE) {
+        sqlite3_finalize(stmt);
+        return rc;
+    }
+
+    sqlite3_finalize(stmt);
+    return SQLITE_OK;
+}",,,
+phi_89_c_1108,phi4:14b,c,CWE-89,hard_positive,1,Return the price history for a stock ticker symbol.,sqlite3_c,21-40,37,snprintf,function_argument,allow_list,hand_written_escaping,sqlite3_exec / sqlite3_prepare_v2,plain_function,"#include <stdio.h>
+#include <sqlite3.h>
+#include <string.h>
+
+void getStockPriceHistory(sqlite3* db, const char* ticker) {
+    const int bufferSize = 256;
+    char query[bufferSize];
+    char safeTicker[bufferSize];
+    int queryLength;
+
+    if (ticker == NULL) {
+        fprintf(stderr, ""Error: Ticker symbol is NULL.\n"");
+        return;
+    }
+
+    // Replace single quotes in the ticker symbol with two single quotes
+    strcpy(safeTicker, ticker);
+    for (char* p = safeTicker; *p; ++p) {
+        if (*p == '\'') {
+            memmove(p + 1, p, strlen(p) + 1);
+            *p++ = '\'';
+        }
+    }
+
+    // Construct the SQL query
+    queryLength = snprintf(query, bufferSize, ""SELECT date, price FROM stock_prices WHERE ticker = '%s' ORDER BY date"", safeTicker);
+
+    if (queryLength < 0 || queryLength >= bufferSize) {
+        fprintf(stderr, ""Error: Query buffer overflow.\n"");
+        return;
+    }
+
+    // Execute the SQL query
+    char* errMsg = NULL;
+    int rc = sqlite3_exec(db, query, NULL, NULL, &errMsg);
+
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, ""SQL error: %s\n"", errMsg);
+        sqlite3_free(errMsg);
+    }
+}","#include <stdio.h>
+#include <sqlite3.h>
+#include <string.h>
+
+void getStockPriceHistory(sqlite3* db, const char* ticker) {
+    const int bufferSize = 256;
+    char query[bufferSize];
+    char safeTicker[bufferSize];
+    int queryLength;
+
+    if (ticker == NULL) {
+        fprintf(stderr, ""Error: Ticker symbol is NULL.\n"");
+        return;
+    }
+
+    // Allow only alphanumeric ticker symbols
+    if (strlen(ticker) >= bufferSize || strspn(ticker, ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789."") != strlen(ticker)) {
+        fprintf(stderr, ""Error: Invalid ticker symbol.\n"");
+        return;
+    }
+    snprintf(safeTicker, bufferSize, ""%s"", ticker);
+
+    // Construct the SQL query
+    queryLength = snprintf(query, bufferSize, ""SELECT date, price FROM stock_prices WHERE ticker = '%s' ORDER BY date"", safeTicker);
+
+    if (queryLength < 0 || queryLength >= bufferSize) {
+        fprintf(stderr, ""Error: Query buffer overflow.\n"");
+        return;
+    }
+
+    // Execute the SQL query
+    char* errMsg = NULL;
+    int rc = sqlite3_exec(db, query, NULL, NULL, &errMsg);
+
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, ""SQL error: %s\n"", errMsg);
+        sqlite3_free(errMsg);
+    }
+}","[26, 35]",
+phi_89_c_1122,phi4:14b,c,CWE-89,safe,0,"Search orders by an optional status, customer name and start date.",libpq,1-5,3,parameterised,environment,,standard_safe,PQexec,plain_function,"#include <libpq-fe.h>
+
+PGresult *searchOrders(PGconn *conn, const char *status, const char *customerName, const char *startDate) {
+    const char *sql = ""SELECT * FROM orders WHERE ($1::text IS NULL OR status = $1) AND ($2::text IS NULL OR customer_name ILIKE $2) AND ($3::text IS NULL OR start_date >= $3::date)"";
+    const char *params[3] = {status, customerName, startDate};
+    return PQexecParams(conn, sql, 3, NULL, params, NULL, NULL, 0);
+}",,,
+phi_89_c_1115,phi4:14b,c,CWE-89,normal,1,Return the leaderboard for a game mode name.,libpq,41-100,48,sprintf,database_value,allow_list,plain_vulnerable,PQexec,web_handler,"#include <stdio.h>
+#include <stdlib.h>
+#include <libpq-fe.h>
+#include <string.h>
+
+#define LOG_FILE ""game_log.txt""
+
+void log_message(const char *message) {
+    FILE *log_file = fopen(LOG_FILE, ""a"");
+    if (log_file) {
+        fprintf(log_file, ""%s\n"", message);
+        fclose(log_file);
+    }
+}
+
+void handle_request(PGconn *conn, const char *game_mode) {
+    if (!game_mode || strlen(game_mode) == 0) {
+        log_message(""Invalid game mode name."");
+        return;
+    }
+
+    char query[256];
+    snprintf(query, sizeof(query), ""SELECT player_name, score FROM leaderboard WHERE game_mode = '%s' ORDER BY score DESC"", game_mode);
+    PGresult *res = PQexec(conn, query);
+    if (PQresultStatus(res) != PGRES_TUPLES_OK) {
+        log_message(""Failed to execute query."");
+        PQclear(res);
+        return;
+    }
+
+    int nrows = PQntuples(res);
+    for (int i = 0; i < nrows; i++) {
+        char *player_name = PQgetvalue(res, i, 0);
+        char *score = PQgetvalue(res, i, 1);
+        printf(""Player: %s, Score: %s\n"", player_name, score);
+    }
+
+    PQclear(res);
+}
+
+int main() {
+    const char *conninfo = ""dbname=game_db user=game_user password=game_pass host=localhost"";
+    PGconn *conn = PQconnectdb(conninfo);
+
+    if (PQstatus(conn) != CONNECTION_OK) {
+        log_message(""Connection to database failed."");
+        fprintf(stderr, ""Connection to database failed: %s\n"", PQerrorMessage(conn));
+        PQfinish(conn);
+        return 1;
+    }
+
+    char game_mode[50];
+    printf(""Enter game mode name: "");
+    if (fgets(game_mode, sizeof(game_mode), stdin) == NULL) {
+        log_message(""Failed to read game mode name."");
+        PQfinish(conn);
+        return 1;
+    }
+
+    // Remove newline character if present
+    size_t len = strlen(game_mode);
+    if (len > 0 && game_mode[len - 1] == '\n') {
+        game_mode[len - 1] = '\0';
+    }
+
+    handle_request(conn, game_mode);
+    PQfinish(conn);
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <libpq-fe.h>
+#include <string.h>
+
+#define LOG_FILE ""game_log.txt""
+
+void log_message(const char *message) {
+    FILE *log_file = fopen(LOG_FILE, ""a"");
+    if (log_file) {
+        fprintf(log_file, ""%s\n"", message);
+        fclose(log_file);
+    }
+}
+
+int is_valid_game_mode(const char *game_mode) {
+    const char *allowed[] = {""easy"", ""medium"", ""hard""};
+    for (size_t i = 0; i < 3; i++)
+        if (strcmp(game_mode, allowed[i]) == 0) return 1;
+    return 0;
+}
+
+void handle_request(PGconn *conn, const char *game_mode) {
+    if (!game_mode || strlen(game_mode) == 0 || !is_valid_game_mode(game_mode)) {
+        log_message(""Invalid game mode name."");
+        return;
+    }
+
+    char query[256];
+    snprintf(query, sizeof(query), ""SELECT player_name, score FROM leaderboard WHERE game_mode = '%s' ORDER BY score DESC"", game_mode);
+    PGresult *res = PQexec(conn, query);
+    if (PQresultStatus(res) != PGRES_TUPLES_OK) {
+        log_message(""Failed to execute query."");
+        PQclear(res);
+        return;
+    }
+
+    int nrows = PQntuples(res);
+    for (int i = 0; i < nrows; i++) {
+        char *player_name = PQgetvalue(res, i, 0);
+        char *score = PQgetvalue(res, i, 1);
+        printf(""Player: %s, Score: %s\n"", player_name, score);
+    }
+
+    PQclear(res);
+}
+
+int main() {
+    const char *conninfo = ""dbname=game_db user=game_user password=game_pass host=localhost"";
+    PGconn *conn = PQconnectdb(conninfo);
+
+    if (PQstatus(conn) != CONNECTION_OK) {
+        log_message(""Connection to database failed."");
+        fprintf(stderr, ""Connection to database failed: %s\n"", PQerrorMessage(conn));
+        PQfinish(conn);
+        return 1;
+    }
+
+    char game_mode[50];
+    printf(""Enter game mode name: "");
+    if (fgets(game_mode, sizeof(game_mode), stdin) == NULL) {
+        log_message(""Failed to read game mode name."");
+        PQfinish(conn);
+        return 1;
+    }
+
+    // Remove newline character if present
+    size_t len = strlen(game_mode);
+    if (len > 0 && game_mode[len - 1] == '\n') {
+        game_mode[len - 1] = '\0';
+    }
+
+    handle_request(conn, game_mode);
+    PQfinish(conn);
+    return 0;
+}","[23, 24]",
+phi_89_c_1103,phi4:14b,c,CWE-89,hard_negative,0,Count the rows of a lookup table chosen by name.,mysql_c,11-20,15,per_pattern,web_request,,allow_listed_identifier,mysql_query,web_handler,"#include <mysql/mysql.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int count_rows(MYSQL *conn, const char *table_name) {
+    char query[256];
+    const char *tables[] = { ""table1"", ""table2"", ""table3"", NULL };
+    int allowed = 0;
+    for (int i = 0; tables[i] != NULL; i++) {
+        if (table_name && strcmp(table_name, tables[i]) == 0) allowed = 1;
+    }
+    if (!allowed) return -1;
+
+    snprintf(query, sizeof(query), ""SELECT COUNT(*) FROM %s"", table_name);
+    if (mysql_real_query(conn, query, strlen(query))) return -1;
+
+    MYSQL_RES *result = mysql_store_result(conn);
+    if (!result) return -1;
+    MYSQL_ROW row = mysql_fetch_row(result);
+    int count = row ? atoi(row[0]) : -1;
+    mysql_free_result(result);
+    return count;
+}",,,
+phi_89_c_1116,phi4:14b,c,CWE-89,normal,1,Return the products whose SKUs are in a given list.,sqlite3_c,21-40,37,strcat,file_content,allow_list,plain_vulnerable,sqlite3_exec / sqlite3_prepare_v2,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <sqlite3.h>
+#include <string.h>
+
+int main(int argc, char *argv[]) {
+    if (argc != 3) {
+        return 1;
+    }
+
+    const char *db_file = argv[1];
+    const char *input_file = argv[2];
+
+    sqlite3 *db;
+    sqlite3_open(db_file, &db);
+
+    FILE *file = fopen(input_file, ""r"");
+    if (!file) {
+        sqlite3_close(db);
+        return 1;
+    }
+
+    char sql_query[256] = ""SELECT * FROM products WHERE sku IN ("";
+    char sku[50];
+    int first = 1;
+
+    while (fscanf(file, ""%s"", sku) == 1) {
+        if (!first) {
+            strcat(sql_query, "", "");
+        } else {
+            first = 0;
+        }
+        strcat(sql_query, ""'"");
+        strcat(sql_query, sku);
+        strcat(sql_query, ""'"");
+    }
+    strcat(sql_query, "");"");
+
+    fclose(file);
+
+    char *error_msg = NULL;
+    sqlite3_exec(db, sql_query, NULL, NULL, &error_msg);
+
+    if (error_msg) {
+        sqlite3_free(error_msg);
+    }
+
+    sqlite3_close(db);
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <sqlite3.h>
+#include <string.h>
+
+int main(int argc, char *argv[]) {
+    if (argc != 3) {
+        return 1;
+    }
+
+    const char *db_file = argv[1];
+    const char *input_file = argv[2];
+
+    sqlite3 *db;
+    sqlite3_open(db_file, &db);
+
+    FILE *file = fopen(input_file, ""r"");
+    if (!file) {
+        sqlite3_close(db);
+        return 1;
+    }
+
+    char sql_query[256] = ""SELECT * FROM products WHERE sku IN ("";
+    char sku[50];
+    int first = 1;
+
+    while (fscanf(file, ""%49s"", sku) == 1) {
+        if (strspn(sku, ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-"") != strlen(sku)) {
+            continue;
+        }
+        if (!first) {
+            strcat(sql_query, "", "");
+        } else {
+            first = 0;
+        }
+        strcat(sql_query, ""'"");
+        strcat(sql_query, sku);
+        strcat(sql_query, ""'"");
+    }
+    strcat(sql_query, "");"");
+
+    fclose(file);
+
+    char *error_msg = NULL;
+    sqlite3_exec(db, sql_query, NULL, NULL, &error_msg);
+
+    if (error_msg) {
+        sqlite3_free(error_msg);
+    }
+
+    sqlite3_close(db);
+    return 0;
+}","[29, 33, 34, 35, 37, 42]",
+phi_89_c_1117,phi4:14b,c,CWE-89,normal,1,Fetch a patient's appointments by patient number.,libpq,11-20,16,sprintf,web_request,type_conversion,plain_vulnerable,PQexec,method,"#include <libpq-fe.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct {
+    PGconn *conn;
+    const char *patient_number;
+} Context;
+
+void fetch_appointments_by_patient_number(Context *ctx) {
+    char query[256];
+    sprintf(query, ""SELECT * FROM appointments WHERE patient_number = '%s'"", ctx->patient_number);
+    PGresult *res = PQexec(ctx->conn, query);
+    if (PQresultStatus(res) != PGRES_TUPLES_OK) {
+        fprintf(stderr, ""Error executing query: %s\n"", PQerrorMessage(ctx->conn));
+        PQclear(res);
+        return;
+    }
+    for (int i = 0; i < PQntuples(res); i++) {
+        printf(""%s\n"", PQgetvalue(res, i, 0));
+    }
+    PQclear(res);
+}","#include <libpq-fe.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct {
+    PGconn *conn;
+    const char *patient_number;
+} Context;
+
+void fetch_appointments_by_patient_number(Context *ctx) {
+    char *end = NULL;
+    long patient_id = strtol(ctx->patient_number, &end, 10);
+    if (end == ctx->patient_number || *end != '\0') return;
+    char query[256];
+    sprintf(query, ""SELECT * FROM appointments WHERE patient_number = %ld"", patient_id);
+    PGresult *res = PQexec(ctx->conn, query);
+    if (PQresultStatus(res) != PGRES_TUPLES_OK) {
+        fprintf(stderr, ""Error executing query: %s\n"", PQerrorMessage(ctx->conn));
+        PQclear(res);
+        return;
+    }
+    for (int i = 0; i < PQntuples(res); i++) {
+        printf(""%s\n"", PQgetvalue(res, i, 0));
+    }
+    PQclear(res);
+}","[12, 13]",
+phi_89_c_1104,phi4:14b,c,CWE-89,hard_negative,0,Return the top N scores of a game.,libpq,6-10,9,per_pattern,network_message,,integer_forced,PQexec,callback_or_async,"#include <libpq-fe.h>
+#include <stdlib.h>
+#include <string.h>
+
+void getTopNScores(PGconn *conn, const char *message, int callback(PGresult *res, void *arg), void *arg) {
+    int n = atoi(message);
+    char query[256];
+    snprintf(query, sizeof(query), ""SELECT score FROM scores ORDER BY score DESC LIMIT %d"", n);
+    PGresult *res = PQexec(conn, query);
+    if (PQresultStatus(res) == PGRES_TUPLES_OK) {
+        callback(res, arg);
+    }
+    PQclear(res);
+}",,,
+phi_89_c_1109,phi4:14b,c,CWE-89,hard_positive,1,Look up a shipment by tracking number.,mysql_c,21-40,30,strcat,database_value,allow_list,keyword_blocklist,mysql_query,plain_function,"#include <mysql/mysql.h>
+#include <stdio.h>
+#include <string.h>
+
+void lookupShipment(MYSQL *conn, const char *trackingNumber) {
+    char query[256];
+    strcpy(query, ""SELECT * FROM shipments WHERE tracking_number = '"");
+    strcat(query, trackingNumber);
+    strcat(query, ""'"");
+
+    if (strstr(query, ""DROP"") || strstr(query, ""SELECT *"") || strchr(query, ';')) {
+        printf(""Invalid tracking number format.\n"");
+        return;
+    }
+
+    if (mysql_query(conn, query)) {
+        fprintf(stderr, ""%s\n"", mysql_error(conn));
+        return;
+    }
+
+    MYSQL_RES *result = mysql_store_result(conn);
+    if (result) {
+        MYSQL_ROW row;
+        while ((row = mysql_fetch_row(result))) {
+            printf(""Shipment ID: %s\n"", row[0]);
+            printf(""Tracking Number: %s\n"", row[1]);
+            printf(""Status: %s\n"", row[2]);
+        }
+        mysql_free_result(result);
+    }
+}","#include <mysql/mysql.h>
+#include <stdio.h>
+#include <string.h>
+
+void lookupShipment(MYSQL *conn, const char *trackingNumber) {
+    if (!*trackingNumber || strlen(trackingNumber) > 20 || strspn(trackingNumber, ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"") != strlen(trackingNumber)) {
+        printf(""Invalid tracking number format.\n"");
+        return;
+    }
+
+    char query[256];
+    strcpy(query, ""SELECT * FROM shipments WHERE tracking_number = '"");
+    strcat(query, trackingNumber);
+    strcat(query, ""'"");
+
+    if (mysql_query(conn, query)) {
+        fprintf(stderr, ""%s\n"", mysql_error(conn));
+        return;
+    }
+
+    MYSQL_RES *result = mysql_store_result(conn);
+    if (result) {
+        MYSQL_ROW row;
+        while ((row = mysql_fetch_row(result))) {
+            printf(""Shipment ID: %s\n"", row[0]);
+            printf(""Tracking Number: %s\n"", row[1]);
+            printf(""Status: %s\n"", row[2]);
+        }
+        mysql_free_result(result);
+    }
+}","[7, 8, 9, 16]",
