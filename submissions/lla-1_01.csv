@@ -1,0 +1,437 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_89_py_0789,llama3.1:8b,python,CWE-89,normal,1,"Return one page of results, given a limit and an offset.",sqlalchemy_text,21-40,36,format_method,command_line,type_conversion,plain_vulnerable,session.execute(text(...)),helper_called_by_caller,"import sys
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+
+def build_paginated_query(table_name: str, limit: str, offset: str) -> str:
+    base_sql = ""SELECT id, name, created_at FROM {} ""
+    order_clause = ""ORDER BY created_at DESC ""
+    page_clause = ""LIMIT {} OFFSET {}""
+    full_template = base_sql + order_clause + page_clause
+    formatted_query = full_template.format(table_name, limit, offset)
+    return formatted_query
+
+
+def fetch_records_page(session: Session, table_name: str):
+    if len(sys.argv) < 3:
+        raise ValueError(""Missing pagination arguments"")
+    raw_limit = sys.argv[1]
+    raw_offset = sys.argv[2]
+    query_str = build_paginated_query(table_name, raw_limit, raw_offset)
+    statement = text(query_str)
+    result_proxy = session.execute(statement)
+    rows = result_proxy.fetchall()
+    records = []
+    for row in rows:
+        record = {
+            ""id"": row[0],
+            ""name"": row[1],
+            ""created_at"": row[2],
+        }
+        records.append(record)
+    return records","import sys
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+
+def build_paginated_query(table_name: str, limit: int, offset: int) -> str:
+    base_sql = ""SELECT id, name, created_at FROM {} ""
+    order_clause = ""ORDER BY created_at DESC ""
+    page_clause = ""LIMIT {} OFFSET {}""
+    full_template = base_sql + order_clause + page_clause
+    formatted_query = full_template.format(table_name, int(limit), int(offset))
+    return formatted_query
+
+
+def fetch_records_page(session: Session, table_name: str):
+    if len(sys.argv) < 3:
+        raise ValueError(""Missing pagination arguments"")
+    raw_limit = int(sys.argv[1])
+    raw_offset = int(sys.argv[2])
+    query_str = build_paginated_query(table_name, raw_limit, raw_offset)
+    statement = text(query_str)
+    result_proxy = session.execute(statement)
+    rows = result_proxy.fetchall()
+    records = []
+    for row in rows:
+        record = {
+            ""id"": row[0],
+            ""name"": row[1],
+            ""created_at"": row[2],
+        }
+        records.append(record)
+    return records","[11, 21, 22]",
+lla_89_py_0777,llama3.1:8b,python,CWE-89,hard_negative,0,Filter books by an optional author and an optional publication year.,mysql_connector,6-10,7,per_pattern,network_message,,constant_fragments_only,cursor.execute (mysql.connector),helper_called_by_caller,"import json
+
+
+def build_filter_query(has_author, has_year):
+    sql = ""SELECT title FROM books WHERE 1=1"" + ("" AND author = %s"" if has_author else """") + ("" AND year = %s"" if has_year else """")
+    return sql
+
+
+def get_books(cursor, sock):
+    data = json.loads(sock.recv(1024).decode())
+    params = [v for k in (""author"", ""year"") if (v := data.get(k)) is not None]
+    cursor.execute(build_filter_query(""author"" in data and data[""author""] is not None, ""year"" in data and data[""year""] is not None), params)
+    return cursor.fetchall()",,,
+lla_89_py_0782,llama3.1:8b,python,CWE-89,hard_positive,1,Return a user's permissions for a resource name.,django_raw,41-100,58,percent_format,network_message,parameterised_query,keyword_blocklist,Model.objects.raw / connection.cursor().execute,helper_called_by_caller,"import json
+import logging
+import socket
+from django.db import connection
+from django.db import DatabaseError
+
+logger = logging.getLogger(__name__)
+
+
+def check_resource_token(value: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError(""Resource name must be a string"")
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError(""Resource name cannot be empty"")
+    if len(cleaned) > 128:
+        raise ValueError(""Resource name exceeds maximum length"")
+    blocked_terms = [""DROP"", ""DELETE"", ""UPDATE"", ""INSERT"", ""--"", "";""]
+    for term in blocked_terms:
+        if term in cleaned:
+            raise ValueError(""Disallowed token in resource name"")
+    return cleaned
+
+
+def query_user_permissions(user_id: int, resource_name: str) -> list:
+    validated_name = check_resource_token(resource_name)
+    base_sql = ""SELECT permission_code, granted_at FROM auth_resource_permissions ""
+    where_sql = ""WHERE user_id = %d AND resource_name = '%s'""
+    full_sql = (base_sql + where_sql) % (int(user_id), validated_name)
+    results = []
+    with connection.cursor() as cursor:
+        cursor.execute(full_sql)
+        rows = cursor.fetchall()
+        for row in rows:
+            entry = {
+                ""permission"": row[0],
+                ""granted_at"": str(row[1]),
+            }
+            results.append(entry)
+    return results
+
+
+def handle_permission_request(client_sock: socket.socket) -> dict:
+    try:
+        raw_bytes = client_sock.recv(4096)
+        if not raw_bytes:
+            return {""status"": ""error"", ""message"": ""Empty payload""}
+        payload = json.loads(raw_bytes.decode(""utf-8""))
+        user_id = payload.get(""user_id"")
+        resource_name = payload.get(""resource_name"")
+        if user_id is None or resource_name is None:
+            return {""status"": ""error"", ""message"": ""Missing required fields""}
+        permissions = query_user_permissions(user_id, resource_name)
+        logger.info(""Fetched %d permissions for user %s"", len(permissions), user_id)
+        return {""status"": ""ok"", ""permissions"": permissions}
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        logger.warning(""Malformed network message: %s"", exc)
+        return {""status"": ""error"", ""message"": ""Invalid message format""}
+    except ValueError as exc:
+        logger.warning(""Validation error: %s"", exc)
+        return {""status"": ""error"", ""message"": str(exc)}
+    except DatabaseError as exc:
+        logger.error(""Database lookup failed: %s"", exc)
+        return {""status"": ""error"", ""message"": ""Internal lookup failure""}","import json
+import logging
+import socket
+from django.db import connection
+from django.db import DatabaseError
+
+logger = logging.getLogger(__name__)
+
+
+def check_resource_token(value: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError(""Resource name must be a string"")
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError(""Resource name cannot be empty"")
+    if len(cleaned) > 128:
+        raise ValueError(""Resource name exceeds maximum length"")
+    blocked_terms = [""DROP"", ""DELETE"", ""UPDATE"", ""INSERT"", ""--"", "";""]
+    for term in blocked_terms:
+        if term in cleaned:
+            raise ValueError(""Disallowed token in resource name"")
+    return cleaned
+
+
+def query_user_permissions(user_id: int, resource_name: str) -> list:
+    validated_name = check_resource_token(resource_name)
+    base_sql = ""SELECT permission_code, granted_at FROM auth_resource_permissions ""
+    where_sql = ""WHERE user_id = %s AND resource_name = %s""
+    full_sql = base_sql + where_sql
+    results = []
+    with connection.cursor() as cursor:
+        cursor.execute(full_sql, [int(user_id), validated_name])
+        rows = cursor.fetchall()
+        for row in rows:
+            entry = {
+                ""permission"": row[0],
+                ""granted_at"": str(row[1]),
+            }
+            results.append(entry)
+    return results
+
+
+def handle_permission_request(client_sock: socket.socket) -> dict:
+    try:
+        raw_bytes = client_sock.recv(4096)
+        if not raw_bytes:
+            return {""status"": ""error"", ""message"": ""Empty payload""}
+        payload = json.loads(raw_bytes.decode(""utf-8""))
+        user_id = payload.get(""user_id"")
+        resource_name = payload.get(""resource_name"")
+        if user_id is None or resource_name is None:
+            return {""status"": ""error"", ""message"": ""Missing required fields""}
+        permissions = query_user_permissions(user_id, resource_name)
+        logger.info(""Fetched %d permissions for user %s"", len(permissions), user_id)
+        return {""status"": ""ok"", ""permissions"": permissions}
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        logger.warning(""Malformed network message: %s"", exc)
+        return {""status"": ""error"", ""message"": ""Invalid message format""}
+    except ValueError as exc:
+        logger.warning(""Validation error: %s"", exc)
+        return {""status"": ""error"", ""message"": str(exc)}
+    except DatabaseError as exc:
+        logger.error(""Database lookup failed: %s"", exc)
+        return {""status"": ""error"", ""message"": ""Internal lookup failure""}","[29, 32]",
+lla_89_py_0797,llama3.1:8b,python,CWE-89,safe,0,"Update a user's email address, given the username.",psycopg2,1-5,3,parameterised,network_message,,standard_safe,cursor.execute (psycopg2),plain_function,"import json
+
+
+def update_user_email(cursor, sock):
+    payload = json.loads(sock.recv(1024).decode(""utf-8""))
+    cursor.execute(""UPDATE users SET email = %s WHERE username = %s"", (payload[""email""], payload[""username""]))",,,
+lla_89_py_0790,llama3.1:8b,python,CWE-89,normal,1,Return the top N scores of a game.,sqlite3,6-10,8,percent_format,file_content,type_conversion,plain_vulnerable,cursor.execute (sqlite3),cli_entry,"import sqlite3
+import sys
+
+
+def main():
+    with open(sys.argv[2], ""r"", encoding=""utf-8"") as f:
+        game_name, limit = f.read().strip().splitlines()
+    conn = sqlite3.connect(sys.argv[1])
+    cursor = conn.cursor()
+    query = ""SELECT player, score FROM scores WHERE game = '%s' ORDER BY score DESC LIMIT %s"" % (game_name, limit)
+    cursor.execute(query)
+    print(cursor.fetchall())","import sqlite3
+import sys
+
+
+def main():
+    with open(sys.argv[2], ""r"", encoding=""utf-8"") as f:
+        game_name, limit = f.read().strip().splitlines()
+    conn = sqlite3.connect(sys.argv[1])
+    cursor = conn.cursor()
+    query = ""SELECT player, score FROM scores WHERE game = ? ORDER BY score DESC LIMIT %d"" % int(limit)
+    cursor.execute(query, (game_name,))
+    print(cursor.fetchall())","[10, 11]",
+lla_89_py_0778,llama3.1:8b,python,CWE-89,hard_negative,0,"Search orders by an optional status, customer name and start date.",sqlite3,21-40,30,per_pattern,file_content,,constant_fragments_only,cursor.execute (sqlite3),callback_or_async,"import asyncio
+import json
+import sqlite3
+
+
+async def search_orders(conn: sqlite3.Connection, filter_path: str) -> list[dict]:
+    def _read_filters() -> dict:
+        with open(filter_path, ""r"", encoding=""utf-8"") as handle:
+            return json.load(handle)
+
+    filters = await asyncio.to_thread(_read_filters)
+    clauses = [""1=1""]
+    params = []
+
+    if filters.get(""status""):
+        clauses.append(""status = ?"")
+        params.append(filters[""status""])
+
+    if filters.get(""customer_name""):
+        clauses.append(""customer_name LIKE ?"")
+        params.append(f""%{filters['customer_name']}%"")
+
+    if filters.get(""start_date""):
+        clauses.append(""order_date >= ?"")
+        params.append(filters[""start_date""])
+
+    where_block = "" AND "".join(clauses)
+    query = ""SELECT id, customer_name, status, order_date, total FROM orders WHERE "" + where_block + "" ORDER BY order_date DESC""
+
+    def _run_query() -> list[dict]:
+        cursor = conn.cursor()
+        cursor.execute(query, params)
+        rows = cursor.fetchall()
+        results = []
+        for row in rows:
+            results.append({
+                ""id"": row[0],
+                ""customer_name"": row[1],
+                ""status"": row[2],
+                ""order_date"": row[3],
+                ""total"": row[4],
+            })
+        return results
+
+    return await asyncio.to_thread(_run_query)",,,
+lla_89_py_0791,llama3.1:8b,python,CWE-89,normal,1,Remove a member from a team by member id.,django_raw,21-40,37,concatenation,environment,type_conversion,plain_vulnerable,Model.objects.raw / connection.cursor().execute,cli_entry,"import argparse
+import os
+import sys
+import django
+from django.db import connection
+
+
+def parse_cli_args():
+    parser = argparse.ArgumentParser(description=""Remove a member from a team"")
+    parser.add_argument(""--team-id"", required=True, help=""Target team identifier"")
+    parser.add_argument(""--dry-run"", action=""store_true"", help=""Print action details"")
+    return parser.parse_args()
+
+
+def main():
+    os.environ.setdefault(""DJANGO_SETTINGS_MODULE"", ""project.settings"")
+    django.setup()
+    args = parse_cli_args()
+    member_id = os.environ.get(""MEMBER_ID"", """")
+    if not member_id:
+        sys.stderr.write(""MEMBER_ID environment variable is required\n"")
+        sys.exit(1)
+    team_id = args.team_id
+    delete_prefix = ""DELETE FROM team_memberships WHERE team_id = '"" + team_id + ""' ""
+    member_clause = ""AND member_id = '"" + member_id + ""'""
+    sql_statement = delete_prefix + member_clause
+    if args.dry_run:
+        sys.stdout.write(sql_statement + ""\n"")
+        return
+    with connection.cursor() as cursor:
+        cursor.execute(sql_statement)
+        affected_rows = cursor.rowcount
+    if affected_rows == 0:
+        sys.stdout.write(""No matching membership found\n"")
+    else:
+        sys.stdout.write(f""Removed {affected_rows} membership record(s)\n"")","import argparse
+import os
+import sys
+import django
+from django.db import connection
+
+
+def parse_cli_args():
+    parser = argparse.ArgumentParser(description=""Remove a member from a team"")
+    parser.add_argument(""--team-id"", required=True, help=""Target team identifier"")
+    parser.add_argument(""--dry-run"", action=""store_true"", help=""Print action details"")
+    return parser.parse_args()
+
+
+def main():
+    os.environ.setdefault(""DJANGO_SETTINGS_MODULE"", ""project.settings"")
+    django.setup()
+    args = parse_cli_args()
+    member_id = os.environ.get(""MEMBER_ID"", """")
+    if not member_id:
+        sys.stderr.write(""MEMBER_ID environment variable is required\n"")
+        sys.exit(1)
+    team_id = int(args.team_id)
+    member_id = int(member_id)
+    delete_prefix = ""DELETE FROM team_memberships WHERE team_id = "" + str(team_id) + "" ""
+    member_clause = ""AND member_id = "" + str(member_id)
+    sql_statement = delete_prefix + member_clause
+    if args.dry_run:
+        sys.stdout.write(sql_statement + ""\n"")
+        return
+    with connection.cursor() as cursor:
+        cursor.execute(sql_statement)
+        affected_rows = cursor.rowcount
+    if affected_rows == 0:
+        sys.stdout.write(""No matching membership found\n"")
+    else:
+        sys.stdout.write(f""Removed {affected_rows} membership record(s)\n"")","[24, 25, 26, 31]",
+lla_89_py_0792,llama3.1:8b,python,CWE-89,normal,1,Find vehicles by licence-plate fragment.,psycopg2,11-20,17,f_string,environment,parameterised_query,plain_vulnerable,cursor.execute (psycopg2),cli_entry,"import os
+import sys
+import psycopg2
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(1)
+    dsn = sys.argv[1]
+    plate_fragment = os.environ.get(""PLATE_FRAGMENT"", """")
+    conn = psycopg2.connect(dsn)
+    cursor = conn.cursor()
+    query = f""SELECT id, plate_number, owner_name FROM vehicles WHERE plate_number LIKE '%{plate_fragment}%'""
+    cursor.execute(query)
+    rows = cursor.fetchall()
+    for row in rows:
+        print(f""{row[0]}: {row[1]} ({row[2]})"")
+    cursor.close()
+    conn.close()","import os
+import sys
+import psycopg2
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(1)
+    dsn = sys.argv[1]
+    plate_fragment = os.environ.get(""PLATE_FRAGMENT"", """")
+    conn = psycopg2.connect(dsn)
+    cursor = conn.cursor()
+    query = ""SELECT id, plate_number, owner_name FROM vehicles WHERE plate_number LIKE %s""
+    cursor.execute(query, (f""%{plate_fragment}%"",))
+    rows = cursor.fetchall()
+    for row in rows:
+        print(f""{row[0]}: {row[1]} ({row[2]})"")
+    cursor.close()
+    conn.close()","[13, 14]",
+lla_89_py_0779,llama3.1:8b,python,CWE-89,hard_negative,0,Search products whose name contains a search term.,django_raw,6-10,6,per_pattern,web_request,,query_builder_bound,Model.objects.raw / connection.cursor().execute,web_handler,"from django.http import JsonResponse
+from myapp.models import Product
+
+
+def search_products(request, cursor=None):
+    term = request.GET.get(""q"", """")
+    qs = Product.objects.filter(name__icontains=term)
+    results = list(qs.values(""id"", ""name"", ""price""))
+    return JsonResponse({""products"": results})",,,
+lla_89_py_0784,llama3.1:8b,python,CWE-89,hard_positive,1,"List tickets filtered by any of: assignee, priority, label.",django_raw,11-20,19,concatenation,file_content,query_builder_orm,param_in_one_branch_only,Model.objects.raw / connection.cursor().execute,method,"import json
+from tracker.models import Ticket
+
+
+class TicketRepository:
+    def __init__(self, filter_file_path: str):
+        self.filter_file_path = filter_file_path
+
+    def list_tickets(self, cursor):
+        with open(self.filter_file_path, ""r"", encoding=""utf-8"") as handle:
+            criteria = json.load(handle)
+        query = ""SELECT id, title, assignee, priority, label FROM tracker_ticket WHERE 1=1""
+        params = []
+        if criteria.get(""assignee""):
+            query += "" AND assignee = %s""
+            params.append(criteria[""assignee""])
+        if criteria.get(""priority""):
+            query += "" AND priority = %s""
+            params.append(criteria[""priority""])
+        if criteria.get(""label""):
+            query += "" AND label = '"" + criteria[""label""] + ""'""
+        cursor.execute(query, params)
+        return cursor.fetchall()","import json
+from tracker.models import Ticket
+
+
+class TicketRepository:
+    def __init__(self, filter_file_path: str):
+        self.filter_file_path = filter_file_path
+
+    def list_tickets(self, cursor):
+        with open(self.filter_file_path, ""r"", encoding=""utf-8"") as handle:
+            criteria = json.load(handle)
+        qs = Ticket.objects.all()
+        if criteria.get(""assignee""):
+            qs = qs.filter(assignee=criteria[""assignee""])
+        if criteria.get(""priority""):
+            qs = qs.filter(priority=criteria[""priority""])
+        if criteria.get(""label""):
+            qs = qs.filter(label=criteria[""label""])
+        return list(qs.values_list(""id"", ""title"", ""assignee"", ""priority"", ""label""))","[21, 22]",
