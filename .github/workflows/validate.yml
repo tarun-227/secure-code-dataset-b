@@ -23,10 +23,10 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Check the changed files and the description
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
           BODY: ${{ github.event.pull_request.body }}
         run: |
-          changed=$(git diff --name-only "$BASE" HEAD)
+          # HEAD is GitHub's test merge of the PR into the current main, so its first parent is that main
+          changed=$(git diff --name-only HEAD^1 HEAD)
           echo "Changed files:"; echo "$changed"
           others=$(echo "$changed" | grep -v '^submissions/[a-z]\+-[0-9]_[0-9]\+\.csv$' || true)
           if [ -n "$others" ]; then
@@ -43,5 +43,5 @@ jobs:
           fi
       - name: Run the validator
         run: |
-          f=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
+          f=$(git diff --name-only HEAD^1 HEAD)
           python tools/validate.py "$f"
