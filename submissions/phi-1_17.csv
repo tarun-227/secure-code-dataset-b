@@ -1,0 +1,272 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_78_go_1070,phi4:14b,go,CWE-78,normal,1,"Run a database migration for an environment name (dev, staging, prod).",exec_command_sh,6-10,10,fmt_sprintf,database_value,validate_format,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",callback_or_async,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""os/exec""
+)
+
+func runMigration(db *sql.DB) {
+	var env string
+	err := db.QueryRow(""SELECT environment FROM config LIMIT 1"").Scan(&env)
+	if err != nil {
+		return
+	}
+	cmd := exec.Command(""sh"", ""-c"", fmt.Sprintf(""migrate -env=%s"", env))
+	cmd.Run()
+}","package main
+
+import (
+	""database/sql""
+	""fmt""
+	""os/exec""
+	""regexp""
+)
+
+func runMigration(db *sql.DB) {
+	var env string
+	err := db.QueryRow(""SELECT environment FROM config LIMIT 1"").Scan(&env)
+	if err != nil {
+		return
+	}
+
+	// Define a regex pattern to match only valid environment strings
+	validEnvPattern := regexp.MustCompile(`^[a-zA-Z0-9_]+$`)
+	if !validEnvPattern.MatchString(env) {
+		return
+	}
+
+	cmd := exec.Command(""sh"", ""-c"", fmt.Sprintf(""migrate -env=%s"", env))
+	cmd.Run()
+}",[15],
+phi_78_go_1060,phi4:14b,go,CWE-78,hard_positive,1,Convert an audio file to MP3.,exec_command_sh,21-40,35,string_concatenation,database_value,end_of_options,validates_other_variable,"exec.Command(""sh"", ""-c"", ...)",web_handler,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""log""
+	""os/exec""
+	""strings""
+)
+
+func convertAudioToMP3(db *sql.DB, fileID int) error {
+	var input string
+	err := db.QueryRow(""SELECT file_name FROM files WHERE id = ?"", fileID).Scan(&input)
+	if err != nil {
+		return fmt.Errorf(""failed to fetch file name: %w"", err)
+	}
+
+	input = strings.TrimSpace(input)
+	if input == """" {
+		return fmt.Errorf(""file name cannot be empty"")
+	}
+
+	// Basic length check (not a security measure)
+	if len(input) > 255 {
+		return fmt.Errorf(""file name too long"")
+	}
+
+	// Create the shell command
+	cmdString := ""ffmpeg -i "" + input + "" "" + strings.ToLower(input) + "".mp3""
+	cmd := exec.Command(""sh"", ""-c"", cmdString)
+
+	err = cmd.Run()
+	if err != nil {
+		return fmt.Errorf(""failed to convert file: %w"", err)
+	}
+
+	log.Println(""Conversion successful"")
+	return nil
+}","package main
+
+import (
+	""database/sql""
+	""fmt""
+	""log""
+	""os/exec""
+	""strings""
+)
+
+func convertAudioToMP3(db *sql.DB, fileID int) error {
+	var input string
+	err := db.QueryRow(""SELECT file_name FROM files WHERE id = ?"", fileID).Scan(&input)
+	if err != nil {
+		return fmt.Errorf(""failed to fetch file name: %w"", err)
+	}
+
+	input = strings.TrimSpace(input)
+	if input == """" {
+		return fmt.Errorf(""file name cannot be empty"")
+	}
+
+	// Basic length check (not a security measure)
+	if len(input) > 255 {
+		return fmt.Errorf(""file name too long"")
+	}
+
+	// Create the shell command
+	args := []string{""-i"", ""--"", input, strings.ToLower(input)+"".mp3""}
+	cmd := exec.Command(""ffmpeg"", args...)
+
+	err = cmd.Run()
+	if err != nil {
+		return fmt.Errorf(""failed to convert file: %w"", err)
+	}
+
+	log.Println(""Conversion successful"")
+	return nil
+}","[29, 30]",
+phi_78_go_1075,phi4:14b,go,CWE-78,safe,0,Show the last lines of a log file chosen by the caller.,exec_command,6-10,6,argv,web_request,,standard_safe,exec.Command,web_handler,"package main
+
+import (
+    ""io""
+    ""net/http""
+    ""os/exec""
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+    output, err := exec.Command(""tail"", ""-n"", r.URL.Query().Get(""lines""), ""--"", r.URL.Query().Get(""file"")).Output()
+    if err != nil {
+        http.Error(w, ""Error executing command"", http.StatusInternalServerError)
+        return
+    }
+    _, _ = io.WriteString(w, string(output))
+}",,,
+phi_78_go_1056,phi4:14b,go,CWE-78,hard_negative,0,"Run one of the maintenance jobs: backup, cleanup or reindex.",exec_command,21-40,30,per_pattern,function_argument,,command_from_fixed_map,exec.Command,helper_called_by_caller,"package main
+
+import (
+	""log""
+	""os""
+	""os/exec""
+)
+
+type MaintenanceJob string
+
+const (
+	Backup  MaintenanceJob = ""backup""
+	Cleanup MaintenanceJob = ""cleanup""
+	Reindex MaintenanceJob = ""reindex""
+)
+
+func runMaintenanceJob(job MaintenanceJob) error {
+	jobs := map[MaintenanceJob]string{
+		Backup:  ""backup-job"",
+		Cleanup: ""cleanup-job"",
+		Reindex: ""reindex-job"",
+	}
+
+	if command, exists := jobs[job]; exists {
+		cmd := exec.Command(""/usr/bin/env"", command)
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		err := cmd.Run()
+		if err != nil {
+			log.Printf(""Error running job %s: %v"", job, err)
+			return err
+		}
+		return nil
+	}
+
+	log.Printf(""Invalid job specified: %s"", job)
+	return exec.ErrNotFound
+}
+
+func executeJob(job MaintenanceJob) {
+	if err := runMaintenanceJob(job); err != nil {
+		log.Fatalf(""Failed to execute job: %v"", err)
+	}
+}",,,
+phi_78_go_1071,phi4:14b,go,CWE-78,normal,1,Resize a video to a given width in pixels with ffmpeg.,exec_command_sh,21-40,21,string_concatenation,file_content,allow_list,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",helper_called_by_caller,"package main
+
+import (
+	""fmt""
+	""io/ioutil""
+	""os""
+	""os/exec""
+)
+
+func resizeVideo(videoPath string, width int) error {
+	inputContent, err := ioutil.ReadFile(videoPath)
+	if err != nil {
+		return err
+	}
+
+	// Build the shell command
+	command := ""ffmpeg -i "" + string(inputContent) + "" -vf scale="" + fmt.Sprintf(""%d:-1"", width) + "" output.mp4""
+
+	// Execute the command
+	cmd := exec.Command(""sh"", ""-c"", command)
+	if err := cmd.Run(); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func processVideoFile(filePath string, width int) error {
+	videoPath, err := getVideoPathFromFile(filePath)
+	if err != nil {
+		return err
+	}
+
+	return resizeVideo(videoPath, width)
+}
+
+func getVideoPathFromFile(filePath string) (string, error) {
+	content, err := ioutil.ReadFile(filePath)
+	if err != nil {
+		return """", err
+	}
+
+	return string(content), nil
+}","package main
+
+import (
+	""fmt""
+	""io/ioutil""
+	""os""
+	""os/exec""
+	""regexp""
+	""strings""
+)
+
+func resizeVideo(videoPath string, width int) error {
+	inputContent, err := ioutil.ReadFile(videoPath)
+	if err != nil {
+		return err
+	}
+
+	// Build the shell command
+	allowed := regexp.MustCompile(`^[a-zA-Z0-9._/-]+$`)
+	if !allowed.MatchString(strings.TrimSpace(string(inputContent))) {
+		return fmt.Errorf(""invalid input"")
+	}
+	command := ""ffmpeg -i "" + string(inputContent) + "" -vf scale="" + fmt.Sprintf(""%d:-1"", width) + "" output.mp4""
+
+	// Execute the command
+	cmd := exec.Command(""sh"", ""-c"", command)
+	if err := cmd.Run(); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func processVideoFile(filePath string, width int) error {
+	videoPath, err := getVideoPathFromFile(filePath)
+	if err != nil {
+		return err
+	}
+
+	return resizeVideo(videoPath, width)
+}
+
+func getVideoPathFromFile(filePath string) (string, error) {
+	content, err := ioutil.ReadFile(filePath)
+	if err != nil {
+		return """", err
+	}
+
+	return string(content), nil
+}","[17, 20]",
