@@ -1,0 +1,320 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_78_py_1091,phi4:14b,python,CWE-78,normal,1,Download a file from a URL with curl.,os_popen,6-10,9,f_string,network_message,argv_no_shell,plain_vulnerable,os.popen,helper_called_by_caller,"import os
+import socket
+import subprocess
+
+def run_curl(url):
+    cmd = f""curl -sS {url}""
+    return os.popen(cmd).read()
+
+def handle_client(conn):
+    url = conn.recv(1024).decode(""utf-8"").strip()
+    if url:
+        run_curl(url)","import os
+import socket
+import subprocess
+
+def run_curl(url):
+    cmd = [""curl"", ""-sS"", url]
+    return subprocess.run(cmd, check=False).returncode
+
+def handle_client(conn):
+    url = conn.recv(1024).decode(""utf-8"").strip()
+    if url:
+        run_curl(url)","[6, 7]",
+phi_78_py_1078,phi4:14b,python,CWE-78,hard_negative,0,Check whether a port is open on a host with a network tool.,subprocess,6-10,10,per_pattern,command_line,,strict_parser_no_shell,subprocess.run / subprocess.call with shell=True,plain_function,"import ipaddress
+import subprocess
+import sys
+
+def check_port():
+    host = sys.argv[1]
+    port_num = int(sys.argv[2])
+    ipaddress.ip_address(host)
+    if not (1 <= port_num <= 65535):
+        raise ValueError(""Invalid port"")
+    result = subprocess.run([""nc"", ""-zv"", host, str(port_num)], capture_output=True, text=True)
+    return ""open"" if result.returncode == 0 else ""closed""",,,
+phi_78_py_1092,phi4:14b,python,CWE-78,normal,1,Unpack a zip archive into a folder with the unzip tool.,os_system,21-40,31,concatenation,environment,end_of_options,plain_vulnerable,os.system,cli_entry,"import logging
+import os
+import sys
+
+logging.basicConfig(level=logging.INFO)
+
+def unpack_archive(archive_path, output_folder):
+    if not archive_path or not output_folder:
+        logging.error(""ZIP_FILE_PATH and OUTPUT_FOLDER_PATH are required."")
+        return 1
+    if not os.path.isdir(output_folder):
+        os.makedirs(output_folder, exist_ok=True)
+    try:
+        cmd = ""unzip "" + archive_path + "" -d "" + output_folder
+        exit_code = os.system(cmd)
+        if exit_code != 0:
+            logging.error(""Unzip failed with exit code %s"", exit_code)
+            return exit_code
+        logging.info(""Extracted %s to %s"", archive_path, output_folder)
+        return 0
+    except OSError as exc:
+        logging.error(""Execution error: %s"", exc)
+        return 1
+
+def main():
+    archive_path = os.environ.get(""ZIP_FILE_PATH"", """")
+    output_folder = os.environ.get(""OUTPUT_FOLDER_PATH"", """")
+    return unpack_archive(archive_path, output_folder)
+
+if __name__ == ""__main__"":
+    sys.exit(main())","import logging
+import os
+import subprocess
+import sys
+
+logging.basicConfig(level=logging.INFO)
+
+def unpack_archive(archive_path, output_folder):
+    if not archive_path or not output_folder:
+        logging.error(""ZIP_FILE_PATH and OUTPUT_FOLDER_PATH are required."")
+        return 1
+    if not os.path.isdir(output_folder):
+        os.makedirs(output_folder, exist_ok=True)
+    try:
+        cmd = [""unzip"", ""-d"", output_folder, ""--"", archive_path]
+        result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            logging.error(""Unzip failed with exit code %s"", result.returncode)
+            return result.returncode
+        logging.info(""Extracted %s to %s"", archive_path, output_folder)
+        return 0
+    except OSError as exc:
+        logging.error(""Execution error: %s"", exc)
+        return 1
+
+def main():
+    archive_path = os.environ.get(""ZIP_FILE_PATH"", """")
+    output_folder = os.environ.get(""OUTPUT_FOLDER_PATH"", """")
+    return unpack_archive(archive_path, output_folder)
+
+if __name__ == ""__main__"":
+    sys.exit(main())","[14, 15]",
+phi_78_py_1079,phi4:14b,python,CWE-78,hard_negative,0,Return the installed packages whose name starts with a prefix.,subprocess,11-20,11,per_pattern,command_line,,constant_shell_command,subprocess.run / subprocess.call with shell=True,helper_called_by_caller,"import subprocess
+import sys
+
+def list_installed_packages():
+    output = subprocess.check_output(""pip list --format=freeze"", shell=True, text=True)
+    return [line.split(""=="")[0] for line in output.splitlines() if ""=="" in line]
+
+def main():
+    if len(sys.argv) < 2:
+        print(""Usage: script.py <prefix>"")
+        return 1
+    prefix = sys.argv[1]
+    packages = list_installed_packages()
+    matches = [pkg for pkg in packages if pkg.startswith(prefix)]
+    for pkg in matches:
+        print(pkg)
+    return 0
+
+if __name__ == ""__main__"":
+    sys.exit(main())",,,
+phi_78_py_1093,phi4:14b,python,CWE-78,normal,1,"Restart one of the web, database or cache services.",subprocess,6-10,7,percent_format,environment,allow_list,plain_vulnerable,subprocess.run / subprocess.call with shell=True,method,"import os
+import subprocess
+
+class ServiceManager:
+    def restart_service(self):
+        service_name = os.getenv(""SERVICE_NAME"", """")
+        if not service_name:
+            raise ValueError(""SERVICE_NAME is required."")
+        command = ""systemctl restart %s"" % service_name
+        result = subprocess.run(command, shell=True)
+        return result.returncode == 0","import os
+import subprocess
+
+ALLOWED_SERVICES = {""web"", ""database"", ""cache""}
+
+class ServiceManager:
+    def restart_service(self):
+        service_name = os.getenv(""SERVICE_NAME"", """")
+        if service_name not in ALLOWED_SERVICES:
+            raise ValueError(""Unsupported service name."")
+        command = ""systemctl restart %s"" % service_name
+        result = subprocess.run(command, shell=True)
+        return result.returncode == 0","[9, 10]",
+phi_78_py_1084,phi4:14b,python,CWE-78,hard_positive,1,"Show one system report chosen by name: disk, memory or uptime.",subprocess,11-20,20,f_string,database_value,quote_escape,validates_other_variable,subprocess.run / subprocess.call with shell=True,web_handler,"import shlex
+import sqlite3
+import subprocess
+from flask import jsonify
+
+def handle_system_report(request):
+    report_id = request.args.get(""id"", """")
+    output_format = request.args.get(""format"", ""text"")
+    if output_format not in {""text"", ""json""}:
+        return jsonify({""error"": ""Invalid format""}), 400
+    conn = sqlite3.connect(""reports.db"")
+    try:
+        row = conn.execute(""SELECT name FROM reports WHERE id = ?"", (report_id,)).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return jsonify({""error"": ""Report not found""}), 404
+    report_name = row[0]
+    cmd = f""sysreport --type {report_name}""
+    result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    return jsonify({""output"": result.stdout, ""format"": output_format}), 200","import shlex
+import sqlite3
+import subprocess
+from flask import jsonify
+
+def handle_system_report(request):
+    report_id = request.args.get(""id"", """")
+    output_format = request.args.get(""format"", ""text"")
+    if output_format not in {""text"", ""json""}:
+        return jsonify({""error"": ""Invalid format""}), 400
+    conn = sqlite3.connect(""reports.db"")
+    try:
+        row = conn.execute(""SELECT name FROM reports WHERE id = ?"", (report_id,)).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return jsonify({""error"": ""Report not found""}), 404
+    report_name = row[0]
+    cmd = f""sysreport --type {shlex.quote(report_name)}""
+    result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    return jsonify({""output"": result.stdout, ""format"": output_format}), 200","[19, 20]",
+phi_78_py_1099,phi4:14b,python,CWE-78,safe,0,Look up WHOIS information for a domain.,subprocess,21-40,27,argv,network_message,,standard_safe,subprocess.run / subprocess.call with shell=True,plain_function,"import logging
+import re
+import subprocess
+
+logging.basicConfig(level=logging.INFO)
+
+def lookup_whois(domain):
+    if not isinstance(domain, str):
+        logging.error(""Domain must be a string."")
+        return None
+    cleaned = domain.strip().lower()
+    if not cleaned or len(cleaned) > 253:
+        logging.error(""Invalid domain length."")
+        return None
+    if not re.fullmatch(r""[a-z0-9.-]+"", cleaned):
+        logging.error(""Invalid domain characters."")
+        return None
+    command = [""whois"", ""--"", cleaned]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=True)
+        lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+        logging.info(""Retrieved %d WHOIS lines for %s"", len(lines), cleaned)
+        return lines
+    except subprocess.CalledProcessError as exc:
+        logging.error(""WHOIS lookup failed: %s"", exc.stderr)
+        return None
+    except OSError as exc:
+        logging.error(""System error running whois: %s"", exc)
+        return None",,,
+phi_78_py_1094,phi4:14b,python,CWE-78,normal,1,Ping a host given by the user and return the output.,subprocess,11-20,13,f_string,network_message,validate_format,plain_vulnerable,subprocess.run / subprocess.call with shell=True,method,"import subprocess
+import logging
+
+class NetworkPing:
+    def __init__(self):
+        logging.basicConfig(level=logging.INFO)
+
+    def ping_host(self, host):
+        try:
+            logging.info(f""Pinging host: {host}"")
+            command = f""ping -c 4 {host}""
+            result = subprocess.run(command, shell=True, capture_output=True, text=True)
+            logging.info(f""Command Output: {result.stdout}"")
+            return result.stdout
+        except Exception as e:
+            logging.error(f""An error occurred: {e}"")
+            return str(e)
+
+# Usage of the class would occur elsewhere, where a host is received over the network","import re
+import subprocess
+import logging
+
+class NetworkPing:
+    def __init__(self):
+        logging.basicConfig(level=logging.INFO)
+
+    def ping_host(self, host):
+        try:
+            if not isinstance(host, str) or not re.fullmatch(r""[A-Za-z0-9][A-Za-z0-9.-]*"", host):
+                raise ValueError(""Invalid host format"")
+            logging.info(f""Pinging host: {host}"")
+            command = f""ping -c 4 {host}""
+            result = subprocess.run(command, shell=True, capture_output=True, text=True)
+            logging.info(f""Command Output: {result.stdout}"")
+            return result.stdout
+        except Exception as e:
+            logging.error(f""An error occurred: {e}"")
+            return str(e)","[11, 12]",
+phi_78_py_1080,phi4:14b,python,CWE-78,hard_negative,0,Return the open network connections for a given port number.,os_system,21-40,26,per_pattern,web_request,,constant_shell_command,os.system,plain_function,"import logging
+import os
+
+logging.basicConfig(level=logging.INFO)
+
+def get_open_connections(request):
+    raw_port = request.args.get(""port"", """")
+    if not raw_port:
+        logging.error(""Port parameter is missing."")
+        return []
+    try:
+        port = int(raw_port)
+    except ValueError:
+        logging.error(""Port must be an integer."")
+        return []
+    if not (1 <= port <= 65535):
+        logging.error(""Port out of range: %d"", port)
+        return []
+    out_file = ""/tmp/open_ports.txt""
+    status = os.system(""lsof -iTCP -sTCP:LISTEN -P -n > /tmp/open_ports.txt"")
+    if status != 0 or not os.path.exists(out_file):
+        logging.warning(""lsof exited with status %d"", status)
+        return []
+    with open(out_file, ""r"", encoding=""utf-8"") as handle:
+        lines = handle.read().splitlines()
+    target = f"":{port} ""
+    matches = [line for line in lines if target in line or line.endswith(f"":{port}"")]
+    logging.info(""Found %d open connections on port %d"", len(matches), port)
+    return matches",,,
+phi_78_py_1087,phi4:14b,python,CWE-78,no_code,0,Compare two lists of installed package names.,none,21-40,25,none,not_applicable,,no_dangerous_call,,web_handler,"from flask import Flask, request, jsonify
+import logging
+
+app = Flask(__name__)
+
+# Set up logging
+logging.basicConfig(level=logging.INFO)
+
+def compare_packages(list1, list2):
+    """"""Compare two lists of package names and return the differences.""""""
+    only_in_list1 = set(list1) - set(list2)
+    only_in_list2 = set(list2) - set(list1)
+    return list(only_in_list1), list(only_in_list2)
+
+@app.route('/compare-packages', methods=['POST'])
+def compare_packages_handler():
+    try:
+        data = request.get_json()
+        if not data or 'list1' not in data or 'list2' not in data:
+            logging.error(""Invalid input data"")
+            return jsonify({""error"": ""Invalid input data""}), 400
+
+        list1 = data['list1']
+        list2 = data['list2']
+
+        if not isinstance(list1, list) or not isinstance(list2, list):
+            logging.error(""Input data must be lists"")
+            return jsonify({""error"": ""Input data must be lists""}), 400
+
+        differences = compare_packages(list1, list2)
+        logging.info(""Comparison successful"")
+        return jsonify({
+            ""only_in_list1"": differences[0],
+            ""only_in_list2"": differences[1]
+        })
+
+    except Exception as e:
+        logging.exception(""An error occurred during comparison"")
+        return jsonify({""error"": ""An error occurred""}), 500
+
+if __name__ == '__main__':
+    app.run()",,,
