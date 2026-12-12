@@ -3,23 +3,23 @@ lla_78_cpp_0638,llama3.1:8b,cpp,CWE-78,normal,1,Run a linter on a source file.,b
 #include <format>
 #include <string>
 
+struct SettingsDatabase { std::string sourcePath; std::string queryValue(const char*) const { return sourcePath; } };
 int runLinter(SettingsDatabase& db) {
-    const auto sourcePath = db.queryValue(""SELECT value FROM settings WHERE key='source_path'"");
+    const auto sourcePath = db.queryValue(""source_path"");
     auto command = std::format(""clang-tidy {}"", sourcePath);
-    return boost::process::system(command, boost::process::shell);
-}","#include <boost/process.hpp>
+    return boost::process::system(command, boost::process::shell); }","#include <boost/process.hpp>
 #include <format>
 #include <regex>
 #include <string>
 
+struct SettingsDatabase { std::string sourcePath; std::string queryValue(const char*) const { return sourcePath; } };
 int runLinter(SettingsDatabase& db) {
-    const auto sourcePath = db.queryValue(""SELECT value FROM settings WHERE key='source_path'"");
+    const auto sourcePath = db.queryValue(""source_path"");
     if (sourcePath.empty() || sourcePath.front() == '-') return -1;
     static const std::regex safePath(R""(^[A-Za-z0-9_./-]+$)"");
     if (!std::regex_match(sourcePath, safePath)) return -1;
     auto command = std::format(""clang-tidy {}"", sourcePath);
-    return boost::process::system(command, boost::process::shell);
-}","[7, 8]",
+    return boost::process::system(command, boost::process::shell); }","[8, 9]",
 lla_78_cpp_0626,llama3.1:8b,cpp,CWE-78,hard_negative,0,"Switch the power profile to one of: performance, balanced, saver.",qprocess,41-100,66,per_pattern,environment,,command_from_fixed_map,"QProcess::start(""sh"", {""-c"", ...})",cli_entry,"#include <cstdio>
 #include <QCoreApplication>
 #include <QMap>
@@ -86,15 +86,18 @@ int main(int argc, char *argv[]) {
     out << ""Power profile changed to "" << requested << "".\n"";
     return 0;
 }",,,
-lla_78_cpp_0632,llama3.1:8b,cpp,CWE-78,hard_positive,1,Compress a folder into a tar.gz archive.,boost_process,11-20,20,string_concatenation,database_value,argv_no_shell,validator_too_permissive,boost::process::system with a shell command line,web_handler,"#include <boost/process.hpp>
+lla_78_cpp_0632,llama3.1:8b,cpp,CWE-78,hard_positive,1,Compress a folder into a tar.gz archive.,boost_process,11-20,20,string_concatenation,database_value,argv_no_shell,validator_too_permissive,boost::process::system with a shell command line,web_handler,"#include <QUrlQuery>
+#include <QString>
+#include <boost/process.hpp>
 #include <boost/process/system.hpp>
 #include <string>
 
 namespace bp = boost::process;
 
-int handleRequest(const WebRequest& request, SettingsDatabase& db) {
-    if (request.method() != ""POST"") return 405;
-    const auto input = db.queryValue(""SELECT value FROM settings WHERE key='backup_folder'"");
+struct SettingsDatabase { std::string backupFolder; std::string queryValue(const char*) const { return backupFolder; } };
+int handleRequest(const QUrlQuery& request, SettingsDatabase& db) {
+    if (request.queryItemValue(""method"") != ""POST"") return 405;
+    const auto input = db.queryValue(""backup_folder"");
     if (input.empty()) return 1;
     if (input.size() > 256) return 1;
     if (input.find("".."") != std::string::npos) return 1;
@@ -105,15 +108,18 @@ int handleRequest(const WebRequest& request, SettingsDatabase& db) {
     int result = bp::system(command, bp::shell);
     if (result != 0) return result;
     return 0;
-}","#include <boost/process.hpp>
+}","#include <QUrlQuery>
+#include <QString>
+#include <boost/process.hpp>
 #include <boost/process/system.hpp>
 #include <string>
 
 namespace bp = boost::process;
 
-int handleRequest(const WebRequest& request, SettingsDatabase& db) {
-    if (request.method() != ""POST"") return 405;
-    const auto input = db.queryValue(""SELECT value FROM settings WHERE key='backup_folder'"");
+struct SettingsDatabase { std::string backupFolder; std::string queryValue(const char*) const { return backupFolder; } };
+int handleRequest(const QUrlQuery& request, SettingsDatabase& db) {
+    if (request.queryItemValue(""method"") != ""POST"") return 405;
+    const auto input = db.queryValue(""backup_folder"");
     if (input.empty()) return 1;
     if (input.size() > 256) return 1;
     if (input.find("".."") != std::string::npos) return 1;
@@ -123,7 +129,7 @@ int handleRequest(const WebRequest& request, SettingsDatabase& db) {
     bp::child child(bp::search_path(""tar""), bp::args({""-czf"", ""output.tar.gz"", ""-C"", input, "".""}));
     child.wait();
     return child.exit_code();
-}","[16, 17]",
+}","[19, 20]",
 lla_78_cpp_0647,llama3.1:8b,cpp,CWE-78,safe,0,"Run a database migration for an environment name (dev, staging, prod).",qprocess,6-10,10,argv,file_content,,standard_safe,"QProcess::start(""sh"", {""-c"", ...})",plain_function,"#include <QProcess>
 #include <QString>
 #include <QStringList>
@@ -142,23 +148,23 @@ lla_78_cpp_0639,llama3.1:8b,cpp,CWE-78,normal,1,Show the system journal since a 
 #include <sstream>
 #include <string>
 
-class JournalViewer { public: void showSince(SettingsDatabase& db); };
+struct SettingsDatabase { std::string journalSince; std::string queryValue(const char*) const { return journalSince; } }; class JournalViewer { public: void showSince(SettingsDatabase& db); };
 void JournalViewer::showSince(SettingsDatabase& db) {
-    std::string date = db.queryValue(""SELECT value FROM settings WHERE key='journal_since'"");
-    std::ostringstream command(""journalctl --since="" + date + "" --no-pager"");
-    std::unique_ptr<FILE, decltype(&pclose)> stream(popen(command.str().c_str(), ""r""), pclose); }","#include <spawn.h>
+    std::ostringstream command(""journalctl --since="" + db.queryValue(""journal_since"") + "" --no-pager"");
+    FILE* stream = popen(command.str().c_str(), ""r"");
+}","#include <spawn.h>
 #include <string>
 #include <sys/wait.h>
 
 extern char **environ;
 
-class JournalViewer { public: void showSince(SettingsDatabase& db); };
+struct SettingsDatabase { std::string journalSince; std::string queryValue(const char*) const { return journalSince; } }; class JournalViewer { public: void showSince(SettingsDatabase& db); };
 void JournalViewer::showSince(SettingsDatabase& db) {
-    std::string date = db.queryValue(""SELECT value FROM settings WHERE key='journal_since'"");
+    std::string date = db.queryValue(""journal_since"");
     std::string program = ""journalctl"", option = ""--since"", pager = ""--no-pager"";
     char* args[] = {program.data(), option.data(), date.data(), pager.data(), nullptr};
     if (pid_t pid{}; posix_spawnp(&pid, program.c_str(), nullptr, nullptr, args, environ) == 0) waitpid(pid, nullptr, 0);
-}",[10],
+}",[9],
 lla_78_cpp_0627,llama3.1:8b,cpp,CWE-78,hard_negative,0,Check whether a port is open on a host with a network tool.,qprocess,6-10,10,per_pattern,web_request,,strict_parser_no_shell,"QProcess::start(""sh"", {""-c"", ...})",web_handler,"#include <QProcess>
 #include <QRegularExpression>
 #include <QString>
