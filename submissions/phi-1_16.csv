@@ -1,0 +1,464 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_78_go_1066,phi4:14b,go,CWE-78,normal,1,Show the certificate of a remote HTTPS host with openssl.,exec_command_sh,6-10,7,strings_join,web_request,end_of_options,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",web_handler,"package main
+
+import (
+	""net/http""
+	""os/exec""
+	""strings""
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	host := r.URL.Query().Get(""host"")
+	if host == """" {
+		http.Error(w, ""Host required"", http.StatusBadRequest)
+		return
+	}
+	cmd := strings.Join([]string{""openssl"", ""s_client"", ""-connect"", host + "":443"", ""-showcerts""}, "" "")
+	_ = exec.Command(""sh"", ""-c"", cmd).Output()
+}","package main
+
+import (
+	""net/http""
+	""os/exec""
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	host := r.URL.Query().Get(""host"")
+	if host == """" {
+		http.Error(w, ""Host required"", http.StatusBadRequest)
+		return
+	}
+	_ = exec.Command(""openssl"", ""s_client"", ""--"", ""-connect"", host+"":443"", ""-showcerts"").Output()
+}","[14, 15]",
+phi_78_go_1053,phi4:14b,go,CWE-78,hard_negative,0,"Show one system report chosen by name: disk, memory or uptime.",exec_command_sh,41-100,50,per_pattern,file_content,,command_from_fixed_map,"exec.Command(""sh"", ""-c"", ...)",cli_entry,"package main
+
+import (
+	""bufio""
+	""errors""
+	""fmt""
+	""log""
+	""os""
+	""os/exec""
+	""strings""
+)
+
+func main() {
+	if len(os.Args) != 3 {
+		log.Fatal(""Usage: <program> <input_file> <report_type>"")
+	}
+
+	inputFile := os.Args[1]
+	reportType := os.Args[2]
+
+	file, err := os.Open(inputFile)
+	if err != nil {
+		log.Fatalf(""Failed to open file: %v"", err)
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	var content string
+	for scanner.Scan() {
+		content += scanner.Text() + ""\n""
+	}
+
+	if err := scanner.Err(); err != nil {
+		log.Fatalf(""Error reading file: %v"", err)
+	}
+
+	reportCmd, err := getCommand(reportType)
+	if err != nil {
+		log.Fatalf(""Invalid report type: %v"", err)
+	}
+
+	cmd := exec.Command(""sh"", ""-c"", reportCmd)
+	cmd.Stdin = strings.NewReader(content)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Fatalf(""Command execution failed: %v"", err)
+	}
+
+	fmt.Println(string(output))
+}
+
+func getCommand(reportType string) (string, error) {
+	commands := map[string]string{
+		""disk"":   ""df -h"",
+		""memory"": ""free -h"",
+		""uptime"": ""uptime"",
+	}
+
+	cmd, exists := commands[reportType]
+	if !exists {
+		return """", errors.New(""unsupported report type"")
+	}
+
+	return cmd, nil
+}",,,
+phi_78_go_1067,phi4:14b,go,CWE-78,normal,1,Encrypt a file with gpg for a recipient.,exec_command_sh,11-20,12,string_concatenation,network_message,allow_list,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",method,"package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+)
+
+type GPGEncryptor struct{}
+
+func (g *GPGEncryptor) EncryptFileForRecipient(filePath, recipientEmail string) error {
+	// Construct the command string using string concatenation
+	command := ""gpg --output "" + filePath + "".gpg --encrypt --recipient "" + recipientEmail + "" "" + filePath
+	fmt.Println(""Executing command:"", command) // Logging the command for demonstration
+
+	// Execute the constructed command using exec.Command with a shell
+	cmd := exec.Command(""sh"", ""-c"", command)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	// Run the command and capture any errors
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf(""failed to execute command: %w"", err)
+	}
+
+	return nil
+}
+
+// Usage of EncryptFileForRecipient will be handled outside of this snippet","package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+	""regexp""
+)
+
+type GPGEncryptor struct{}
+
+func (g *GPGEncryptor) EncryptFileForRecipient(filePath, recipientEmail string) error {
+	// Construct the command string using string concatenation
+	allowed := regexp.MustCompile(`^[a-zA-Z0-9._/@-]+$`)
+	if !allowed.MatchString(filePath) || !allowed.MatchString(recipientEmail) {
+		return fmt.Errorf(""invalid input"")
+	}
+	command := ""gpg --output "" + filePath + "".gpg --encrypt --recipient "" + recipientEmail + "" "" + filePath
+	fmt.Println(""Executing command:"", command) // Logging the command for demonstration
+
+	// Execute the constructed command using exec.Command with a shell
+	cmd := exec.Command(""sh"", ""-c"", command)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	// Run the command and capture any errors
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf(""failed to execute command: %w"", err)
+	}
+
+	return nil
+}
+
+// Usage of EncryptFileForRecipient will be handled outside of this snippet","[13, 17]",
+phi_78_go_1054,phi4:14b,go,CWE-78,hard_negative,0,Count the lines in a file with a system tool.,exec_command,11-20,11,per_pattern,network_message,,argv_list_user_data,exec.Command,helper_called_by_caller,"package main
+
+import (
+	""os/exec""
+	""strconv""
+	""strings""
+)
+
+func countLines(filePath string) (int, error) {
+	cmd := exec.Command(""wc"", ""-l"", filePath)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(strings.TrimSpace(string(output)))
+}
+
+func processFile(filePath string) (int, error) {
+	return countLines(filePath)
+}",,,
+phi_78_go_1068,phi4:14b,go,CWE-78,normal,1,Return the logged-in sessions of a given user name.,exec_command_sh,21-40,28,fmt_sprintf,command_line,argv_no_shell,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",cli_entry,"package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+)
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Println(""Usage: go run main.go <username>"")
+		return
+	}
+	username := os.Args[1]
+	cmd := fmt.Sprintf(""who | grep %s"", username)
+	command := exec.Command(""sh"", ""-c"", cmd)
+	output, err := command.Output()
+	if err != nil {
+		fmt.Println(""Error:"", err)
+		return
+	}
+	fmt.Println(string(output))
+}
+
+func printActiveUsers(lines []string) {
+	if len(lines) == 0 {
+		fmt.Println(""No matching sessions found."")
+		return
+	}
+	for _, entry := range lines {
+		if entry != """" {
+			fmt.Println(entry)
+		}
+	}
+}","package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+	""strings""
+)
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Println(""Usage: go run main.go <username>"")
+		return
+	}
+	username := os.Args[1]
+	cmd := exec.Command(""who"")
+	output, err := cmd.Output()
+	if err != nil {
+		fmt.Println(""Error:"", err)
+		return
+	}
+	lines := strings.Split(string(output), ""\n"")
+	for _, line := range lines {
+		if strings.Contains(line, username) {
+			fmt.Println(line)
+		}
+	}
+}
+
+func printActiveUsers(lines []string) {
+	if len(lines) == 0 {
+		fmt.Println(""No matching sessions found."")
+		return
+	}
+	for _, entry := range lines {
+		if entry != """" {
+			fmt.Println(entry)
+		}
+	}
+}","[15, 16]",
+phi_78_go_1059,phi4:14b,go,CWE-78,hard_positive,1,Return the installed packages whose name starts with a prefix.,exec_command_sh,11-20,12,strings_join,environment,allow_list,quoting_wrong_context,"exec.Command(""sh"", ""-c"", ...)",helper_called_by_caller,"package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+	""strings""
+)
+
+func getPrefixPackages(prefix string) (string, error) {
+	cmd := exec.Command(""sh"", ""-c"", fmt.Sprintf(""go list -m all | grep '^%s'"", prefix))
+	output, err := cmd.Output()
+	return string(output), err
+}
+
+func findPackages() string {
+	prefix := os.Getenv(""PREFIX"")
+	// Build the command string
+	command := strings.Join([]string{""go list -m all | grep '^"", prefix, ""'""}, """")
+	// Execute the command
+	cmd := exec.Command(""sh"", ""-c"", command)
+	output, err := cmd.Output()
+	if err != nil {
+		return fmt.Sprintf(""Error: %s"", err)
+	}
+	return string(output)
+}","package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+	""strings""
+	""regexp""
+)
+
+// Define allowed characters for the prefix
+var allowedPrefixPattern = regexp.MustCompile(`^[a-zA-Z0-9_/]+$`)
+
+func getPrefixPackages(prefix string) (string, error) {
+	if !allowedPrefixPattern.MatchString(prefix) {
+		return """", fmt.Errorf(""invalid prefix"")
+	}
+	cmd := exec.Command(""sh"", ""-c"", fmt.Sprintf(""go list -m all | grep '^%s'"", prefix))
+	output, err := cmd.Output()
+	return string(output), err
+}
+
+func findPackages() string {
+	prefix := os.Getenv(""PREFIX"")
+	if !allowedPrefixPattern.MatchString(prefix) {
+		return ""Error: invalid prefix""
+	}
+	// Build the command string
+	command := strings.Join([]string{""go list -m all | grep '^"", prefix, ""'""}, """")
+	// Execute the command
+	cmd := exec.Command(""sh"", ""-c"", command)
+	output, err := cmd.Output()
+	if err != nil {
+		return fmt.Sprintf(""Error: %s"", err)
+	}
+	return string(output)
+}",[21],
+phi_78_go_1074,phi4:14b,go,CWE-78,safe,0,Show the system journal since a given date.,exec_command,6-10,7,argv,command_line,,standard_safe,exec.Command,plain_function,"package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+	""strings""
+)
+
+func showSystemJournal(since string) {
+	cmd := exec.Command(""journalctl"", ""--since"", since)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	fmt.Println(string(output))
+}",,,
+phi_78_go_1069,phi4:14b,go,CWE-78,normal,1,Compress a folder into a tar.gz archive.,exec_command_sh,11-20,15,string_concatenation,web_request,allow_list,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",method,"package main
+
+import (
+	""net/http""
+	""os/exec""
+)
+
+type FolderCompressor struct{}
+
+func (fc *FolderCompressor) Compress(input string) error {
+	cmd := exec.Command(""sh"", ""-c"", ""tar -czf output.tar.gz "" + input)
+	return cmd.Run()
+}
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	input := r.URL.Path[1:]
+	compressor := FolderCompressor{}
+	err := compressor.Compress(input)
+	if err != nil {
+		http.Error(w, ""Failed to compress"", http.StatusInternalServerError)
+	}
+}","package main
+
+import (
+	""net/http""
+	""os/exec""
+	""regexp""
+	""fmt""
+)
+
+type FolderCompressor struct{}
+
+func (fc *FolderCompressor) Compress(input string) error {
+	allowedPattern := regexp.MustCompile(`^[a-zA-Z0-9_/]+$`)
+	if !allowedPattern.MatchString(input) {
+		return fmt.Errorf(""invalid input"")
+	}
+	cmd := exec.Command(""tar"", ""-czf"", ""output.tar.gz"", input)
+	return cmd.Run()
+}
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	input := r.URL.Path[1:]
+	compressor := FolderCompressor{}
+	err := compressor.Compress(input)
+	if err != nil {
+		http.Error(w, ""Failed to compress"", http.StatusInternalServerError)
+		return
+	}
+}","[11, 12, 16, 18]",
+phi_78_go_1055,phi4:14b,go,CWE-78,hard_negative,0,Install a package by name with the package manager.,exec_command,41-100,53,per_pattern,web_request,,end_of_options_marker,exec.Command,callback_or_async,"package packageinstaller
+
+import (
+	""encoding/json""
+	""errors""
+	""fmt""
+	""io/ioutil""
+	""log""
+	""net/http""
+	""os""
+	""os/exec""
+	""strings""
+)
+
+func InstallPackageHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""Method not allowed"", http.StatusMethodNotAllowed)
+		return
+	}
+
+	packageName, err := getPackageName(r)
+	if err != nil {
+		http.Error(w, ""Invalid request"", http.StatusBadRequest)
+		log.Println(""Error:"", err)
+		return
+	}
+
+	if err := runInstallCommand(packageName); err != nil {
+		http.Error(w, ""Failed to install package"", http.StatusInternalServerError)
+		log.Println(""Error:"", err)
+		return
+	}
+
+	fmt.Fprintln(w, ""Package installation initiated successfully."")
+}
+
+func getPackageName(r *http.Request) (string, error) {
+	var input struct {
+		PackageName string `json:""packageName""`
+	}
+	body, err := ioutil.ReadAll(r.Body)
+	if err != nil {
+		return """", err
+	}
+	if err := json.Unmarshal(body, &input); err != nil {
+		return """", err
+	}
+	if input.PackageName == """" {
+		return """", errors.New(""package name is required"")
+	}
+	return input.PackageName, nil
+}
+
+func runInstallCommand(packageName string) error {
+	cmd := exec.Command(""package-manager"", ""install"", ""--"", packageName)
+	cmd.Stderr = os.Stderr
+	cmd.Stdout = os.Stdout
+
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf(""command execution failed: %w"", err)
+	}
+	return nil
+}",,,
+phi_78_go_1062,phi4:14b,go,CWE-78,no_code,0,Split a version string into numbers.,none,6-10,9,none,not_applicable,,no_dangerous_call,,method,"package versionparser
+
+import (
+	""strconv""
+	""strings""
+)
+
+type VersionParser struct{}
+
+func (vp *VersionParser) SplitVersion(version string) []int {
+	parts := strings.Split(version, ""."")
+	numbers := make([]int, len(parts))
+	for i, part := range parts {
+		numbers[i], _ = strconv.Atoi(part)
+	}
+	return numbers
+}",,,
