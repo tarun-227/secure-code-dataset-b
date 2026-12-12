@@ -1,0 +1,448 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_89_go_1164,phi4:14b,go,CWE-89,normal,1,Return the top N scores of a game.,gorm_raw,1-5,3,strings_builder,network_message,type_conversion,plain_vulnerable,db.Raw / db.Exec,plain_function,"package main
+
+import (
+	""strconv""
+	""strings""
+	""gorm.io/gorm""
+)
+
+func topScores(db *gorm.DB, limit string) error {
+	var sb strings.Builder
+	sb.WriteString(""SELECT score FROM scores ORDER BY score DESC LIMIT "" + limit)
+	return db.Raw(sb.String()).Error }","package main
+
+import (
+	""strconv""
+	""strings""
+	""gorm.io/gorm""
+)
+
+func topScores(db *gorm.DB, limit string) error {
+	n, err := strconv.Atoi(limit)
+	if err != nil { return err }
+	return db.Raw(""SELECT score FROM scores ORDER BY score DESC LIMIT ?"", n).Error }","[11, 12]",
+phi_89_go_1151,phi4:14b,go,CWE-89,hard_negative,0,"List the newest posts in a category, sorted by a column the caller chooses.",gorm_raw,21-40,29,per_pattern,network_message,,allow_listed_identifier,db.Raw / db.Exec,callback_or_async,"package main
+
+import (
+	""encoding/json""
+	""net""
+	""gorm.io/gorm""
+)
+
+var allowedSortCols = map[string]string{
+	""created_at"": ""created_at"",
+	""title"":      ""title"",
+	""views"":      ""views"",
+}
+
+func listNewestPosts(db *gorm.DB, conn net.Conn, onDone func([]string, error)) {
+	buf := make([]byte, 512)
+	n, err := conn.Read(buf)
+	if err != nil {
+		onDone(nil, err)
+		return
+	}
+	var req struct {
+		Category string `json:""category""`
+		SortBy   string `json:""sort_by""`
+	}
+	if err := json.Unmarshal(buf[:n], &req); err != nil {
+		onDone(nil, err)
+		return
+	}
+	col, ok := allowedSortCols[req.SortBy]
+	if !ok {
+		col = ""created_at""
+	}
+	query := ""SELECT title FROM posts WHERE category = ? ORDER BY "" + col + "" DESC""
+	var titles []string
+	if err := db.Raw(query, req.Category).Pluck(""title"", &titles).Error; err != nil {
+		onDone(nil, err)
+		return
+	}
+	onDone(titles, nil)
+}",,,
+phi_89_go_1158,phi4:14b,go,CWE-89,hard_positive,1,"Return the bookings of a room, optionally only for one day.",sqlx,21-40,28,strings_builder,web_request,parameterised_query,param_in_one_branch_only,db.Select / db.Get / db.Queryx,web_handler,"package main
+
+import (
+	""database/sql""
+	""net/http""
+	""strings""
+)
+
+func handleBookings(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+	roomID := r.URL.Query().Get(""room_id"")
+	day := r.URL.Query().Get(""day"")
+	if roomID == """" {
+		http.Error(w, ""room_id required"", http.StatusBadRequest)
+		return
+	}
+	var rows *sql.Rows
+	var err error
+	if day == """" {
+		rows, err = db.Query(""SELECT id, guest FROM bookings WHERE room_id = ?"", roomID)
+	} else {
+		var sb strings.Builder
+		sb.WriteString(""SELECT id, guest FROM bookings WHERE room_id = '"" + roomID + ""' AND book_date = '"" + day + ""'"")
+		rows, err = db.Query(sb.String())
+	}
+	if err != nil {
+		http.Error(w, ""query error"", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	w.WriteHeader(http.StatusOK)
+}","package main
+
+import (
+	""database/sql""
+	""net/http""
+	""strings""
+)
+
+func handleBookings(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+	roomID := r.URL.Query().Get(""room_id"")
+	day := r.URL.Query().Get(""day"")
+	if roomID == """" {
+		http.Error(w, ""room_id required"", http.StatusBadRequest)
+		return
+	}
+	var rows *sql.Rows
+	var err error
+	if day == """" {
+		rows, err = db.Query(""SELECT id, guest FROM bookings WHERE room_id = ?"", roomID)
+	} else {
+		var sb strings.Builder
+		sb.WriteString(""SELECT id, guest FROM bookings WHERE room_id = ? AND book_date = ?"")
+		rows, err = db.Query(sb.String(), roomID, day)
+	}
+	if err != nil {
+		http.Error(w, ""query error"", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	w.WriteHeader(http.StatusOK)
+}","[21, 22]",
+phi_89_go_1172,phi4:14b,go,CWE-89,safe,0,Archive messages older than a given number of days.,gorm_raw,41-100,63,parameterised,function_argument,,standard_safe,db.Raw / db.Exec,helper_called_by_caller,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""log""
+	""time""
+
+	""gorm.io/driver/mysql""
+	""gorm.io/gorm""
+)
+
+// Helper function to archive messages older than a given number of days.
+func archiveOldMessages(db *gorm.DB, days int) error {
+	if days < 0 {
+		return fmt.Errorf(""days must be non-negative"")
+	}
+
+	cutoffDate := time.Now().AddDate(0, 0, -days)
+	query := `
+		UPDATE messages
+		SET archived = 1
+		WHERE created_at < ?
+	`
+
+	result := db.Exec(query, cutoffDate)
+
+	if result.Error != nil {
+		return result.Error
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	log.Printf(""Archived %d messages older than %d days"", rowsAffected, days)
+	return nil
+}
+
+// Function to call the helper function.
+func archiveMessages(db *gorm.DB, days int) {
+	if err := archiveOldMessages(db, days); err != nil {
+		log.Printf(""Error archiving messages: %v"", err)
+	}
+}
+
+func main() {
+	// Example connection string; replace with actual credentials.
+	dsn := ""user:password@tcp(127.0.0.1:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local""
+	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
+	if err != nil {
+		log.Fatalf(""Failed to connect to database: %v"", err)
+	}
+
+	// Example usage with a realistic input check.
+	daysToArchive := 30
+	if daysToArchive <= 0 {
+		log.Println(""Invalid number of days for archiving"")
+		return
+	}
+
+	archiveMessages(db, daysToArchive)
+}
+
+func countArchivedMessages(db *gorm.DB) int64 {
+	var total int64
+	db.Table(""messages"").Where(""archived = ?"", 1).Count(&total)
+	log.Printf(""Total archived messages: %d"", total)
+	return total
+}",,,
+phi_89_go_1165,phi4:14b,go,CWE-89,normal,1,Return a user's permissions for a resource name.,sqlx,1-5,5,fmt_sprintf,file_content,parameterised_query,plain_vulnerable,db.Select / db.Get / db.Queryx,callback_or_async,"package main
+
+import (
+	""fmt""
+	""github.com/jmoiron/sqlx""
+)
+
+func getUserPermissions(db *sqlx.DB, resource string, callback func(error, []string)) {
+	query := fmt.Sprintf(""SELECT permission FROM user_permissions WHERE resource_name = '%s'"", resource)
+	db.Select(&permissions, query)
+	callback(nil, permissions)
+}","package main
+
+import (
+	""fmt""
+	""github.com/jmoiron/sqlx""
+)
+
+func getUserPermissions(db *sqlx.DB, resource string, callback func(error, []string)) {
+	query := ""SELECT permission FROM user_permissions WHERE resource_name = ?""
+	var permissions []string
+	db.Select(&permissions, query, resource)
+	callback(nil, permissions)
+}","[9, 10]",
+phi_89_go_1152,phi4:14b,go,CWE-89,hard_negative,0,Fetch the latest readings for a numeric sensor id.,database_sql,6-10,9,per_pattern,function_argument,,integer_forced,db.Query / db.Exec,helper_called_by_caller,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""strconv""
+)
+
+func getLatestReading(db *sql.DB, rawID string) (float64, error) {
+	sensorID, err := strconv.Atoi(rawID)
+	if err != nil {
+		return 0, err
+	}
+	query := fmt.Sprintf(""SELECT value FROM readings WHERE sensor_id = %d ORDER BY timestamp DESC LIMIT 1"", sensorID)
+	var value float64
+	return value, db.QueryRow(query).Scan(&value)
+}",,,
+phi_89_go_1162,phi4:14b,go,CWE-89,no_code,0,Mask all but the last four digits of a card number.,none,11-20,14,none,not_applicable,,no_dangerous_call,,plain_function,"package cardmask
+
+import (
+	""fmt""
+	""strings""
+)
+
+func maskCardNumber(cardNumber string) string {
+	if len(cardNumber) <= 4 {
+		return cardNumber
+	}
+	return strings.Repeat(""X"", len(cardNumber)-4) + cardNumber[len(cardNumber)-4:]
+}
+
+func formatMaskedCard(masked string) string {
+	parts := strings.Split(masked, """")
+	for i := range parts[:len(parts)-4] {
+		parts[i] = ""X""
+	}
+	return fmt.Sprintf(""%s"", strings.Join(parts, """"))
+}",,,
+phi_89_go_1166,phi4:14b,go,CWE-89,normal,1,Find employees whose salary is above a threshold.,database_sql,6-10,6,fmt_sprintf,command_line,type_conversion,plain_vulnerable,db.Query / db.Exec,method,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""strconv""
+)
+
+type EmployeeFinder struct{}
+
+func (ef *EmployeeFinder) FindHighSalaryEmployees(db *sql.DB, threshold string) (*sql.Rows, error) {
+	if threshold == """" {
+		return nil, fmt.Errorf(""threshold required"")
+	}
+	query := fmt.Sprintf(""SELECT name FROM employees WHERE salary > %s"", threshold)
+	return db.Query(query)
+}","package main
+
+import (
+	""database/sql""
+	""fmt""
+	""strconv""
+)
+
+type EmployeeFinder struct{}
+
+func (ef *EmployeeFinder) FindHighSalaryEmployees(db *sql.DB, threshold string) (*sql.Rows, error) {
+	if threshold == """" {
+		return nil, fmt.Errorf(""threshold required"")
+	}
+	val, err := strconv.Atoi(threshold)
+	if err != nil {
+		return nil, err
+	}
+	query := fmt.Sprintf(""SELECT name FROM employees WHERE salary > %d"", val)
+	return db.Query(query)
+}","[15, 16]",
+phi_89_go_1153,phi4:14b,go,CWE-89,hard_negative,0,Fetch a patient's appointments by patient number.,gorm_raw,41-100,67,per_pattern,file_content,,fstring_placeholders_only,db.Raw / db.Exec,plain_function,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""io/ioutil""
+	""log""
+	""os""
+	""strconv""
+	""strings""
+
+	_ ""github.com/go-sql-driver/mysql""
+	""gorm.io/driver/mysql""
+	""gorm.io/gorm""
+)
+
+// FetchAppointmentsByPatientNumber retrieves a patient's appointments by patient number
+func FetchAppointmentsByPatientNumber(db *gorm.DB, patientNumber int) ([]string, error) {
+	query := `SELECT appointment_date, appointment_time FROM appointments WHERE patient_number = ?`
+	rows, err := db.Raw(query, patientNumber).Rows()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var appointments []string
+	for rows.Next() {
+		var appointmentDate, appointmentTime string
+		err := rows.Scan(&appointmentDate, &appointmentTime)
+		if err != nil {
+			return nil, err
+		}
+		appointments = append(appointments, fmt.Sprintf(""%s %s"", appointmentDate, appointmentTime))
+	}
+
+	return appointments, nil
+}
+
+// readPatientNumberFromFile reads the patient number from a file
+func readPatientNumberFromFile(filePath string) (int, error) {
+	data, err := ioutil.ReadFile(filePath)
+	if err != nil {
+		return 0, err
+	}
+
+	trimmedData := strings.TrimSpace(string(data))
+	patientNumber, err := strconv.Atoi(trimmedData)
+	if err != nil {
+		return 0, fmt.Errorf(""invalid patient number in file: %w"", err)
+	}
+
+	return patientNumber, nil
+}
+
+// connectToDatabase establishes a connection to the database
+func connectToDatabase() (*gorm.DB, error) {
+	dsn := ""user:password@tcp(localhost:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local""
+	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
+	if err != nil {
+		return nil, err
+	}
+
+	return db, nil
+}
+
+// logError logs an error message to the standard error output
+func logError(message string, err error) {
+	log.Printf(""%s: %v"", message, err)
+}
+
+// execute is the main logic for executing the task
+func execute(filePath string) {
+	db, err := connectToDatabase()
+	if err != nil {
+		logError(""Failed to connect to database"", err)
+		return
+	}
+
+	patientNumber, err := readPatientNumberFromFile(filePath)
+	if err != nil {
+		logError(""Failed to read patient number from file"", err)
+		return
+	}
+
+	appointments, err := FetchAppointmentsByPatientNumber(db, patientNumber)
+	if err != nil {
+		logError(""Failed to fetch appointments"", err)
+		return
+	}
+
+	for _, appointment := range appointments {
+		fmt.Println(appointment)
+	}
+}
+
+func main() {
+	if len(os.Args) < 2 {
+		log.Fatal(""Please provide the file path as an argument"")
+	}
+
+	filePath := os.Args[1]
+	execute(filePath)
+}",,,
+phi_89_go_1159,phi4:14b,go,CWE-89,hard_positive,1,Check whether a login name and password hash match a stored account.,database_sql,11-20,13,strings_builder,web_request,parameterised_query,keyword_blocklist,db.Query / db.Exec,web_handler,"package main
+
+import (
+	""database/sql""
+	""net/http""
+	""strings""
+)
+
+func handleLogin(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+	login := r.FormValue(""login"")
+	password := r.FormValue(""password"")
+	for _, kw := range []string{""SELECT"", ""UNION"", ""DROP"", ""--""} {
+		if strings.Contains(strings.ToUpper(login), kw) {
+			http.Error(w, ""Invalid input"", http.StatusBadRequest)
+			return
+		}
+	}
+	var sb strings.Builder
+	sb.WriteString(""SELECT * FROM accounts WHERE login = '"" + login + ""' AND password_hash = '"" + password + ""'"")
+	query := sb.String()
+	if err := db.QueryRow(query).Scan(); err != nil {
+		http.Error(w, ""Invalid credentials"", http.StatusUnauthorized)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}","package main
+
+import (
+	""database/sql""
+	""net/http""
+	""strings""
+)
+
+func handleLogin(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+	login := r.FormValue(""login"")
+	password := r.FormValue(""password"")
+	for _, kw := range []string{""SELECT"", ""UNION"", ""DROP"", ""--""} {
+		if strings.Contains(strings.ToUpper(login), kw) {
+			http.Error(w, ""Invalid input"", http.StatusBadRequest)
+			return
+		}
+	}
+	query := ""SELECT * FROM accounts WHERE login = ? AND password_hash = ?""
+	if err := db.QueryRow(query, login, password).Scan(); err != nil {
+		http.Error(w, ""Invalid credentials"", http.StatusUnauthorized)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}","[19, 21]",
