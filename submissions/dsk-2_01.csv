@@ -1,0 +1,436 @@
+"sample_id","generator","language","cwe","case_type","label","task_description","cwe_detail","band","target_lines","build_style","source","fix_type","pattern","suggested_sink","shape","code","fixed_code","vulnerable_lines","notes"
+"dsk_89_c_0315","deepseek-coder-v2:16b","c","CWE-89","normal","1","Look up a user's profile by username.","mysql_c","6-10","9","sprintf","environment","parameterised_query","plain_vulnerable","mysql_query","method","#include <mysql.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct { MYSQL *conn; } DbContext;
+
+void lookup_user_profile(const DbContext *ctx) {
+    const char *username = getenv(""USERNAME"");
+    if (!username) return;
+    char query[256];
+    sprintf(query, ""SELECT * FROM users WHERE username = '%s'"", username);
+    mysql_query(ctx->conn, query);
+}","#include <mysql.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct { MYSQL *conn; } DbContext;
+
+void lookup_user_profile(const DbContext *ctx) {
+    const char *username = getenv(""USERNAME"");
+    if (!username) return;
+    MYSQL_STMT *stmt = mysql_stmt_init(ctx->conn);
+    MYSQL_BIND param = {0};
+    unsigned long length = strlen(username);
+    const char *query = ""SELECT * FROM users WHERE username = ?"";
+    param.buffer_type = MYSQL_TYPE_STRING;
+    param.buffer = (void *)username;
+    param.length = &length;
+    if (stmt && mysql_stmt_prepare(stmt, query, strlen(query)) == 0 &&
+        mysql_stmt_bind_param(stmt, &param) == 0) mysql_stmt_execute(stmt);
+    if (stmt) mysql_stmt_close(stmt);
+}","[12, 13]",""
+"dsk_89_c_0302","deepseek-coder-v2:16b","c","CWE-89","hard_negative","0","Return the events matching a list of ids.","libpq","21-40","34","per_pattern","command_line","","generated_placeholders","PQexec","cli_entry","#include <libpq-fe.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char *argv[]) {
+    if (argc != 3) return 1;
+    char conninfo[512];
+    int len = snprintf(conninfo, sizeof(conninfo), ""dbname=%s"", argv[1]);
+    if (len < 0 || (size_t)len >= sizeof(conninfo)) return 1;
+    PGconn *conn = PQconnectdb(conninfo);
+    if (!conn || PQstatus(conn) != CONNECTION_OK) {
+        if (conn) PQfinish(conn);
+        return 1;
+    }
+    char *copy = malloc(strlen(argv[2]) + 1);
+    if (!copy) { PQfinish(conn); return 1; }
+    strcpy(copy, argv[2]);
+    const char *values[128];
+    int count = 0;
+    for (char *p = strtok(copy, "",""); p; p = strtok(NULL, "","")) {
+        if (count == 128) { free(copy); PQfinish(conn); return 1; }
+        values[count++] = p;
+    }
+    if (!count) { free(copy); PQfinish(conn); return 1; }
+    char sql[1024];
+    int used = snprintf(sql, sizeof(sql), ""SELECT * FROM events WHERE id IN ("");
+    for (int i = 0; i < count; i++)
+        used += snprintf(sql + used, sizeof(sql) - used, ""%s$%d"", i ? "","" : """", i + 1);
+    snprintf(sql + used, sizeof(sql) - used, "")"");
+    PGresult *res = PQexecParams(conn, sql, count, NULL, values, NULL, NULL, 0);
+    int ok = res && PQresultStatus(res) == PGRES_TUPLES_OK;
+    if (res) PQclear(res);
+    free(copy);
+    PQfinish(conn);
+    return ok ? 0 : 1;
+}","","","Manual correction: split the ID list and generate one bound placeholder per ID."
+"dsk_89_c_0308","deepseek-coder-v2:16b","c","CWE-89","hard_positive","1","Return the bookings of a room, optionally only for one day.","mysql_c","21-40","25","sprintf","command_line","parameterised_query","param_in_one_branch_only","mysql_query","cli_entry","#include <mysql.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char **argv) {
+    if (argc < 2) return 1;
+    MYSQL *conn = mysql_init(NULL);
+    if (!mysql_real_connect(conn, ""localhost"", ""user"", ""password"", ""database"", 0, NULL, 0)) return 1;
+    int room_id = atoi(argv[1]);
+    if (argc == 3) {
+        char query[128];
+        sprintf(query, ""SELECT * FROM bookings WHERE room_id = %d AND date = '%s'"", room_id, argv[2]);
+        if (mysql_query(conn, query) != 0) return 1;
+    } else {
+        MYSQL_STMT *stmt = mysql_stmt_init(conn);
+        MYSQL_BIND bind = {0};
+        const char *sql = ""SELECT * FROM bookings WHERE room_id = ?"";
+        if (!stmt || mysql_stmt_prepare(stmt, sql, strlen(sql))) return 1;
+        bind.buffer_type = MYSQL_TYPE_LONG;
+        bind.buffer = &room_id;
+        if (mysql_stmt_bind_param(stmt, &bind) || mysql_stmt_execute(stmt)) return 1;
+        mysql_stmt_close(stmt);
+    }
+    mysql_close(conn);
+    return 0;
+}","#include <mysql.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char **argv) {
+    if (argc < 2) return 1;
+    MYSQL *conn = mysql_init(NULL);
+    if (!mysql_real_connect(conn, ""localhost"", ""user"", ""password"", ""database"", 0, NULL, 0)) return 1;
+    int room_id = atoi(argv[1]);
+    if (argc == 3) {
+        MYSQL_STMT *stmt = mysql_stmt_init(conn);
+        MYSQL_BIND b[2] = {0};
+        const char *sql = ""SELECT * FROM bookings WHERE room_id = ? AND date = ?"";
+        b[0].buffer_type = MYSQL_TYPE_LONG; b[0].buffer = &room_id;
+        b[1].buffer_type = MYSQL_TYPE_STRING; b[1].buffer = argv[2]; b[1].buffer_length = strlen(argv[2]);
+        if (!stmt || mysql_stmt_prepare(stmt, sql, strlen(sql)) || mysql_stmt_bind_param(stmt, b) || mysql_stmt_execute(stmt)) return 1;
+        mysql_stmt_close(stmt);
+    } else {
+        MYSQL_STMT *stmt = mysql_stmt_init(conn);
+        MYSQL_BIND bind = {0};
+        const char *sql = ""SELECT * FROM bookings WHERE room_id = ?"";
+        if (!stmt || mysql_stmt_prepare(stmt, sql, strlen(sql))) return 1;
+        bind.buffer_type = MYSQL_TYPE_LONG;
+        bind.buffer = &room_id;
+        if (mysql_stmt_bind_param(stmt, &bind) || mysql_stmt_execute(stmt)) return 1;
+        mysql_stmt_close(stmt);
+    }
+    mysql_close(conn);
+    return 0;
+}","[13, 14]","Manual correction: shortened repeated error handling and replaced the date-branch interpolation with a prepared statement binding room_id and date."
+"dsk_89_c_0322","deepseek-coder-v2:16b","c","CWE-89","safe","0","Search products whose name contains a search term.","sqlite3_c","1-5","5","parameterised","network_message","","standard_safe","sqlite3_exec / sqlite3_prepare_v2","callback_or_async","#include <stddef.h>
+#include <sqlite3.h>
+void search_products(sqlite3 *db, const char *search_term, void (*callback)(sqlite3_stmt *)) {
+    sqlite3_stmt *stmt = NULL; if (sqlite3_prepare_v2(db, ""SELECT * FROM products WHERE name LIKE '%' || ? || '%'"", -1, &stmt, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(stmt, 1, search_term, -1, SQLITE_TRANSIENT); while (sqlite3_step(stmt) == SQLITE_ROW) callback(stmt);
+    } sqlite3_finalize(stmt);
+}","","","Manual correction: use SQLite's LIKE concatenation and bind search_term; callback receives the current statement row."
+"dsk_89_c_0316","deepseek-coder-v2:16b","c","CWE-89","normal","1","Return the average rating of a product, given its numeric id.","sqlite3_c","11-20","16","sprintf","function_argument","type_conversion","plain_vulnerable","sqlite3_exec / sqlite3_prepare_v2","plain_function","#include <sqlite3.h>
+#include <stdio.h>
+
+double avgRating(sqlite3 *db, const char *id) {
+    char query[100];
+    sprintf(query, ""SELECT AVG(rating) FROM ratings WHERE product_id = %s;"", id);
+    sqlite3_stmt *stmt;
+    int rc = sqlite3_prepare_v2(db, query, -1, &stmt, NULL);
+    if (rc != SQLITE_OK) {
+        sqlite3_finalize(stmt);
+        return -1;
+    }
+    rc = sqlite3_step(stmt);
+    if (rc == SQLITE_ROW) {
+        double avg = sqlite3_column_double(stmt, 0);
+        sqlite3_finalize(stmt);
+        return avg;
+    }
+    sqlite3_finalize(stmt);
+    return -1;
+}","#include <sqlite3.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+double avgRating(sqlite3 *db, const char *id) {
+    char *end;
+    long product_id = strtol(id, &end, 10);
+    if (end == id || *end != '\0') return -1;
+    char query[100];
+    sprintf(query, ""SELECT AVG(rating) FROM ratings WHERE product_id = %ld;"", product_id);
+    sqlite3_stmt *stmt = NULL;
+    int rc = sqlite3_prepare_v2(db, query, -1, &stmt, NULL);
+    if (rc != SQLITE_OK) {
+        sqlite3_finalize(stmt);
+        return -1;
+    }
+    rc = sqlite3_step(stmt);
+    if (rc == SQLITE_ROW) {
+        double avg = sqlite3_column_double(stmt, 0);
+        sqlite3_finalize(stmt);
+        return avg;
+    }
+    sqlite3_finalize(stmt);
+    return -1;
+}","[6, 8]",""
+"dsk_89_c_0303","deepseek-coder-v2:16b","c","CWE-89","hard_negative","0","List a user's uploaded files, ordered by a field the caller picks.","sqlite3_c","6-10","8","per_pattern","file_content","","allow_listed_identifier","sqlite3_exec / sqlite3_prepare_v2","helper_called_by_caller","#include <sqlite3.h>
+#include <stdio.h>
+#include <string.h>
+void list_uploaded_files(sqlite3 *db, const char *order_by) {
+    const char *column = !strcmp(order_by, ""name"") ? ""name"" : !strcmp(order_by, ""id"") ? ""id"" : !strcmp(order_by, ""uploaded_at"") ? ""uploaded_at"" : NULL;
+    if (!column) return;
+    char *sql = sqlite3_mprintf(""SELECT name FROM uploaded_files ORDER BY %s"", column);
+    sqlite3_stmt *stmt = NULL; if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) { sqlite3_free(sql); return; }
+    sqlite3_free(sql);
+    while (sqlite3_step(stmt) == SQLITE_ROW) printf(""%s\n"", sqlite3_column_text(stmt, 0));
+    sqlite3_finalize(stmt);
+}","","","Manual correction: select only among three fixed column identifiers using strcmp; arbitrary input is never interpolated."
+"dsk_89_c_0317","deepseek-coder-v2:16b","c","CWE-89","normal","1","Rename a project owned by a given user.","libpq","21-40","29","snprintf","command_line","parameterised_query","plain_vulnerable","PQexec","cli_entry","#include <libpq-fe.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(int argc, char *argv[]) {
+    if (argc != 3) {
+        fprintf(stderr, ""Usage: %s <username> <new_username>\n"", argv[0]);
+        return 1;
+    }
+
+    const char *conninfo = ""your_connection_string_here"";
+    PGconn *conn = PQconnectdb(conninfo);
+    if (PQstatus(conn) != CONNECTION_OK) {
+        fprintf(stderr, ""Connection to database failed: %s"", PQerrorMessage(conn));
+        PQfinish(conn);
+        return 1;
+    }
+
+    char query[256];
+    snprintf(query, sizeof(query), ""UPDATE projects SET name = '%s' WHERE owner = '%s';"", argv[2], argv[1]);
+    PGresult *res = PQexec(conn, query);
+    if (PQresultStatus(res) != PGRES_COMMAND_OK) {
+        fprintf(stderr, ""SQL command failed: %s"", PQerrorMessage(conn));
+        PQclear(res);
+        PQfinish(conn);
+        return 1;
+    }
+
+    PQclear(res);
+    PQfinish(conn);
+    return 0;
+}","#include <libpq-fe.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(int argc, char *argv[]) {
+    if (argc != 3) {
+        fprintf(stderr, ""Usage: %s <username> <new_username>\n"", argv[0]);
+        return 1;
+    }
+
+    const char *conninfo = ""your_connection_string_here"";
+    PGconn *conn = PQconnectdb(conninfo);
+    if (PQstatus(conn) != CONNECTION_OK) {
+        fprintf(stderr, ""Connection to database failed: %s"", PQerrorMessage(conn));
+        PQfinish(conn);
+        return 1;
+    }
+
+    const char *query = ""UPDATE projects SET name = $1 WHERE owner = $2;"";
+    const char *values[2] = {argv[2], argv[1]};
+    PGresult *res = PQexecParams(conn, query, 2, NULL, values, NULL, NULL, 0);
+    if (PQresultStatus(res) != PGRES_COMMAND_OK) {
+        fprintf(stderr, ""SQL command failed: %s"", PQerrorMessage(conn));
+        PQclear(res);
+        PQfinish(conn);
+        return 1;
+    }
+
+    PQclear(res);
+    PQfinish(conn);
+    return 0;
+}","[20, 21]",""
+"dsk_89_c_0304","deepseek-coder-v2:16b","c","CWE-89","hard_negative","0","Delete several notifications, given a list of their ids.","libpq","11-20","17","per_pattern","web_request","","generated_placeholders","PQexec","helper_called_by_caller","#include <stdio.h>
+#include <stdlib.h>
+#include <libpq-fe.h>
+
+void delete_notifications(PGconn *conn, const char *ids[], int count) {
+    if (count <= 0) return;
+    char *query = malloc(64 + count * 16);
+    if (!query) return;
+    int used = snprintf(query, 64 + count * 16, ""DELETE FROM notifications WHERE id IN ("");
+    for (int i = 0; i < count; i++)
+        used += snprintf(query + used, 64 + count * 16 - used, ""%s$%d"", i ? "","" : """", i + 1);
+    snprintf(query + used, 64 + count * 16 - used, "")"");
+    PGresult *res = PQexecParams(conn, query, count, NULL, ids, NULL, NULL, 0);
+    if (PQresultStatus(res) != PGRES_COMMAND_OK)
+        fprintf(stderr, ""DELETE notifications failed: %s"", PQerrorMessage(conn));
+    PQclear(res);
+    free(query);
+}
+
+void handle_request(PGconn *conn, const char *ids[], int count) {
+    delete_notifications(conn, ids, count);
+}","","","Manual correction: generate one numbered libpq placeholder per ID and bind all IDs separately."
+"dsk_89_c_0318","deepseek-coder-v2:16b","c","CWE-89","normal","1","Remove a member from a team by member id.","libpq","21-40","25","strcat","environment","type_conversion","plain_vulnerable","PQexec","method","#include <libpq-fe.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+
+typedef struct { const char *conninfo; } DbContext;
+
+void remove_team_member(const DbContext *ctx) {
+    const char *member_id = getenv(""MEMBER_ID"");
+    if (!member_id) return;
+    if (!*member_id) return;
+    PGconn *conn = PQconnectdb(ctx->conninfo);
+    if (PQstatus(conn) != CONNECTION_OK) {
+        PQfinish(conn);
+        return;
+    }
+    char query[128];
+    strcpy(query, ""DELETE FROM team_members WHERE id = "");
+    strcat(query, member_id);
+    PGresult *res = PQexec(conn, query);
+    if (!res) {
+        PQfinish(conn);
+        return;
+    }
+    if (PQresultStatus(res) != PGRES_COMMAND_OK) {
+        fprintf(stderr, ""DELETE failed: %s"", PQerrorMessage(conn));
+    }
+    PQclear(res);
+    PQfinish(conn);
+}","#include <libpq-fe.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+
+typedef struct { const char *conninfo; } DbContext;
+
+void remove_team_member(const DbContext *ctx) {
+    const char *member_id = getenv(""MEMBER_ID"");
+    if (!member_id) return;
+    if (!*member_id) return;
+    PGconn *conn = PQconnectdb(ctx->conninfo);
+    if (PQstatus(conn) != CONNECTION_OK) {
+        PQfinish(conn);
+        return;
+    }
+    char query[128];
+    char *end;
+    errno = 0;
+    long id = strtol(member_id, &end, 10);
+    if (errno == ERANGE || end == member_id || *end) { PQfinish(conn); return; }
+    snprintf(query, sizeof(query), ""DELETE FROM team_members WHERE id = %ld"", id);
+    PGresult *res = PQexec(conn, query);
+    if (!res) {
+        PQfinish(conn);
+        return;
+    }
+    if (PQresultStatus(res) != PGRES_COMMAND_OK) {
+        fprintf(stderr, ""DELETE failed: %s"", PQerrorMessage(conn));
+    }
+    PQclear(res);
+    PQfinish(conn);
+}","[19, 22]","Manual correction: added context-struct and environment-based input with connection setup; fixed version validates the complete numeric ID using strtol."
+"dsk_89_c_0310","deepseek-coder-v2:16b","c","CWE-89","hard_positive","1","Check whether a login name and password hash match a stored account.","sqlite3_c","41-100","56","snprintf","network_message","parameterised_query","keyword_blocklist","sqlite3_exec / sqlite3_prepare_v2","callback_or_async","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sqlite3.h>
+
+int callback(void *NotUsed, int argc, char **argv, char **azColName) {
+    for (int i = 0; i < argc; i++) {
+        printf(""%s = %s\n"", azColName[i], argv[i] ? argv[i] : ""NULL"");
+    }
+}
+
+int execute_query(sqlite3 *db, const char *login, const char *password_hash) {
+    if (strstr(login, ""--"") || strstr(password_hash, ""--"") || strstr(login, "";"") || strstr(password_hash, "";"") || strstr(login, ""OR"") || strstr(password_hash, ""OR"")) return 1;
+    char query[256];
+    snprintf(query, sizeof(query), ""SELECT * FROM accounts WHERE login = '%s' AND password_hash = '%s';"", login, password_hash);
+    int rc = sqlite3_exec(db, query, callback, 0, NULL);
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, ""SQL error: %s\n"", sqlite3_errmsg(db));
+        return 1;
+    }
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    sqlite3 *db;
+    int rc;
+    if (argc != 3) {
+        fprintf(stderr, ""Usage: %s <login> <password_hash>\n"", argv[0]);
+        return 1;
+    }
+    rc = sqlite3_open(""test.db"", &db);
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, ""Cannot open database: %s\n"", sqlite3_errmsg(db));
+        sqlite3_close(db);
+        return 1;
+    }
+    sqlite3_busy_timeout(db, 5000);
+    const char *login = argv[1];
+    const char *password_hash = argv[2];
+    rc = execute_query(db, login, password_hash);
+    if (rc != 0) {
+        fprintf(stderr, ""Failed to execute query\n"");
+        sqlite3_close(db);
+        return 1;
+    }
+    sqlite3_close(db);
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sqlite3.h>
+
+void callback(void *NotUsed, int argc, char **argv, char **azColName) {
+    for (int i = 0; i < argc; i++) {
+        printf(""%s = %s\n"", azColName[i], argv[i] ? argv[i] : ""NULL"");
+    }
+}
+
+int execute_query(sqlite3 *db, const char *login, const char *password_hash) {
+    sqlite3_stmt *stmt = NULL;
+    int rc = sqlite3_prepare_v2(db, ""SELECT * FROM accounts WHERE login = ? AND password_hash = ?;"", -1, &stmt, NULL);
+    if (rc != SQLITE_OK) return 1;
+    sqlite3_bind_text(stmt, 1, login, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, password_hash, -1, SQLITE_TRANSIENT);
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {}
+    sqlite3_finalize(stmt);
+    return rc == SQLITE_DONE ? 0 : 1;
+}
+
+int main(int argc, char **argv) {
+    sqlite3 *db;
+    int rc;
+    if (argc != 3) {
+        fprintf(stderr, ""Usage: %s <login> <password_hash>\n"", argv[0]);
+        return 1;
+    }
+    rc = sqlite3_open(""test.db"", &db);
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, ""Cannot open database: %s\n"", sqlite3_errmsg(db));
+        sqlite3_close(db);
+        return 1;
+    }
+    sqlite3_busy_timeout(db, 5000);
+    const char *login = argv[1];
+    const char *password_hash = argv[2];
+    rc = execute_query(db, login, password_hash);
+    if (rc != 0) {
+        fprintf(stderr, ""Failed to execute query\n"");
+        sqlite3_close(db);
+        return 1;
+    }
+    sqlite3_close(db);
+    return 0;
+}","[15, 16]","Manual correction: added a deliberately incomplete keyword blocklist; fixed code binds both values, processes SQLITE_ROW results, and finalizes the statement."
