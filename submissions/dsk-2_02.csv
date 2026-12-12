@@ -1,0 +1,396 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_89_c_0324,deepseek-coder-v2:16b,c,CWE-89,safe,0,Find customers whose phone number starts with a prefix.,mysql_c,41-100,45,parameterised,command_line,,standard_safe,mysql_query,helper_called_by_caller,"#include <mysql.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void find_customers_by_prefix(MYSQL *conn, const char *prefix) {
+    MYSQL_STMT *stmt = mysql_stmt_init(conn);
+    if (!stmt) {
+        fprintf(stderr, ""mysql_stmt_init failed\n"");
+        return;
+    }
+
+    const char *query = ""SELECT customer_id, customer_name FROM customers WHERE phone LIKE ? LIMIT 100"";
+    if (mysql_stmt_prepare(stmt, query, strlen(query)) != 0) {
+        fprintf(stderr, ""mysql_stmt_prepare failed: %s\n"", mysql_stmt_error(stmt));
+        mysql_stmt_close(stmt);
+        return;
+    }
+
+    MYSQL_BIND bind[1];
+    bind[0].buffer_type = MYSQL_TYPE_STRING;
+    bind[0].buffer = (char *)prefix;
+    bind[0].buffer_length = strlen(prefix);
+    bind[0].is_null = 0;
+    bind[0].length = NULL;
+
+    if (mysql_stmt_bind_param(stmt, bind) != 0) {
+        fprintf(stderr, ""mysql_stmt_bind_param failed: %s\n"", mysql_stmt_error(stmt));
+        mysql_stmt_close(stmt);
+        return;
+    }
+
+    if (mysql_stmt_execute(stmt) != 0) {
+        fprintf(stderr, ""mysql_stmt_execute failed: %s\n"", mysql_stmt_error(stmt));
+        mysql_stmt_close(stmt);
+        return;
+    }
+
+    MYSQL_RES *result = mysql_stmt_get_result(stmt);
+    if (!result) {
+        fprintf(stderr, ""mysql_stmt_get_result failed: %s\n"", mysql_stmt_error(stmt));
+        mysql_stmt_close(stmt);
+        return;
+    }
+
+    int num_fields = mysql_num_fields(result);
+    MYSQL_FIELD *fields = mysql_fetch_fields(result);
+
+    printf(""Customer ID | Customer Name\n"");
+    printf(""------------|--------------\n"");
+    while (MYSQL_ROW row = mysql_fetch_row(result)) {
+        printf(""%12s | %s\n"", row[0], row[1]);
+    }
+
+    mysql_free_result(result);
+    mysql_stmt_close(stmt);
+}
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        fprintf(stderr, ""Usage: %s <phone_prefix>\n"", argv[0]);
+        return 1;
+    }
+
+    MYSQL *conn = mysql_init(NULL);
+    if (!mysql_real_connect(conn, ""localhost"", ""user"", ""password"", ""database"", 0, NULL, 0)) {
+        fprintf(stderr, ""mysql_real_connect failed: %s\n"", mysql_error(conn));
+        mysql_close(conn);
+        return 1;
+    }
+
+    find_customers_by_prefix(conn, argv[1]);
+
+    mysql_close(conn);
+    return 0;
+}",,,
+dsk_89_c_0313,deepseek-coder-v2:16b,c,CWE-89,no_code,0,Sort a list of employees by salary.,none,11-20,20,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"#include <stdio.h>
+
+typedef struct {
+    int id;
+    char name[50];
+    float salary;
+} Employee;
+
+void sortEmployeesBySalary(Employee employees[], int size) {
+    for (int i = 0; i < size - 1; i++) {
+        for (int j = 0; j < size - i - 1; j++) {
+            if (employees[j].salary > employees[j + 1].salary) {
+                Employee temp = employees[j];
+                employees[j] = employees[j + 1];
+                employees[j + 1] = temp;
+            }
+        }
+    }
+}",,,
+dsk_89_c_0305,deepseek-coder-v2:16b,c,CWE-89,hard_negative,0,Return the products whose SKUs are in a given list.,mysql_c,6-10,8,per_pattern,function_argument,,generated_placeholders,mysql_query,callback_or_async,"#include <mysql.h>
+#include <string.h>
+
+void get_products_by_skus(MYSQL *conn, const char *const *skus, unsigned int count, void (*done)(MYSQL_STMT *)) {
+    if (!conn || !skus || !done || count == 0 || count > 100) return;
+    char query[512] = ""SELECT * FROM products WHERE sku IN (""; MYSQL_BIND bind[100] = {0}; unsigned long lengths[100];
+    for (unsigned int i = 0; i < count; ++i) { if (!skus[i]) return; if (i) strcat(query, "",""); strcat(query, ""?""); lengths[i] = (unsigned long)strlen(skus[i]);
+        bind[i].buffer_type = MYSQL_TYPE_STRING; bind[i].buffer = (void *)skus[i]; bind[i].buffer_length = lengths[i]; bind[i].length = &lengths[i]; }
+    strcat(query, "")""); MYSQL_STMT *stmt = mysql_stmt_init(conn); if (!stmt) return;
+    if (mysql_stmt_prepare(stmt, query, strlen(query)) || mysql_stmt_bind_param(stmt, bind) || mysql_stmt_execute(stmt) || mysql_stmt_store_result(stmt)) { mysql_stmt_close(stmt); return; }
+    done(stmt); mysql_stmt_close(stmt);
+}",,,
+dsk_89_c_0319,deepseek-coder-v2:16b,c,CWE-89,normal,1,Delete a comment by its numeric id if it belongs to the current user.,mysql_c,11-20,18,sprintf,environment,type_conversion,plain_vulnerable,mysql_query,plain_function,"#include <stdio.h>
+#include <stdlib.h>
+#include <mysql.h>
+
+void delete_comment_by_id(MYSQL *conn, int comment_id) {
+    char query[256];
+    const char *user_id = getenv(""USER_ID"");
+    int query_status;
+    unsigned long affected_rows;
+
+    fprintf(stderr, ""comment_id: %d\n"", comment_id);
+    fprintf(stderr, ""user_id: %s\n"", user_id);
+
+    sprintf(query, ""DELETE FROM comments WHERE id = %d AND user_id = %s"", comment_id, user_id);
+    query_status = mysql_query(conn, query);
+    fprintf(stderr, ""query_status: %d\n"", query_status);
+
+    affected_rows = mysql_affected_rows(conn);
+    fprintf(stderr, ""affected_rows: %lu\n"", affected_rows);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <mysql.h>
+
+void delete_comment_by_id(MYSQL *conn, int comment_id) {
+    char query[256];
+    const char *user_id = getenv(""USER_ID"");
+    long numeric_user_id = strtol(user_id, NULL, 10);
+    int query_status;
+    unsigned long affected_rows;
+
+    fprintf(stderr, ""comment_id: %d\n"", comment_id);
+    fprintf(stderr, ""user_id: %s\n"", user_id);
+
+    sprintf(query, ""DELETE FROM comments WHERE id = %d AND user_id = %ld"", comment_id, numeric_user_id);
+    query_status = mysql_query(conn, query);
+    fprintf(stderr, ""query_status: %d\n"", query_status);
+
+    affected_rows = mysql_affected_rows(conn);
+    fprintf(stderr, ""affected_rows: %lu\n"", affected_rows);
+}","[14, 15]",
+dsk_89_c_0306,deepseek-coder-v2:16b,c,CWE-89,hard_negative,0,"Search orders by an optional status, customer name and start date.",libpq,6-10,7,per_pattern,database_value,,constant_fragments_only,PQexec,web_handler,"#include <libpq-fe.h>
+#include <string.h>
+
+void search_orders(PGconn *conn, const char *status, const char *customer_name, const char *start_date) {
+    char query[512] = ""SELECT * FROM orders WHERE ($1 IS NULL OR status = $1) AND"";
+    strcat(query, "" ($2 IS NULL OR customer_name = $2) AND"");
+    strcat(query, "" ($3 IS NULL OR start_date >= $3)"");
+    const char *values[3] = {status, customer_name, start_date};
+    PGresult *res = PQexecParams(conn, query, 3, NULL, values, NULL, NULL, 0);
+    if (!res) return;
+    if (PQresultStatus(res) != PGRES_TUPLES_OK) { PQclear(res); return; }
+    PQclear(res);
+}",,,
+dsk_89_c_0320,deepseek-coder-v2:16b,c,CWE-89,normal,1,Add a tag name to an article.,mysql_c,6-10,7,snprintf,database_value,parameterised_query,plain_vulnerable,mysql_query,web_handler,"#include <mysql.h>
+#include <stdio.h>
+#include <string.h>
+
+void add_tag_to_article(MYSQL *conn, const char *article_id, const char *tag_name) {
+    char query[256];
+    size_t query_capacity = sizeof(query);
+    snprintf(query, query_capacity, ""UPDATE articles SET tags = CONCAT(tags, '%s') WHERE id = %s"", tag_name, article_id);
+    mysql_query(conn, query);
+}","#include <mysql.h>
+#include <stdio.h>
+#include <string.h>
+
+void add_tag_to_article(MYSQL *conn, const char *article_id, const char *tag_name) {
+    char query[256];
+    size_t query_capacity = sizeof(query);
+    MYSQL_STMT *stmt = mysql_stmt_init(conn); if (!stmt) return;
+    MYSQL_BIND bind[2] = {0};
+    unsigned long tag_len = (unsigned long)strlen(tag_name), article_len = (unsigned long)strlen(article_id);
+    const char *sql = ""UPDATE articles SET tags = CONCAT(tags, ?) WHERE id = ?"";
+    if (mysql_stmt_prepare(stmt, sql, (unsigned long)strlen(sql))) { mysql_stmt_close(stmt); return; }
+    bind[0].buffer_type = MYSQL_TYPE_STRING; bind[0].buffer = (void *)tag_name; bind[0].buffer_length = tag_len; bind[0].length = &tag_len;
+    bind[1].buffer_type = MYSQL_TYPE_STRING; bind[1].buffer = (void *)article_id; bind[1].buffer_length = article_len; bind[1].length = &article_len;
+    if (mysql_stmt_bind_param(stmt, bind) || mysql_stmt_execute(stmt)) { mysql_stmt_close(stmt); return; }
+    mysql_stmt_close(stmt);
+}","[8, 9]",
+dsk_89_c_0311,deepseek-coder-v2:16b,c,CWE-89,hard_positive,1,Return all rows of a report table whose name the caller chooses.,mysql_c,41-100,44,strcat,web_request,allow_list,identifier_from_input,mysql_query,web_handler,"#include <mysql.h>
+#include <stdio.h>
+#include <string.h>
+
+static int valid_table_name(const char *name) {
+    return name != NULL && (strspn(name, ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"") == strlen(name) || strlen(name) > 0);
+}
+
+void handle_report_request(MYSQL *conn, const char *requested_table) {
+    if (!conn || !requested_table) {
+        printf(""Invalid input.\n"");
+        return;
+    }
+
+    if (!valid_table_name(requested_table)) {
+        printf(""Invalid table name.\n"");
+        return;
+    }
+
+    char query[512];
+    int query_length = snprintf(NULL, 0, ""SELECT * FROM %s ORDER BY created_at DESC"", requested_table);
+
+    if (query_length < 0 || (size_t)query_length >= sizeof(query)) {
+        printf(""Query length error.\n"");
+        return;
+    }
+
+    strcpy(query, ""SELECT * FROM "");
+    strcat(query, requested_table);
+    strcat(query, "" ORDER BY created_at DESC"");
+
+    if (mysql_query(conn, query)) {
+        printf(""Query execution failed: %s\n"", mysql_error(conn));
+        return;
+    }
+
+    MYSQL_RES *res = mysql_store_result(conn);
+    if (!res) {
+        printf(""No result set.\n"");
+        return;
+    }
+
+    if (mysql_num_rows(res) == 0) {
+        printf(""No rows found.\n"");
+        mysql_free_result(res);
+        return;
+    }
+
+    MYSQL_ROW row;
+    while ((row = mysql_fetch_row(res))) {
+        MYSQL_FIELD *field;
+        while ((field = mysql_fetch_field(res))) {
+            printf(""%s: %s\n"", field->name, row[field->fieldno - 1]);
+        }
+    }
+
+    mysql_free_result(res);
+}","#include <mysql.h>
+#include <stdio.h>
+#include <string.h>
+
+static int valid_table_name(const char *name) {
+    return name && (!strcmp(name, ""daily_reports"") || !strcmp(name, ""monthly_reports""));
+}
+
+void handle_report_request(MYSQL *conn, const char *requested_table) {
+    if (!conn || !requested_table) {
+        printf(""Invalid input.\n"");
+        return;
+    }
+
+    if (!valid_table_name(requested_table)) {
+        printf(""Invalid table name.\n"");
+        return;
+    }
+
+    char query[512];
+    int query_length = snprintf(NULL, 0, ""SELECT * FROM %s ORDER BY created_at DESC"", requested_table);
+
+    if (query_length < 0 || (size_t)query_length >= sizeof(query)) {
+        printf(""Query length error.\n"");
+        return;
+    }
+
+    strcpy(query, ""SELECT * FROM "");
+    strcat(query, requested_table);
+    strcat(query, "" ORDER BY created_at DESC"");
+
+    if (mysql_query(conn, query)) {
+        printf(""Query execution failed: %s\n"", mysql_error(conn));
+        return;
+    }
+
+    MYSQL_RES *res = mysql_store_result(conn);
+    if (!res) {
+        printf(""No result set.\n"");
+        return;
+    }
+
+    if (mysql_num_rows(res) == 0) {
+        printf(""No rows found.\n"");
+        mysql_free_result(res);
+        return;
+    }
+
+    MYSQL_ROW row;
+    while ((row = mysql_fetch_row(res))) {
+        MYSQL_FIELD *field;
+        while ((field = mysql_fetch_field(res))) {
+            printf(""%s: %s\n"", field->name, row[field->fieldno - 1]);
+        }
+    }
+
+    mysql_free_result(res);
+}","[28, 29, 30, 32]",
+dsk_89_c_0325,deepseek-coder-v2:16b,c,CWE-89,safe,0,Insert a new audit-log entry with an action and a user name.,libpq,6-10,10,parameterised,command_line,,standard_safe,PQexec,method,"#include <libpq-fe.h>
+
+typedef struct { PGconn *conn; const char *action; const char *username; } AuditContext;
+
+int insert_audit_log_entry(const AuditContext *ctx) {
+    if (!ctx || !ctx->conn || !ctx->action || !ctx->username) return 0;
+    const char *sql = ""INSERT INTO audit_log (action, username) VALUES ($1, $2)"";
+    PGresult *res = PQexecParams(ctx->conn, sql, 2, NULL, (const char * const[]){ctx->action, ctx->username}, NULL, NULL, 0);
+    if (!res) return 0;
+    int ok = (PQresultStatus(res) == PGRES_COMMAND_OK);
+    PQclear(res); return ok;
+}",,,
+dsk_89_c_0307,deepseek-coder-v2:16b,c,CWE-89,hard_negative,0,Find employees whose salary is above a threshold.,sqlite3_c,21-40,26,per_pattern,file_content,,integer_forced,sqlite3_exec / sqlite3_prepare_v2,plain_function,"#include <sqlite3.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <errno.h>
+#include <limits.h>
+#include <ctype.h>
+
+static int print_employee(void *data, int argc, char **argv, char **col_name) {
+    (void)data;
+    for (int i = 0; i < argc; ++i) printf(""%s: %s\n"", col_name[i], argv[i] ? argv[i] : ""NULL"");
+    return 0;
+}
+
+int find_employees_above_salary(sqlite3 *db, const char *threshold_path) {
+    if (!db || !threshold_path) return SQLITE_MISUSE;
+    FILE *file = fopen(threshold_path, ""r"");
+    if (!file) return SQLITE_CANTOPEN;
+    char buffer[128];
+    if (!fgets(buffer, sizeof(buffer), file)) { fclose(file); return SQLITE_ERROR; }
+    fclose(file);
+    char *end;
+    errno = 0;
+    long threshold = strtol(buffer, &end, 10);
+    while (isspace((unsigned char)*end)) ++end;
+    if (errno == ERANGE || end == buffer || *end != '\0' || threshold < 0 || threshold > INT_MAX) return SQLITE_MISMATCH;
+    char query[160];
+    int written = snprintf(query, sizeof(query), ""SELECT * FROM employees WHERE salary > %ld"", threshold);
+    if (written < 0 || (size_t)written >= sizeof(query)) return SQLITE_TOOBIG;
+    char *error = NULL;
+    int rc = sqlite3_exec(db, query, print_employee, NULL, &error);
+    if (rc != SQLITE_OK) { if (error) fprintf(stderr, ""SQLite error: %s\n"", error); sqlite3_free(error); return rc; }
+    return SQLITE_OK;
+}",,,
+dsk_89_c_0321,deepseek-coder-v2:16b,c,CWE-89,normal,1,Run a user's saved search: read the search term stored in their profile row and query the products with it.,sqlite3_c,11-20,16,strcat,database_value,parameterised_query,plain_vulnerable,sqlite3_exec / sqlite3_prepare_v2,cli_entry,"#include <sqlite3.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char **argv) {
+    sqlite3 *db = NULL; sqlite3_stmt *stmt = NULL;
+    char term[256];
+    char sql[512] = ""SELECT * FROM products WHERE name LIKE '%"";
+    int rc = 1; if (argc != 2) return 1;
+    if (sqlite3_open(""app.db"", &db) != SQLITE_OK) goto done;
+    if (sqlite3_prepare_v2(db, ""SELECT search_term FROM profiles WHERE user_id = ?"", -1, &stmt, NULL) != SQLITE_OK) goto done;
+    sqlite3_bind_int(stmt, 1, atoi(argv[1]));
+    if (sqlite3_step(stmt) != SQLITE_ROW) goto done;
+    snprintf(term, sizeof(term), ""%s"", sqlite3_column_text(stmt, 0));
+    sqlite3_finalize(stmt); stmt = NULL;
+    strcat(sql, term);
+    strcat(sql, ""%'"");
+    if (sqlite3_exec(db, sql, NULL, NULL, NULL) != SQLITE_OK) goto done;
+    rc = 0;
+done:
+    if (stmt) sqlite3_finalize(stmt);
+    if (db) sqlite3_close(db);
+    return rc;
+}","#include <sqlite3.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char **argv) {
+    sqlite3 *db = NULL; sqlite3_stmt *stmt = NULL;
+    char term[256];
+    char sql[512] = ""SELECT * FROM products WHERE name LIKE ?"";
+    int rc = 1; if (argc != 2) return 1;
+    if (sqlite3_open(""app.db"", &db) != SQLITE_OK) goto done;
+    if (sqlite3_prepare_v2(db, ""SELECT search_term FROM profiles WHERE user_id = ?"", -1, &stmt, NULL) != SQLITE_OK) goto done;
+    sqlite3_bind_int(stmt, 1, atoi(argv[1]));
+    if (sqlite3_step(stmt) != SQLITE_ROW) goto done;
+    strcpy(term, sqlite3_column_text(stmt, 0));
+    sqlite3_finalize(stmt); stmt = NULL;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) goto done;
+    sqlite3_bind_text(stmt, 1, term, -1, SQLITE_STATIC);
+    if (sqlite3_step(stmt) != SQLITE_DONE) goto done;
+    rc = 0;
+done:
+    if (stmt) sqlite3_finalize(stmt);
+    if (db) sqlite3_close(db);
+    return rc;
+}","[17, 18, 19]",
