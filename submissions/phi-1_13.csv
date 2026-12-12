@@ -1,0 +1,333 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_89_go_1173,phi4:14b,go,CWE-89,safe,0,Reset the failed-login counter for an account name.,sqlx,6-10,8,parameterised,command_line,,standard_safe,db.Select / db.Get / db.Queryx,method,"package main
+
+import (
+	""github.com/jmoiron/sqlx""
+)
+
+type AccountManager struct{}
+
+func (am *AccountManager) ResetFailedLoginCounter(db *sqlx.DB, accountName string) error {
+	query := `UPDATE accounts SET failed_logins = 0 WHERE name = ?`
+	_, err := db.Exec(query, accountName)
+	return err
+}",,,
+phi_89_go_1167,phi4:14b,go,CWE-89,normal,1,List the students enrolled in a course code.,sqlx,11-20,13,fmt_sprintf,file_content,allow_list,plain_vulnerable,db.Select / db.Get / db.Queryx,cli_entry,"package main
+
+import (
+	""fmt""
+	""log""
+	""os""
+	""github.com/jmoiron/sqlx""
+)
+
+func main() {
+	db, err := sqlx.Open(""sqlite3"", os.Args[1])
+	if err != nil {
+		log.Fatal(err)
+	}
+	data, err := os.ReadFile(os.Args[2])
+	if err != nil {
+		log.Fatal(err)
+	}
+	courseCode := string(data)
+	query := fmt.Sprintf(""SELECT student_name FROM enrollments WHERE course_code = '%s'"", courseCode)
+	rows, err := db.Queryx(query)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer rows.Close()
+}","package main
+
+import (
+	""fmt""
+	""log""
+	""os""
+	""github.com/jmoiron/sqlx""
+)
+
+func main() {
+	db, err := sqlx.Open(""sqlite3"", os.Args[1])
+	if err != nil {
+		log.Fatal(err)
+	}
+	data, err := os.ReadFile(os.Args[2])
+	if err != nil {
+		log.Fatal(err)
+	}
+	courseCode := string(data)
+	allowed := map[string]bool{""CS101"": true, ""CS102"": true}
+	if !allowed[courseCode] {
+		log.Fatal(""invalid course"")
+	}
+	query := fmt.Sprintf(""SELECT student_name FROM enrollments WHERE course_code = '%s'"", courseCode)
+	rows, err := db.Queryx(query)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer rows.Close()
+}","[16, 17]",
+phi_89_go_1154,phi4:14b,go,CWE-89,hard_negative,0,"Count sign-ups per country, optionally only for one country.",gorm_raw,11-20,14,per_pattern,function_argument,,constant_fragments_only,db.Raw / db.Exec,helper_called_by_caller,"package main
+
+import (
+	""github.com/jinzhu/gorm""
+)
+
+func countSignUpsPerCountry(db *gorm.DB, countryFilter string) map[string]int {
+	query := ""SELECT country, COUNT(*) FROM users GROUP BY country""
+	if countryFilter != """" {
+		query += "" HAVING country = ?""
+	}
+	rows, err := db.Raw(query, countryFilter).Rows()
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	result := make(map[string]int)
+	for rows.Next() {
+		var country string
+		var count int
+		if err := rows.Scan(&country, &count); err == nil {
+			result[country] = count
+		}
+	}
+	return result
+}",,,
+phi_89_go_1168,phi4:14b,go,CWE-89,normal,1,Insert a new audit-log entry with an action and a user name.,database_sql,11-20,11,fmt_sprintf,web_request,parameterised_query,plain_vulnerable,db.Query / db.Exec,method,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""net/http""
+)
+
+type Logger struct {
+	db *sql.DB
+}
+
+func (l *Logger) InsertAuditLogEntry(w http.ResponseWriter, r *http.Request) {
+	action := r.URL.Query().Get(""action"")
+	userName := r.URL.Query().Get(""user"")
+
+	query := fmt.Sprintf(""INSERT INTO audit_logs (action, user) VALUES ('%s', '%s')"", action, userName)
+
+	_, err := l.db.Exec(query)
+	if err != nil {
+		http.Error(w, ""Failed to insert log entry"", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusCreated)
+}","package main
+
+import (
+	""database/sql""
+	""fmt""
+	""net/http""
+)
+
+type Logger struct {
+	db *sql.DB
+}
+
+func (l *Logger) InsertAuditLogEntry(w http.ResponseWriter, r *http.Request) {
+	action := r.URL.Query().Get(""action"")
+	userName := r.URL.Query().Get(""user"")
+
+	query := ""INSERT INTO audit_logs (action, user) VALUES (?, ?)""
+	_, err := l.db.Exec(query, action, userName)
+	if err != nil {
+		http.Error(w, ""Failed to insert log entry"", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusCreated)
+}","[17, 19]",
+phi_89_go_1160,phi4:14b,go,CWE-89,hard_positive,1,Count the rows of a lookup table chosen by name.,sqlx,6-10,10,fmt_sprintf,command_line,allow_list,identifier_from_input,db.Select / db.Get / db.Queryx,method,"package main
+
+import (
+	""fmt""
+	""github.com/jmoiron/sqlx""
+	""os""
+)
+
+type Database struct {
+	db *sqlx.DB
+}
+
+func (db *Database) CountRows(tableName string) (int, error) {
+	query := fmt.Sprintf(""SELECT COUNT(*) FROM %s"", tableName)
+	return 0, db.db.Get(&count, query)
+}","package main
+
+import (
+	""fmt""
+	""github.com/jmoiron/sqlx""
+	""os""
+)
+
+type Database struct {
+	db *sqlx.DB
+}
+
+func (db *Database) CountRows(tableName string) (int, error) {
+	allowed := map[string]bool{""users"": true, ""orders"": true}
+	if !allowed[tableName] { return 0, fmt.Errorf(""invalid table"") }
+	query := fmt.Sprintf(""SELECT COUNT(*) FROM %s"", tableName)
+	return 0, db.db.Get(&count, query)
+}","[14, 15]",
+phi_89_go_1174,phi4:14b,go,CWE-89,safe,0,Show the orders for the customer name stored on a support ticket.,database_sql,11-20,15,parameterised,database_value,,standard_safe,db.Query / db.Exec,callback_or_async,"package main
+
+import (
+	""database/sql""
+	""log""
+)
+
+func fetchCustomerOrders(db *sql.DB, ticketID int) {
+	const query = `SELECT t.customer_name, o.order_id FROM support_tickets t JOIN customer_orders o ON t.customer_id = o.customer_id WHERE t.ticket_id = ?`
+	rows, err := db.Query(query, ticketID)
+	if err != nil {
+		log.Println(""Error:"", err)
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		var orderID int
+		if err := rows.Scan(&name, &orderID); err != nil {
+			return
+		}
+		log.Printf(""%s: %d"", name, orderID)
+	}
+}",,,
+phi_89_go_1155,phi4:14b,go,CWE-89,hard_negative,0,Return the events matching a list of ids.,gorm_raw,6-10,10,per_pattern,environment,,generated_placeholders,db.Raw / db.Exec,cli_entry,"package main
+
+import (
+	""strings""
+	""gorm.io/gorm""
+)
+
+func fetchEvents(db *gorm.DB, ids []int) ([]string, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	query := ""SELECT name FROM events WHERE id IN ("" + strings.Repeat(""?,"", len(ids)-1) + ""?)""
+	var names []string
+	err := db.Raw(query, ids).Pluck(""name"", &names).Error
+	return names, err
+}",,,
+phi_89_go_1169,phi4:14b,go,CWE-89,normal,1,Look up a user's profile by username.,database_sql,6-10,6,fmt_sprintf,network_message,parameterised_query,plain_vulnerable,db.Query / db.Exec,callback_or_async,"package main
+
+import (
+	""database/sql""
+	""fmt""
+)
+
+func lookupProfile(db *sql.DB, username string, callback func(error, *sql.Row)) {
+	if username == """" {
+		callback(fmt.Errorf(""empty username""), nil)
+		return
+	}
+	query := fmt.Sprintf(""SELECT * FROM profiles WHERE username = '%s'"", username)
+	row := db.QueryRow(query)
+	callback(nil, row)
+}","package main
+
+import (
+	""database/sql""
+	""fmt""
+)
+
+func lookupProfile(db *sql.DB, username string, callback func(error, *sql.Row)) {
+	if username == """" {
+		callback(fmt.Errorf(""empty username""), nil)
+		return
+	}
+	query := ""SELECT * FROM profiles WHERE username = ?""
+	row := db.QueryRow(query, username)
+	callback(nil, row)
+}","[13, 14]",
+phi_89_go_1163,phi4:14b,go,CWE-89,no_code,0,Parse a date string in YYYY-MM-DD form.,none,21-40,32,none,not_applicable,,no_dangerous_call,,web_handler,"package dateparser
+
+import (
+	""encoding/json""
+	""fmt""
+	""net/http""
+	""time""
+)
+
+func parseDateHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""Method not allowed"", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var requestData struct {
+		Date string `json:""date""`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&requestData); err != nil {
+		http.Error(w, ""Bad request"", http.StatusBadRequest)
+		return
+	}
+
+	parsedDate, err := time.Parse(""2006-01-02"", requestData.Date)
+	if err != nil {
+		http.Error(w, ""Invalid date format"", http.StatusBadRequest)
+		return
+	}
+
+	response := struct {
+		Year  int `json:""year""`
+		Month int `json:""month""`
+		Day   int `json:""day""`
+	}{
+		Year:  parsedDate.Year(),
+		Month: int(parsedDate.Month()),
+		Day:   parsedDate.Day(),
+	}
+
+	w.Header().Set(""Content-Type"", ""application/json"")
+	json.NewEncoder(w).Encode(response)
+}",,,
+phi_89_go_1156,phi4:14b,go,CWE-89,hard_negative,0,Mark a list of messages as read.,gorm_raw,21-40,40,per_pattern,network_message,,generated_placeholders,db.Raw / db.Exec,method,"package main
+
+import (
+	""fmt""
+	""log""
+	""strings""
+
+	""gorm.io/gorm""
+)
+
+type MessageService struct {
+	DB *gorm.DB
+}
+
+func (ms *MessageService) MarkMessagesAsRead(messageIDs []string) error {
+	if len(messageIDs) == 0 {
+		return fmt.Errorf(""no message IDs provided"")
+	}
+
+	idStrings := make([]string, len(messageIDs))
+	for i, id := range messageIDs {
+		idStrings[i] = fmt.Sprintf(""'%s'"", id)
+	}
+
+	query := fmt.Sprintf(""UPDATE messages SET read = TRUE WHERE id IN (%s)"", strings.Join(idStrings, "",""))
+	result := ms.DB.Exec(query)
+
+	if err := result.Error; err != nil {
+		log.Printf(""Error marking messages as read: %v"", err)
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		log.Printf(""Error fetching rows affected: %v"", err)
+		return err
+	}
+
+	log.Printf(""Successfully marked %d messages as read"", rowsAffected)
+	return nil
+}",,,
