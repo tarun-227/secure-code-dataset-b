@@ -53,7 +53,7 @@ def fetch_records_page(session: Session, table_name: str):
             ""created_at"": row[2],
         }
         records.append(record)
-    return records",[7],
+    return records","7,18",
 lla_89_py_0777,llama3.1:8b,python,CWE-89,hard_negative,0,Filter books by an optional author and an optional publication year.,mysql_connector,6-10,7,per_pattern,network_message,,constant_fragments_only,cursor.execute (mysql.connector),helper_called_by_caller,"import json
 
 
@@ -224,7 +224,7 @@ def main():
     cursor = conn.cursor()
     query = ""SELECT player, score FROM scores WHERE game = '%s' ORDER BY score DESC LIMIT %d"" % (game_name, int(limit))
     cursor.execute(query)
-    print(cursor.fetchall())",[10],
+    print(cursor.fetchall())","10,11",
 lla_89_py_0778,llama3.1:8b,python,CWE-89,hard_negative,0,"Search orders by an optional status, customer name and start date.",sqlite3,21-40,30,per_pattern,file_content,,constant_fragments_only,cursor.execute (sqlite3),callback_or_async,"import asyncio
 import json
 import sqlite3
@@ -385,8 +385,10 @@ from django.db import connection
 
 def search_products(request):
     term = request.GET.get(""q"", """").strip()
-    sql = ""SELECT id, name, price FROM myapp_product WHERE name LIKE %s""
+    query_parts = [""SELECT id, name, price FROM myapp_product""]
+    query_parts.append(""WHERE name LIKE %s"")
     params = [f""%{term}%""]
+    sql = "" "".join(query_parts)
     with connection.cursor() as cursor: cursor.execute(sql, params); results = cursor.fetchall()
     return JsonResponse({""products"": results})",,,
 lla_89_py_0784,llama3.1:8b,python,CWE-89,hard_positive,1,"List tickets filtered by any of: assignee, priority, label.",django_raw,11-20,19,concatenation,file_content,query_builder_orm,param_in_one_branch_only,Model.objects.raw / connection.cursor().execute,method,"import json
