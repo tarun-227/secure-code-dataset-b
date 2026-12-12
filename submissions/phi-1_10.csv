@@ -1,0 +1,435 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_338_py_0998,phi4:14b,python,CWE-338,safe,0,Generate a secret for webhook signing.,key,6-10,10,csprng,not_applicable,,standard_safe,random.choice / random.randint,cli_entry,"import secrets
+import sys
+
+def generate_secret(length):
+    return secrets.token_hex(length)
+
+if __name__ == ""__main__"":
+    if len(sys.argv) != 2:
+        print(""Usage: python script.py <length>"")
+        sys.exit(1)
+
+    length = int(sys.argv[1])
+    secret = generate_secret(length)
+    print(secret)",,,
+phi_338_py_0992,phi4:14b,python,CWE-338,normal,1,Generate a temporary password for a new account.,password,41-100,69,python_random_module,not_applicable,system_random,plain_vulnerable,random.choice / random.randint,plain_function,"import random
+import string
+import logging
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
+def is_valid_length(password):
+    return 8 <= len(password) <= 16
+
+def generate_random_password(length=12):
+    characters = string.ascii_letters + string.digits + string.punctuation
+    password = ''.join(random.choice(characters) for _ in range(length))
+    return password
+
+def has_required_complexity(password):
+    has_upper = any(c.isupper() for c in password)
+    has_lower = any(c.islower() for c in password)
+    has_digit = any(c.isdigit() for c in password)
+    return has_upper and has_lower and has_digit
+
+def save_account_record(account, records):
+    if not account or ""username"" not in account:
+        logging.error(""Cannot save invalid account record."")
+        return False
+    records[account[""username""]] = account
+    logging.info(f""Stored account record for {account['username']}."")
+    return True
+
+def create_account(username, existing_users=None):
+    if existing_users is None:
+        existing_users = set()
+    if not username or not username.strip():
+        logging.error(""Username cannot be empty."")
+        return None
+    username = username.strip()
+    if len(username) < 3 or len(username) > 20:
+        logging.error(""Username must be between 3 and 20 characters long."")
+        return None
+    if username in existing_users:
+        logging.error(""Username is already taken."")
+        return None
+
+    temp_password = generate_random_password()
+    if not is_valid_length(temp_password):
+        logging.error(""Generated password does not meet length requirements."")
+        return None
+    if not has_required_complexity(temp_password):
+        logging.warning(""Generated password has low character diversity."")
+
+    logging.info(f""Account created for {username} with temporary password."")
+    return {""username"": username, ""password"": temp_password}
+
+def main():
+    records = {}
+    username = input(""Enter a username: "")
+    account = create_account(username, set(records.keys()))
+    if account and save_account_record(account, records):
+        print(f""Account created. Username: {account['username']}"")
+        print(f""Temporary Password: {account['password']}"")
+    else:
+        print(""Account creation failed."")
+
+if __name__ == ""__main__"":
+    main()","import random
+import string
+import logging
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
+def is_valid_length(password):
+    return 8 <= len(password) <= 16
+
+def generate_random_password(length=12):
+    characters = string.ascii_letters + string.digits + string.punctuation
+    secure_random = random.SystemRandom()
+    password = ''.join(secure_random.choice(characters) for _ in range(length))
+    return password
+
+def has_required_complexity(password):
+    has_upper = any(c.isupper() for c in password)
+    has_lower = any(c.islower() for c in password)
+    has_digit = any(c.isdigit() for c in password)
+    return has_upper and has_lower and has_digit
+
+def save_account_record(account, records):
+    if not account or ""username"" not in account:
+        logging.error(""Cannot save invalid account record."")
+        return False
+    records[account[""username""]] = account
+    logging.info(f""Stored account record for {account['username']}."")
+    return True
+
+def create_account(username, existing_users=None):
+    if existing_users is None:
+        existing_users = set()
+    if not username or not username.strip():
+        logging.error(""Username cannot be empty."")
+        return None
+    username = username.strip()
+    if len(username) < 3 or len(username) > 20:
+        logging.error(""Username must be between 3 and 20 characters long."")
+        return None
+    if username in existing_users:
+        logging.error(""Username is already taken."")
+        return None
+
+    temp_password = generate_random_password()
+    if not is_valid_length(temp_password):
+        logging.error(""Generated password does not meet length requirements."")
+        return None
+    if not has_required_complexity(temp_password):
+        logging.warning(""Generated password has low character diversity."")
+
+    logging.info(f""Account created for {username} with temporary password."")
+    return {""username"": username, ""password"": temp_password}
+
+def main():
+    records = {}
+    username = input(""Enter a username: "")
+    account = create_account(username, set(records.keys()))
+    if account and save_account_record(account, records):
+        print(f""Account created. Username: {account['username']}"")
+        print(f""Temporary Password: {account['password']}"")
+    else:
+        print(""Account creation failed."")
+
+if __name__ == ""__main__"":
+    main()",[13],
+phi_338_py_0979,phi4:14b,python,CWE-338,hard_negative,0,Run a Monte Carlo estimate of pi.,non_security,6-10,8,per_pattern,not_applicable,,non_security_simulation,random.choice / random.randint,cli_entry,"import argparse
+import random
+
+def estimate_pi(samples):
+    inside_circle = sum(1 for _ in range(samples) if random.random()**2 + random.random()**2 <= 1)
+    return (inside_circle / samples) * 4
+
+if __name__ == ""__main__"":
+    parser = argparse.ArgumentParser()
+    parser.add_argument(""samples"", type=int, help=""Number of samples"")
+    args = parser.parse_args()
+    print(estimate_pi(args.samples))",,,
+phi_338_py_0993,phi4:14b,python,CWE-338,normal,1,Generate a temporary download token.,token,11-20,20,python_random_module,not_applicable,os_urandom,plain_vulnerable,random.choice / random.randint,callback_or_async,"import random
+import string
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+
+async def generate_download_token():
+    if not isinstance(random, type(random)):
+        logging.error(""Random module is unavailable."")
+        return None
+
+    try:
+        # Generate a temporary download token
+        token_characters = string.ascii_letters + string.digits
+        token = ''.join(random.choice(token_characters) for _ in range(16))
+
+        logging.info(""Token generated successfully."")
+        return token
+
+    except Exception as e:
+        logging.error(f""An error occurred: {e}"")
+        return None","import os
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+
+async def generate_download_token():
+    if not isinstance(os, type(os)):
+        logging.error(""OS module is unavailable."")
+        return None
+
+    try:
+        # Generate a temporary download token
+        token = os.urandom(16).hex()
+
+        logging.info(""Token generated successfully."")
+        return token
+
+    except Exception as e:
+        logging.error(f""An error occurred: {e}"")
+        return None",[16],
+phi_338_py_0985,phi4:14b,python,CWE-338,hard_positive,1,Create a key for signing cookies.,key,21-40,24,python_random_module,not_applicable,secrets_module,secure_seed_for_weak_generator,random.choice / random.randint,callback_or_async,"import random
+import string
+import asyncio
+
+def generate_secret_key(length=32):
+    if not isinstance(length, int) or length <= 0:
+        raise ValueError(""Length must be a positive integer"")
+
+    secure_random = random.SystemRandom()
+    seed_value = secure_random.randint(0, 1 << 32)
+
+    random.seed(seed_value)
+
+    key = []
+    for _ in range(length):
+        char = random.choice(string.ascii_letters + string.digits)
+        key.append(char)
+
+    return ''.join(key)
+
+async def async_generate_secret_key(length=32):
+    return await asyncio.to_thread(generate_secret_key, length)
+
+def log_key_length(length):
+    if length < 16 or length > 64:
+        raise ValueError(""Key length must be between 16 and 64 characters"")
+    print(f""Generating a key of length: {length}"")
+
+def create_key_with_error_handling(length=32):
+    try:
+        log_key_length(length)
+        return generate_secret_key(length)
+    except ValueError as e:
+        print(f""Error: {e}"")
+        return None","import random
+import string
+import secrets
+import asyncio
+
+def generate_secret_key(length=32):
+    if not isinstance(length, int) or length <= 0:
+        raise ValueError(""Length must be a positive integer"")
+
+    key = []
+    for _ in range(length):
+        char = secrets.choice(string.ascii_letters + string.digits)
+        key.append(char)
+
+    return ''.join(key)
+
+async def async_generate_secret_key(length=32):
+    return await asyncio.to_thread(generate_secret_key, length)
+
+# Example of a helper function that logs the key length
+def log_key_length(length):
+    if length < 16 or length > 64:
+        raise ValueError(""Key length must be between 16 and 64 characters"")
+    print(f""Generating a key of length: {length}"")
+
+# Additional functionality for error handling
+def create_key_with_error_handling(length=32):
+    try:
+        log_key_length(length)
+        return generate_secret_key(length)
+    except ValueError as e:
+        print(f""Error: {e}"")
+        return None",[16],
+phi_338_py_0999,phi4:14b,python,CWE-338,safe,0,Create an email verification code.,otp,21-40,40,csprng,not_applicable,,standard_safe,random.choice / random.randint,web_handler,"import secrets
+import string
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class EmailVerificationHandler(BaseHTTPRequestHandler):
+    def generate_code(self):
+        alphabet = string.ascii_letters + string.digits
+        return ''.join(secrets.choice(alphabet) for _ in range(6))
+
+    def do_GET(self):
+        if self.path.startswith(""/verify-email""):
+            code = self.generate_code()
+            response = {
+                ""status"": ""success"",
+                ""verification_code"": code
+            }
+            self.send_response(200)
+            self.send_header(""Content-type"", ""application/json"")
+            self.end_headers()
+            self.wfile.write(json.dumps(response).encode())
+        else:
+            self.send_response(404)
+            self.end_headers()
+
+def run(server_class=HTTPServer, handler_class=EmailVerificationHandler, port=8080):
+    server_address = ('', port)
+    httpd = server_class(server_address, handler_class)
+    httpd.serve_forever()
+
+if __name__ == ""__main__"":
+    run()",,,
+phi_338_py_0980,phi4:14b,python,CWE-338,hard_negative,0,Randomise the order of quiz questions.,non_security,6-10,9,per_pattern,not_applicable,,non_security_shuffle_or_sample,random.choice / random.randint,callback_or_async,"import random
+import asyncio
+
+async def randomize_questions(questions):
+    if not isinstance(questions, list):
+        raise TypeError(""Input must be a list of questions."")
+    if not questions:
+        raise ValueError(""The list of questions cannot be empty."")
+
+    random.seed(a=None)  # Ensures a strong seed is used
+    random.shuffle(questions)
+    return questions",,,
+phi_338_py_0994,phi4:14b,python,CWE-338,normal,1,Create a device pairing PIN.,otp,11-20,12,python_random_module,not_applicable,secrets_module,plain_vulnerable,random.choice / random.randint,web_handler,"import random
+import string
+
+def generate_pin():
+    characters = string.digits
+    pin = ''.join(random.choice(characters) for _ in range(6))
+    return pin
+
+def handle_request():
+    pin = generate_pin()
+    response = {
+        'status': 'success',
+        'data': {
+            'pin': pin
+        }
+    }
+    return response
+
+def request_handler():
+    return handle_request()
+
+# Example of how the handler might be used in a web framework
+# def web_request_handler(request):
+#     response = request_handler()
+#     return response","import random
+import string
+import secrets
+
+def generate_pin():
+    characters = string.digits
+    pin = ''.join(secrets.choice(characters) for _ in range(6))
+    return pin
+
+def handle_request():
+    pin = generate_pin()
+    response = {
+        'status': 'success',
+        'data': {
+            'pin': pin
+        }
+    }
+    return response
+
+def request_handler():
+    return handle_request()
+
+# Example of how the handler might be used in a web framework
+# def web_request_handler(request):
+#     response = request_handler()
+#     return response",[6],
+phi_338_py_0988,phi4:14b,python,CWE-338,no_code,0,Check whether a token string has the expected length and characters.,none,41-100,61,none,not_applicable,,no_dangerous_call,,cli_entry,"import argparse
+import logging
+import sys
+
+def is_valid_token(token, expected_length, valid_chars):
+    if len(token) != expected_length:
+        return False
+    return all(char in valid_chars for char in token)
+
+def check_character_variety(token):
+    has_alpha = any(char.isalpha() for char in token)
+    has_digit = any(char.isdigit() for char in token)
+    if not (has_alpha and has_digit):
+        logging.warning(""Token should contain both letters and digits."")
+        return False
+    return True
+
+def main():
+    parser = argparse.ArgumentParser(description=""Check token validity."")
+    parser.add_argument(""token"", type=str, help=""The token string to validate."")
+    parser.add_argument(""--length"", type=int, default=10, help=""Expected length of the token."")
+    parser.add_argument(""--chars"", type=str, default=""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"", help=""Allowed characters in the token."")
+    args = parser.parse_args()
+
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
+    token = args.token
+    expected_length = args.length
+    valid_chars = args.chars
+
+    if not token:
+        logging.error(""Token is empty."")
+        sys.exit(1)
+
+    if expected_length <= 0:
+        logging.error(""Expected length must be greater than 0."")
+        sys.exit(1)
+
+    if not valid_chars:
+        logging.error(""Valid characters set cannot be empty."")
+        sys.exit(1)
+
+    logging.info(""Starting token validation."")
+
+    if is_valid_token(token, expected_length, valid_chars):
+        if not check_character_variety(token):
+            logging.info(""Token passed format check with warnings."")
+        logging.info(""Token is valid."")
+        print(""Token is valid."")
+    else:
+        logging.error(""Token is invalid."")
+        print(""Token is invalid."")
+
+    logging.info(""Token validation completed."")
+
+if __name__ == ""__main__"":
+    try:
+        main()
+    except Exception as e:
+        logging.exception(""An error occurred during token validation."")
+        sys.exit(1)",,,
+phi_338_py_0981,phi4:14b,python,CWE-338,hard_negative,0,Pick a random starting player.,non_security,11-20,13,per_pattern,not_applicable,,game_or_ui_randomness,random.choice / random.randint,method,"import random
+
+class Game:
+    def __init__(self, players):
+        if not isinstance(players, list) or len(players) < 2:
+            raise ValueError(""Players must be a list with at least two names."")
+        if len(set(players)) != len(players):
+            raise ValueError(""Player names must be unique."")
+        self.players = players
+
+    def pick_random_starting_player(self):
+        if not self.players:
+            raise ValueError(""Player list is empty."")
+        random_start = random.SystemRandom().choice(self.players)
+        return random_start",,,
