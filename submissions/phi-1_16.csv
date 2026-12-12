@@ -29,7 +29,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = exec.Command(""openssl"", ""s_client"", ""--"", ""-connect"", host+"":443"", ""-showcerts"").Output()
-}","[14, 15]",
+}","[15, 16]",
 phi_78_go_1053,phi4:14b,go,CWE-78,hard_negative,0,"Show one system report chosen by name: disk, memory or uptime.",exec_command_sh,41-100,50,per_pattern,file_content,,command_from_fixed_map,"exec.Command(""sh"", ""-c"", ...)",cli_entry,"package main
 
 import (
