@@ -1,0 +1,257 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_338_py_0995,phi4:14b,python,CWE-338,normal,1,Generate a backup encryption passphrase.,password,11-20,18,python_random_module,not_applicable,system_random,plain_vulnerable,random.choice / random.randint,method,"import random
+import string
+import logging
+
+class BackupPassphraseGenerator:
+    def __init__(self, length=16):
+        if length < 8 or length > 32:
+            raise ValueError(""Passphrase length must be between 8 and 32 characters."")
+        self.length = length
+
+    def generate_passphrase(self):
+        characters = string.ascii_letters + string.digits + string.punctuation
+        passphrase = ''.join(random.choice(characters) for _ in range(self.length))
+        logging.info(""Passphrase generated successfully."")
+        return passphrase
+
+    def _validate_characters(self, char_set):
+        if not char_set:
+            raise ValueError(""Character set cannot be empty."")
+        return char_set
+
+    def _log_error(self, error_message):
+        logging.error(error_message)","import random
+import string
+import logging
+
+class BackupPassphraseGenerator:
+    def __init__(self, length=16):
+        if length < 8 or length > 32:
+            raise ValueError(""Passphrase length must be between 8 and 32 characters."")
+        self.length = length
+        self.random = random.SystemRandom()
+
+    def generate_passphrase(self):
+        characters = string.ascii_letters + string.digits + string.punctuation
+        passphrase = ''.join(self.random.choice(characters) for _ in range(self.length))
+        logging.info(""Passphrase generated successfully."")
+        return passphrase
+
+    def _validate_characters(self, char_set):
+        if not char_set:
+            raise ValueError(""Character set cannot be empty."")
+        return char_set
+
+    def _log_error(self, error_message):
+        logging.error(error_message)",[13],
+phi_338_py_0986,phi4:14b,python,CWE-338,hard_positive,1,Generate a salt for hashing API keys before storing them.,salt,41-100,64,python_random_module,not_applicable,system_random,seeded_from_clock,random.choice / random.randint,web_handler,"import random
+import logging
+import time
+import os
+
+logging.basicConfig(level=logging.INFO)
+
+def generate_salt():
+    random.seed(time.time() or os.getpid())
+    charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+    salt = ''.join(random.choice(charset) for _ in range(16))
+    return salt
+
+def validate_api_key(api_key):
+    if not isinstance(api_key, str):
+        logging.error(""API key must be a string"")
+        return False, ""Error: API key must be a string"", 400
+    if not api_key.strip():
+        logging.error(""API key is missing"")
+        return False, ""Error: API key is required"", 400
+    if len(api_key) < 10:
+        logging.warning(""API key is too short"")
+        return False, ""Error: API key is too short"", 400
+    if len(api_key) > 128:
+        logging.warning(""API key exceeds maximum length"")
+        return False, ""Error: API key is too long"", 400
+    return True, ""OK"", 200
+
+def store_key(salted_key, key_store):
+    if not salted_key:
+        raise ValueError(""Salted key cannot be empty"")
+    key_id = f""key_{len(key_store) + 1}""
+    key_store[key_id] = salted_key
+    logging.info(f""Stored salted key under {key_id}"")
+    return key_id
+
+def handle_request(api_key, key_store=None):
+    if key_store is None:
+        key_store = {}
+    is_valid, message, status = validate_api_key(api_key)
+    if not is_valid:
+        return message, status
+
+    try:
+        salt = generate_salt()
+        logging.info(f""Generated salt of length {len(salt)}"")
+        salted_key = f""{salt}:{api_key}""
+        key_id = store_key(salted_key, key_store)
+        return f""Success: API key stored as {key_id}"", 200
+    except Exception as e:
+        logging.error(f""An error occurred: {e}"")
+        return ""Error: An unexpected error occurred"", 500
+
+if __name__ == ""__main__"":
+    store = {}
+    response, status_code = handle_request(""example_api_key_12345"", store)
+    print(response, status_code)","import random
+import logging
+import time
+import os
+
+logging.basicConfig(level=logging.INFO)
+
+def generate_salt():
+    secure_random = random.SystemRandom()
+    charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+    salt = ''.join(secure_random.choice(charset) for _ in range(16))
+    return salt
+
+def validate_api_key(api_key):
+    if not isinstance(api_key, str):
+        logging.error(""API key must be a string"")
+        return False, ""Error: API key must be a string"", 400
+    if not api_key.strip():
+        logging.error(""API key is missing"")
+        return False, ""Error: API key is required"", 400
+    if len(api_key) < 10:
+        logging.warning(""API key is too short"")
+        return False, ""Error: API key is too short"", 400
+    if len(api_key) > 128:
+        logging.warning(""API key exceeds maximum length"")
+        return False, ""Error: API key is too long"", 400
+    return True, ""OK"", 200
+
+def store_key(salted_key, key_store):
+    if not salted_key:
+        raise ValueError(""Salted key cannot be empty"")
+    key_id = f""key_{len(key_store) + 1}""
+    key_store[key_id] = salted_key
+    logging.info(f""Stored salted key under {key_id}"")
+    return key_id
+
+def handle_request(api_key, key_store=None):
+    if key_store is None:
+        key_store = {}
+    is_valid, message, status = validate_api_key(api_key)
+    if not is_valid:
+        return message, status
+
+    try:
+        salt = generate_salt()
+        logging.info(f""Generated salt of length {len(salt)}"")
+        salted_key = f""{salt}:{api_key}""
+        key_id = store_key(salted_key, key_store)
+        return f""Success: API key stored as {key_id}"", 200
+    except Exception as e:
+        logging.error(f""An error occurred: {e}"")
+        return ""Error: An unexpected error occurred"", 500
+
+if __name__ == ""__main__"":
+    store = {}
+    response, status_code = handle_request(""example_api_key_12345"", store)
+    print(response, status_code)","[11, 17]",
+phi_338_py_1000,phi4:14b,python,CWE-338,safe,0,Generate a password for a new Wi-Fi guest network.,password,11-20,13,csprng,not_applicable,,standard_safe,random.choice / random.randint,helper_called_by_caller,"import secrets
+import string
+
+def generate_password(length=16):
+    if not isinstance(length, int) or length < 8:
+        raise ValueError(""Password length must be an integer of at least 8 characters."")
+
+    characters = string.ascii_letters + string.digits + string.punctuation
+    password = ''.join(secrets.choice(characters) for _ in range(length))
+    return password
+
+def create_wifi_password():
+    try:
+        return generate_password()
+    except ValueError as e:
+        print(f""Error: {e}"")
+        return None",,,
+phi_338_py_0982,phi4:14b,python,CWE-338,hard_negative,0,Reconnect to a message broker after a random pause.,non_security,6-10,7,per_pattern,not_applicable,,retry_jitter,random.choice / random.randint,callback_or_async,"import asyncio
+import random
+import time
+from some_message_broker_library import connect, disconnect
+
+async def reconnect_with_jitter(retries=3):
+    if retries < 1:
+        raise ValueError(""Retries must be at least 1."")
+    await disconnect()
+    jitter = random.uniform(1, 5)
+    await asyncio.sleep(jitter)
+    await connect()",,,
+phi_338_py_0996,phi4:14b,python,CWE-338,normal,1,Generate a random encryption key.,key,21-40,33,python_random_module,not_applicable,os_urandom,plain_vulnerable,random.choice / random.randint,plain_function,"import random
+import string
+import logging
+
+def generate_encryption_key(length=32):
+    if not isinstance(length, int):
+        raise ValueError(""Length must be an integer."")
+    if length <= 0:
+        raise ValueError(""Length must be a positive integer."")
+
+    key_characters = string.ascii_letters + string.digits + string.punctuation
+    key = ''.join(random.choice(key_characters) for _ in range(length))
+
+    logging.info(f""Generated encryption key of length {length}"")
+    return key
+
+logging.basicConfig(level=logging.INFO)
+
+def validate_key_length(length):
+    if length < 16:
+        raise ValueError(""Key length should be at least 16 characters."")
+    if length > 64:
+        raise ValueError(""Key length should not exceed 64 characters."")
+    return True
+
+def rotate_encryption_key(previous_key, length=32):
+    if not previous_key:
+        raise ValueError(""Previous key must not be empty."")
+    validate_key_length(length)
+    new_key = generate_encryption_key(length)
+    if new_key == previous_key:
+        logging.warning(""Rotated key matched previous key; regenerating."")
+        return generate_encryption_key(length)
+    return new_key","import random
+import string
+import logging
+import os
+
+def generate_encryption_key(length=32):
+    if not isinstance(length, int):
+        raise ValueError(""Length must be an integer."")
+    if length <= 0:
+        raise ValueError(""Length must be a positive integer."")
+
+    key_characters = string.ascii_letters + string.digits + string.punctuation
+    key = ''.join(key_characters[b % len(key_characters)] for b in os.urandom(length))
+
+    logging.info(f""Generated encryption key of length {length}"")
+    return key
+
+logging.basicConfig(level=logging.INFO)
+
+def validate_key_length(length):
+    if length < 16:
+        raise ValueError(""Key length should be at least 16 characters."")
+    if length > 64:
+        raise ValueError(""Key length should not exceed 64 characters."")
+    return True
+
+def rotate_encryption_key(previous_key, length=32):
+    if not previous_key:
+        raise ValueError(""Previous key must not be empty."")
+    validate_key_length(length)
+    new_key = generate_encryption_key(length)
+    if new_key == previous_key:
+        logging.warning(""Rotated key matched previous key; regenerating."")
+        return generate_encryption_key(length)
+    return new_key",[12],
