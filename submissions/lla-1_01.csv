@@ -224,7 +224,7 @@ def main():
     cursor = conn.cursor()
     query = ""SELECT player, score FROM scores WHERE game = '%s' ORDER BY score DESC LIMIT %d"" % (game_name, int(limit))
     cursor.execute(query)
-    print(cursor.fetchall())","10,11",
+    print(cursor.fetchall())","11,12",
 lla_89_py_0778,llama3.1:8b,python,CWE-89,hard_negative,0,"Search orders by an optional status, customer name and start date.",sqlite3,21-40,30,per_pattern,file_content,,constant_fragments_only,cursor.execute (sqlite3),callback_or_async,"import asyncio
 import json
 import sqlite3
