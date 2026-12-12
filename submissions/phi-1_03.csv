@@ -1,0 +1,374 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_78_py_1088,phi4:14b,python,CWE-78,normal,1,Check out a release by its version number such as 2.4.1.,os_popen,1-5,3,concatenation,function_argument,validate_format,plain_vulnerable,os.popen,method,"import os
+
+class ReleaseManager:
+    def checkout_release(self, version):
+        command = ""git checkout tags/v"" + version + "" --""
+        os.popen(command)","import os
+import re
+
+class ReleaseManager:
+    def checkout_release(self, version):
+        if not re.match(r'^\d+\.\d+\.\d+$', version):
+            raise ValueError(""Invalid version format"")
+        command = ""git checkout tags/v"" + version + "" --""
+        os.popen(command)","[5, 6]",
+phi_78_py_1076,phi4:14b,python,CWE-78,hard_negative,0,Resize a video to a given width in pixels with ffmpeg.,subprocess,6-10,9,per_pattern,function_argument,,argv_list_user_data,subprocess.run / subprocess.call with shell=True,callback_or_async,"import asyncio
+import subprocess
+
+async def resize_video_async(input_video_path, output_video_path, width):
+    command = [
+        'ffmpeg',
+        '-i', input_video_path,
+        '-vf', f'scale={width}:-1',
+        output_video_path
+    ]
+    process = await asyncio.create_subprocess_exec(*command)
+    await process.wait()",,,
+phi_78_py_1082,phi4:14b,python,CWE-78,hard_positive,1,Send a desktop notification with a message.,subprocess,11-20,17,argv_list,environment,end_of_options,argument_injection_dash,subprocess.run with an argument list,helper_called_by_caller,"import os
+import subprocess
+import logging
+
+logging.basicConfig(level=logging.INFO)
+
+def send_notification(message):
+    try:
+        # Build the command list
+        command = [""notify-send"", message]
+
+        # Execute the command
+        subprocess.run(command)
+    except Exception as e:
+        logging.error(f""Failed to send notification: {e}"")
+
+def main():
+    # Get message from environment variable
+    message = os.getenv(""NOTIFICATION_MESSAGE"", ""Default message"")
+
+    # Call the notification function
+    send_notification(message)
+
+if __name__ == ""__main__"":
+    main()","import os
+import subprocess
+import logging
+
+logging.basicConfig(level=logging.INFO)
+
+def send_notification(message):
+    try:
+        # Build the command list
+        command = [""notify-send"", ""--"", message]
+
+        # Execute the command
+        subprocess.run(command)
+    except Exception as e:
+        logging.error(f""Failed to send notification: {e}"")
+
+def main():
+    # Get message from environment variable
+    message = os.getenv(""NOTIFICATION_MESSAGE"", ""Default message"")
+
+    # Call the notification function
+    send_notification(message)
+
+if __name__ == ""__main__"":
+    main()","[10, 13]",
+phi_78_py_1097,phi4:14b,python,CWE-78,safe,0,Show the network details of an interface name such as eth0.,subprocess,41-100,65,argv,web_request,,standard_safe,subprocess.run / subprocess.call with shell=True,web_handler,"from flask import Flask, request, jsonify
+import subprocess
+import logging
+import os
+
+app = Flask(__name__)
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+
+def is_valid_interface(interface):
+    """"""Check if the interface name is valid.""""""
+    return len(interface) <= 15 and interface.isalnum()
+
+def get_interface_details(interface):
+    """"""Get network details for a given interface.""""""
+    try:
+        result = subprocess.run(
+            [""ip"", ""addr"", ""show"", interface],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        return result.stdout
+    except subprocess.CalledProcessError as e:
+        logging.error(f""Error retrieving details for {interface}: {e}"")
+        return None
+
+@app.route('/network', methods=['GET', 'POST'])
+def network_details():
+    """"""Endpoint to get network details of an interface.""""""
+    if request.method == 'GET':
+        interface = request.args.get('interface')
+    elif request.method == 'POST':
+        data = request.get_json()
+        if not data or 'interface' not in data:
+            return jsonify({'error': 'Missing interface in request'}), 400
+        interface = data['interface']
+    else:
+        return jsonify({'error': 'Method not allowed'}), 405
+
+    if not interface or not is_valid_interface(interface):
+        return jsonify({'error': 'Invalid interface name'}), 400
+
+    details = get_interface_details(interface)
+    if details is None:
+        return jsonify({'error': 'Failed to retrieve interface details'}), 500
+
+    return jsonify({'details': details})
+
+
+@app.route('/health', methods=['GET'])
+def health_check():
+    if not os.path.exists('/proc/net/dev'):
+        return jsonify({'status': 'degraded'}), 503
+    return jsonify({'status': 'ok'}), 200
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)",,,
+phi_78_py_1089,phi4:14b,python,CWE-78,normal,1,Look up DNS records for a domain name.,subprocess,1-5,3,concatenation,file_content,argv_no_shell,plain_vulnerable,subprocess.run / subprocess.call with shell=True,method,"import subprocess
+
+class DNSLookup:
+    def lookup(self, domain):
+        command = ""dig +short "" + domain + "" A""
+        subprocess.run(command, shell=True)","import subprocess
+
+class DNSLookup:
+    def lookup(self, domain):
+        command = [""dig"", ""+short"", domain, ""A""]
+        subprocess.run(command)","[5, 6]",
+phi_78_py_1077,phi4:14b,python,CWE-78,hard_negative,0,"Switch the power profile to one of: performance, balanced, saver.",os_system,21-40,34,per_pattern,database_value,,command_from_fixed_map,os.system,cli_entry,"import os
+import sqlite3
+import logging
+
+# Set up logging
+logging.basicConfig(level=logging.INFO)
+
+def get_power_profile_from_db():
+    try:
+        connection = sqlite3.connect('power_profiles.db')
+        cursor = connection.cursor()
+        cursor.execute(""SELECT profile FROM power_profiles WHERE id=1"")
+        result = cursor.fetchone()
+        connection.close()
+        return result[0] if result else None
+    except sqlite3.Error as e:
+        logging.error(f""Database error: {e}"")
+        return None
+
+def switch_power_profile(profile):
+    profile_map = {
+        'performance': 'powercfg /setactive SCHEME_MIN',
+        'balanced': 'powercfg /setactive SCHEME_BALANCED',
+        'saver': 'powercfg /setactive SCHEME_MAX'
+    }
+
+    command = profile_map.get(profile)
+    if command:
+        logging.info(f""Executing command: {command}"")
+        os.system(command)
+    else:
+        logging.error(f""Invalid power profile: {profile}"")
+
+def main():
+    profile = get_power_profile_from_db()
+    if profile:
+        switch_power_profile(profile)
+    else:
+        logging.error(""No valid power profile found in the database."")
+
+if __name__ == ""__main__"":
+    main()",,,
+phi_78_py_1086,phi4:14b,python,CWE-78,no_code,0,Parse a key=value configuration file.,none,1-5,4,none,not_applicable,,no_dangerous_call,,method,"import re
+
+class ConfigParser:
+    def parse_config(self, config_str):
+        return dict(re.findall(r'([^=\s]+)\s*=\s*(.+)', config_str))",,,
+phi_78_py_1090,phi4:14b,python,CWE-78,normal,1,Create a new system user with a given name.,os_system,41-100,66,join_args,function_argument,allow_list,plain_vulnerable,os.system,callback_or_async,"import asyncio
+import logging
+import os
+
+logging.basicConfig(level=logging.INFO)
+
+def build_user_command(username):
+    stripped = username.strip()
+    if not stripped:
+        raise ValueError(""Username cannot be empty."")
+    return "" "".join([""sudo"", ""useradd"", stripped])
+
+async def notify_completion(callback, username, status):
+    if callback is None:
+        return
+    if asyncio.iscoroutinefunction(callback):
+        await callback(username, status)
+    else:
+        callback(username, status)
+
+async def create_system_user(username, on_complete=None):
+    if not isinstance(username, str):
+        logging.error(""Username must be a string."")
+        return False
+    logging.info(""Preparing account creation for %s"", username)
+    try:
+        command = build_user_command(username)
+    except ValueError as exc:
+        logging.error(""Invalid input: %s"", exc)
+        return False
+    try:
+        result = os.system(command)
+        if result != 0:
+            logging.error(""User creation failed with exit code %s"", result)
+            await notify_completion(on_complete, username, False)
+            return False
+        logging.info(""Created user %s"", username)
+        await notify_completion(on_complete, username, True)
+        return True
+    except OSError as exc:
+        logging.error(""System error while creating user: %s"", exc)
+        await notify_completion(on_complete, username, False)
+        return False
+
+async def run_batch(usernames, on_complete=None):
+    if not usernames:
+        logging.warning(""Empty user list."")
+        return []
+    results = []
+    for name in usernames:
+        ok = await create_system_user(name, on_complete=on_complete)
+        results.append((name, ok))
+    return results","import asyncio
+import logging
+import os
+
+logging.basicConfig(level=logging.INFO)
+ALLOWED_USERNAME_CHARS = set(""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"")
+
+def build_user_command(username):
+    stripped = username.strip()
+    if not stripped or any(ch not in ALLOWED_USERNAME_CHARS for ch in stripped):
+        raise ValueError(""Username contains disallowed characters."")
+    return "" "".join([""sudo"", ""useradd"", stripped])
+
+async def notify_completion(callback, username, status):
+    if callback is None:
+        return
+    if asyncio.iscoroutinefunction(callback):
+        await callback(username, status)
+    else:
+        callback(username, status)
+
+async def create_system_user(username, on_complete=None):
+    if not isinstance(username, str):
+        logging.error(""Username must be a string."")
+        return False
+    logging.info(""Preparing account creation for %s"", username)
+    try:
+        command = build_user_command(username)
+    except ValueError as exc:
+        logging.error(""Invalid input: %s"", exc)
+        return False
+    try:
+        result = os.system(command)
+        if result != 0:
+            logging.error(""User creation failed with exit code %s"", result)
+            await notify_completion(on_complete, username, False)
+            return False
+        logging.info(""Created user %s"", username)
+        await notify_completion(on_complete, username, True)
+        return True
+    except OSError as exc:
+        logging.error(""System error while creating user: %s"", exc)
+        await notify_completion(on_complete, username, False)
+        return False
+
+async def run_batch(usernames, on_complete=None):
+    if not usernames:
+        logging.warning(""Empty user list."")
+        return []
+    results = []
+    for name in usernames:
+        ok = await create_system_user(name, on_complete=on_complete)
+        results.append((name, ok))
+    return results","[11, 32]",
+phi_78_py_1083,phi4:14b,python,CWE-78,hard_positive,1,Show the last lines of a log file chosen by the caller.,os_system,11-20,14,concatenation,web_request,argv_no_shell,validator_too_permissive,os.system,plain_function,"import os
+import re
+import subprocess
+from flask import jsonify
+
+def show_log_tail(request):
+    log_file = request.args.get(""file"", """")
+    line_count = int(request.args.get(""lines"", ""20""))
+    if line_count <= 0:
+        return jsonify({""error"": ""Line count must be positive""}), 400
+    if not log_file or not re.match(r""[\w.]+"", log_file):
+        return jsonify({""error"": ""Invalid log file""}), 400
+    cmd = f""tail -n {line_count} {log_file}""
+    exit_code = os.system(cmd)
+    if exit_code != 0:
+        return jsonify({""error"": ""Failed to read log file""}), 500
+    return jsonify({""status"": ""ok"", ""file"": log_file}), 200","import os
+import re
+import subprocess
+from flask import jsonify
+
+def show_log_tail(request):
+    log_file = request.args.get(""file"", """")
+    line_count = int(request.args.get(""lines"", ""20""))
+    if line_count <= 0:
+        return jsonify({""error"": ""Line count must be positive""}), 400
+    if not log_file or not re.match(r""[\w.]+"", log_file):
+        return jsonify({""error"": ""Invalid log file""}), 400
+    cmd = [""tail"", ""-n"", str(line_count), ""--"", log_file]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        return jsonify({""error"": ""Failed to read log file""}), 500
+    return jsonify({""output"": result.stdout}), 200","[13, 14]",
+phi_78_py_1098,phi4:14b,python,CWE-78,safe,0,Return the logged-in sessions of a given user name.,subprocess,21-40,32,argv,command_line,,standard_safe,subprocess.run / subprocess.call with shell=True,cli_entry,"import argparse
+import logging
+import subprocess
+import sys
+
+logging.basicConfig(level=logging.INFO)
+
+def is_valid_username(user_name):
+    if not user_name or len(user_name) > 32:
+        return False
+    return all(ch.isalnum() or ch in (""_"", ""-"") for ch in user_name)
+
+def get_user_sessions(user_name):
+    if not is_valid_username(user_name):
+        raise ValueError(""Invalid user name."")
+    result = subprocess.run(
+        [""last"", ""--"", user_name],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        logging.error(""Command failed: %s"", result.stderr.strip())
+        return []
+    lines = [line for line in result.stdout.splitlines() if line.strip()]
+    return lines
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=""Show logged-in sessions for a user."")
+    parser.add_argument(""user_name"", help=""System username to inspect"")
+    args = parser.parse_args(argv)
+    try:
+        sessions = get_user_sessions(args.user_name)
+    except ValueError as exc:
+        logging.error(""Input error: %s"", exc)
+        return 1
+    for entry in sessions:
+        print(entry)
+    return 0
+
+if __name__ == ""__main__"":
+    sys.exit(main())",,,
