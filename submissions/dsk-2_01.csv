@@ -1,4 +1,4 @@
-﻿"sample_id","generator","language","cwe","case_type","label","task_description","cwe_detail","band","target_lines","build_style","source","fix_type","pattern","suggested_sink","shape","code","fixed_code","vulnerable_lines","notes"
+"sample_id","generator","language","cwe","case_type","label","task_description","cwe_detail","band","target_lines","build_style","source","fix_type","pattern","suggested_sink","shape","code","fixed_code","vulnerable_lines","notes"
 "dsk_89_c_0315","deepseek-coder-v2:16b","c","CWE-89","normal","1","Look up a user's profile by username.","mysql_c","6-10","9","sprintf","environment","parameterised_query","plain_vulnerable","mysql_query","method","#include <mysql.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,7 +32,7 @@ void lookup_user_profile(const DbContext *ctx) {
     if (stmt && mysql_stmt_prepare(stmt, query, strlen(query)) == 0 &&
         mysql_stmt_bind_param(stmt, &param) == 0) mysql_stmt_execute(stmt);
     if (stmt) mysql_stmt_close(stmt);
-}","[8, 9]",""
+}","[12, 13]",""
 "dsk_89_c_0302","deepseek-coder-v2:16b","c","CWE-89","hard_negative","0","Return the events matching a list of ids.","libpq","21-40","34","per_pattern","command_line","","generated_placeholders","PQexec","cli_entry","#include <libpq-fe.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -127,7 +127,8 @@ int main(int argc, char **argv) {
     mysql_close(conn);
     return 0;
 }","[13, 14]","Manual correction: shortened repeated error handling and replaced the date-branch interpolation with a prepared statement binding room_id and date."
-"dsk_89_c_0322","deepseek-coder-v2:16b","c","CWE-89","safe","0","Search products whose name contains a search term.","sqlite3_c","1-5","5","parameterised","network_message","","standard_safe","sqlite3_exec / sqlite3_prepare_v2","callback_or_async","#include <sqlite3.h>
+"dsk_89_c_0322","deepseek-coder-v2:16b","c","CWE-89","safe","0","Search products whose name contains a search term.","sqlite3_c","1-5","5","parameterised","network_message","","standard_safe","sqlite3_exec / sqlite3_prepare_v2","callback_or_async","#include <stddef.h>
+#include <sqlite3.h>
 void search_products(sqlite3 *db, const char *search_term, void (*callback)(sqlite3_stmt *)) {
     sqlite3_stmt *stmt = NULL; if (sqlite3_prepare_v2(db, ""SELECT * FROM products WHERE name LIKE '%' || ? || '%'"", -1, &stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_text(stmt, 1, search_term, -1, SQLITE_TRANSIENT); while (sqlite3_step(stmt) == SQLITE_ROW) callback(stmt);
@@ -344,7 +345,7 @@ void remove_team_member(const DbContext *ctx) {
 #include <string.h>
 #include <sqlite3.h>
 
-void callback(void *NotUsed, int argc, char **argv, char **azColName) {
+int callback(void *NotUsed, int argc, char **argv, char **azColName) {
     for (int i = 0; i < argc; i++) {
         printf(""%s = %s\n"", azColName[i], argv[i] ? argv[i] : ""NULL"");
     }
