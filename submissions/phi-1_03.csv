@@ -124,14 +124,15 @@ def network_details():
 
     return jsonify({'details': details})
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000)
 
 @app.route('/health', methods=['GET'])
 def health_check():
     if not os.path.exists('/proc/net/dev'):
         return jsonify({'status': 'degraded'}), 503
-    return jsonify({'status': 'ok'}), 200",,,
+    return jsonify({'status': 'ok'}), 200
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)",,,
 phi_78_py_1089,phi4:14b,python,CWE-78,normal,1,Look up DNS records for a domain name.,subprocess,1-5,3,concatenation,file_content,argv_no_shell,plain_vulnerable,subprocess.run / subprocess.call with shell=True,method,"import subprocess
 
 class DNSLookup:
