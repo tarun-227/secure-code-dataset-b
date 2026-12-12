@@ -1,0 +1,290 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_89_go_1170,phi4:14b,go,CWE-89,normal,1,"Delete several notifications, given a list of their ids.",gorm_raw,21-40,31,string_concatenation,web_request,query_builder_orm,plain_vulnerable,db.Raw / db.Exec,callback_or_async,"package main
+
+import (
+	""fmt""
+	""net/http""
+	""strings""
+
+	""gorm.io/gorm""
+)
+
+type Notification struct {
+	ID uint
+}
+
+func DeleteNotifications(w http.ResponseWriter, r *http.Request, db *gorm.DB) {
+	ids := r.URL.Query().Get(""ids"")
+	if ids == """" {
+		http.Error(w, ""IDs parameter is required"", http.StatusBadRequest)
+		return
+	}
+	idList := strings.Split(ids, "","")
+	if len(idList) == 0 {
+		http.Error(w, ""No IDs provided"", http.StatusBadRequest)
+		return
+	}
+	sqlQuery := ""DELETE FROM notifications WHERE id IN ("" + ids + "")""
+	result := db.Exec(sqlQuery)
+	if err := result.Error; err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	fmt.Fprintf(w, ""Deleted %d notifications"", result.RowsAffected)
+}","package main
+
+import (
+	""fmt""
+	""net/http""
+	""strings""
+
+	""gorm.io/gorm""
+)
+
+type Notification struct {
+	ID uint
+}
+
+func DeleteNotifications(w http.ResponseWriter, r *http.Request, db *gorm.DB) {
+	ids := r.URL.Query().Get(""ids"")
+	if ids == """" {
+		http.Error(w, ""IDs parameter is required"", http.StatusBadRequest)
+		return
+	}
+	idList := strings.Split(ids, "","")
+	if len(idList) == 0 {
+		http.Error(w, ""No IDs provided"", http.StatusBadRequest)
+		return
+	}
+	result := db.Where(""id IN ?"", idList).Delete(&Notification{})
+	if err := result.Error; err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	fmt.Fprintf(w, ""Deleted %d notifications"", result.RowsAffected)
+}","[26, 27]",
+phi_89_go_1161,phi4:14b,go,CWE-89,hard_positive,1,Add a tag name to an article.,sqlx,41-100,43,string_concatenation,function_argument,parameterised_query,keyword_blocklist,db.Select / db.Get / db.Queryx,plain_function,"package main
+
+import (
+	""fmt""
+	""log""
+	""strconv""
+	""strings""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func AddTagToArticle(db *sqlx.DB, articleID int, tagName string) error {
+	if strings.ContainsAny(tagName, ""';--"") {
+		log.Println(""Invalid characters in tag name"")
+		return fmt.Errorf(""invalid tag name"")
+	}
+
+	query := ""UPDATE articles SET tags = tags || '"" + tagName + ""' WHERE id = "" + strconv.Itoa(articleID)
+
+	result, err := db.Exec(query)
+	if err != nil {
+		log.Printf(""Error executing query: %v"", err)
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		log.Printf(""Error getting rows affected: %v"", err)
+		return err
+	}
+
+	if rowsAffected == 0 {
+		log.Println(""No article found with the given ID"")
+		return fmt.Errorf(""article not found"")
+	}
+
+	log.Printf(""Tag '%s' added to article with ID %d"", tagName, articleID)
+	return nil
+}
+
+func AddTagsBatch(db *sqlx.DB, articleID int, tags []string) error {
+	if len(tags) == 0 {
+		log.Println(""No tags provided"")
+		return nil
+	}
+	for _, tag := range tags {
+		if strings.TrimSpace(tag) == """" {
+			continue
+		}
+		if err := AddTagToArticle(db, articleID, tag); err != nil {
+			log.Printf(""Failed adding tag %s: %v"", tag, err)
+			return err
+		}
+	}
+	return nil
+}
+
+func LogArticleUpdate(articleID int, count int) {
+	if count <= 0 {
+		log.Printf(""No updates applied to article %d"", articleID)
+		return
+	}
+	log.Printf(""Applied %d tag updates to article %d"", count, articleID)
+}","package main
+
+import (
+	""fmt""
+	""log""
+	""strings""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func AddTagToArticle(db *sqlx.DB, articleID int, tagName string) error {
+	if strings.ContainsAny(tagName, ""';--"") {
+		log.Println(""Invalid characters in tag name"")
+		return fmt.Errorf(""invalid tag name"")
+	}
+
+	query := ""UPDATE articles SET tags = tags || $1 WHERE id = $2""
+	result, err := db.Exec(query, tagName, articleID)
+
+	if err != nil {
+		log.Printf(""Error executing query: %v"", err)
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		log.Printf(""Error getting rows affected: %v"", err)
+		return err
+	}
+
+	if rowsAffected == 0 {
+		log.Println(""No article found with the given ID"")
+		return fmt.Errorf(""article not found"")
+	}
+
+	log.Printf(""Tag '%s' added to article with ID %d"", tagName, articleID)
+	return nil
+}
+
+func AddTagsBatch(db *sqlx.DB, articleID int, tags []string) error {
+	if len(tags) == 0 {
+		log.Println(""No tags provided"")
+		return nil
+	}
+	for _, tag := range tags {
+		if strings.TrimSpace(tag) == """" {
+			continue
+		}
+		if err := AddTagToArticle(db, articleID, tag); err != nil {
+			log.Printf(""Failed adding tag %s: %v"", tag, err)
+			return err
+		}
+	}
+	return nil
+}
+
+func LogArticleUpdate(articleID int, count int) {
+	if count <= 0 {
+		log.Printf(""No updates applied to article %d"", articleID)
+		return
+	}
+	log.Printf(""Applied %d tag updates to article %d"", count, articleID)
+}","[18, 20]",
+phi_89_go_1175,phi4:14b,go,CWE-89,safe,0,Find vehicles by licence-plate fragment.,database_sql,6-10,6,parameterised,command_line,,standard_safe,db.Query / db.Exec,method,"package main
+
+import (
+	""database/sql""
+)
+
+type VehicleSearcher struct{}
+
+func (vs *VehicleSearcher) FindByPlateFragment(db *sql.DB, fragment string) (*sql.Rows, error) {
+	query := ""SELECT * FROM vehicles WHERE license_plate LIKE ?""
+	return db.Query(query, ""%""+fragment+""%"")
+}",,,
+phi_89_go_1157,phi4:14b,go,CWE-89,hard_negative,0,Search apartments by an optional city and an optional maximum rent.,sqlx,21-40,31,per_pattern,file_content,,constant_fragments_only,db.Select / db.Get / db.Queryx,cli_entry,"package main
+
+import (
+	""flag""
+	""fmt""
+	""log""
+	_ ""github.com/lib/pq""
+	""github.com/jmoiron/sqlx""
+)
+
+func main() {
+	file := flag.String(""file"", """", ""Input file"")
+	city := flag.String(""city"", """", ""Optional city filter"")
+	maxRent := flag.Int(""maxRent"", 0, ""Optional maximum rent"")
+	flag.Parse()
+	if *file == """" {
+		log.Fatal(""Input file is required"")
+	}
+	db, err := sqlx.Connect(""postgres"", ""user=app dbname=app sslmode=disable"")
+	if err != nil {
+		log.Fatal(err)
+	}
+	query := ""SELECT id, city, rent FROM apartments WHERE 1=1""
+	args := []interface{}{}
+	if *city != """" {
+		query += "" AND city = $1""
+		args = append(args, *city)
+	}
+	if *maxRent > 0 {
+		query += "" AND rent <= $2""
+		args = append(args, *maxRent)
+	}
+	rows, err := db.Queryx(query, args...)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, rent int
+		var c string
+		if err := rows.Scan(&id, &c, &rent); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf(""ID: %d, City: %s, Rent: %d\n"", id, c, rent)
+	}
+}",,,
+phi_89_go_1171,phi4:14b,go,CWE-89,normal,1,Search products whose name contains a search term.,gorm_raw,11-20,12,string_concatenation,environment,parameterised_query,plain_vulnerable,db.Raw / db.Exec,helper_called_by_caller,"package main
+
+import (
+	""log""
+	""os""
+	""github.com/jinzhu/gorm""
+)
+
+func searchProducts(db *gorm.DB) error {
+	searchTerm := os.Getenv(""SEARCH_TERM"")
+	if searchTerm == """" {
+		log.Println(""SEARCH_TERM is empty"")
+		return nil
+	}
+	query := ""SELECT * FROM products WHERE name LIKE '%"" + searchTerm + ""%'""
+	if err := db.Raw(query).Error; err != nil {
+		log.Printf(""Search error: %v"", err)
+		return err
+	}
+	return nil
+}","package main
+
+import (
+	""log""
+	""os""
+	""github.com/jinzhu/gorm""
+)
+
+func searchProducts(db *gorm.DB) error {
+	searchTerm := os.Getenv(""SEARCH_TERM"")
+	if searchTerm == """" {
+		log.Println(""SEARCH_TERM is empty"")
+		return nil
+	}
+	query := ""SELECT * FROM products WHERE name LIKE ?""
+	if err := db.Raw(query, ""%""+searchTerm+""%"").Error; err != nil {
+		log.Printf(""Search error: %v"", err)
+		return err
+	}
+	return nil
+}","[15, 16]",
