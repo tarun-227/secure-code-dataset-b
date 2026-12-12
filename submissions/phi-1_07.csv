@@ -1,0 +1,383 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_22_py_0898,phi4:14b,python,CWE-22,safe,0,Read a markdown page for a wiki path such as guides/setup.,pathlib,6-10,8,contained_path,database_value,,standard_safe,pathlib.Path.open / read_text,web_handler,"from pathlib import Path
+import requests
+
+def fetch_wiki_content(base_folder, wiki_path):
+    base = Path(base_folder).resolve()
+    target_path = (base / wiki_path).resolve()
+
+    if not target_path.is_relative_to(base):
+        return None
+
+    response = requests.get(f""https://example.com/wiki/{target_path}"")
+    return response.text if response.ok else None",,,
+phi_22_py_0892,phi4:14b,python,CWE-22,normal,1,Read the sample data file for a demo chosen by name.,pathlib,21-40,40,pathlib_div,environment,id_to_file_map,plain_vulnerable,pathlib.Path.open / read_text,plain_function,"import os
+from pathlib import Path
+
+def read_sample_data():
+    demo_name = os.getenv('DEMO_NAME')
+    if not demo_name:
+        raise ValueError(""Environment variable 'DEMO_NAME' not set"")
+
+    data_dir = Path('/usr/local/share/demos')
+    file_path = data_dir / demo_name
+
+    try:
+        with file_path.open('r') as file:
+            content = file.read()
+    except FileNotFoundError:
+        raise FileNotFoundError(f""File not found: {file_path}"")
+    except IOError as e:
+        raise IOError(f""Error reading file {file_path}: {e}"")
+
+    return content
+
+def log_error(message):
+    # Basic logging function, could be expanded to log to a file
+    print(f""Error: {message}"")
+
+def main():
+    try:
+        data = read_sample_data()
+        print(data)
+    except Exception as e:
+        log_error(str(e))
+
+# The main function and logging are kept simple and do not hint at security concerns.","import os
+from pathlib import Path
+
+def read_sample_data():
+    demo_name = os.getenv('DEMO_NAME')
+    if not demo_name:
+        raise ValueError(""Environment variable 'DEMO_NAME' not set"")
+
+    demo_map = {'demo1': 'file1.txt', 'demo2': 'file2.txt', 'demo3': 'file3.txt'}
+    if demo_name not in demo_map:
+        raise ValueError(f""Invalid demo name: {demo_name}"")
+    data_dir = Path('/usr/local/share/demos')
+    file_path = data_dir / demo_map[demo_name]
+
+    try:
+        with file_path.open('r') as file:
+            content = file.read()
+    except FileNotFoundError:
+        raise FileNotFoundError(f""File not found: {file_path}"")
+    except IOError as e:
+        raise IOError(f""Error reading file {file_path}: {e}"")
+
+    return content
+
+def log_error(message):
+    # Basic logging function, could be expanded to log to a file
+    print(f""Error: {message}"")
+
+def main():
+    try:
+        data = read_sample_data()
+        print(data)
+    except Exception as e:
+        log_error(str(e))","[10, 16, 18]",
+phi_22_py_0879,phi4:14b,python,CWE-22,hard_negative,0,Return the contents of a document by its file name.,open,11-20,15,per_pattern,file_content,,safe_filename_fixed_folder,open,helper_called_by_caller,"import os
+
+def get_document_content(file_name):
+    base_path = os.path.abspath('/safe/documents/folder')
+    safe_file_name = os.path.basename(file_name)
+    full_path = os.path.join(base_path, safe_file_name)
+    if not os.path.isfile(full_path):
+        raise FileNotFoundError(""The requested file does not exist."")
+    with open(full_path, 'r') as file:
+        return file.read()
+
+def fetch_document(file_name):
+    try:
+        return get_document_content(file_name)
+    except Exception as e:
+        print(f""An error occurred: {e}"")",,,
+phi_22_py_0893,phi4:14b,python,CWE-22,normal,1,Read a language file for a locale code.,open,11-20,16,concatenation,function_argument,validate_format,plain_vulnerable,open,helper_called_by_caller,"import os
+
+def read_locale_file(locale_code):
+    file_path = ""/path/to/locale/files/"" + locale_code + "".txt""
+    try:
+        with open(file_path, ""r"") as file:
+            data = file.read()
+        return data
+    except FileNotFoundError:
+        print(""File not found."")
+        return None
+    except Exception as e:
+        print(f""An error occurred: {e}"")
+        return None
+
+def get_locale_data(locale_code):
+    return read_locale_file(locale_code)","import os
+import re
+
+def read_locale_file(locale_code):
+    if not re.match(r'^[a-z]{2}(?:_[A-Z]{2})?$', locale_code):
+        print(""Invalid locale code."")
+        return None
+
+    file_path = ""/path/to/locale/files/"" + locale_code + "".txt""
+    try:
+        with open(file_path, ""r"") as file:
+            data = file.read()
+        return data
+    except FileNotFoundError:
+        print(""File not found."")
+        return None
+    except Exception as e:
+        print(f""An error occurred: {e}"")
+        return None
+
+def get_locale_data(locale_code):
+    return read_locale_file(locale_code)","[4, 6]",
+phi_22_py_0885,phi4:14b,python,CWE-22,hard_positive,1,Read the help page for a command name chosen from the menu.,pathlib,41-100,60,concatenation,web_request,id_to_file_map,misses_absolute_path,pathlib.Path.open / read_text,callback_or_async,"import logging
+import pathlib
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+logging.basicConfig(level=logging.INFO)
+
+def log_error(message):
+    logging.error(message)
+
+def validate_command_input(command_name):
+    if not command_name or not isinstance(command_name, str):
+        return False, ""Command name is required""
+    if len(command_name) > 50:
+        return False, ""Command name is too long""
+    if '..' in command_name:
+        return False, ""Invalid command name""
+    return True, """"
+
+def format_help_payload(command_name, help_content):
+    lines = [line.strip() for line in help_content.splitlines() if line.strip()]
+    return {
+        ""command"": command_name,
+        ""help"": help_content,
+        ""summary"": lines[0] if lines else """",
+        ""line_count"": len(lines),
+    }
+
+@app.route('/command-help', methods=['GET'])
+async def get_command_help():
+    command_name = request.args.get('command')
+    is_valid, err_msg = validate_command_input(command_name)
+    if not is_valid:
+        log_error(err_msg)
+        return jsonify({""error"": err_msg}), 400
+
+    file_path = ""/commands/"" + command_name + "".txt""
+    try:
+        help_content = pathlib.Path(file_path).read_text()
+        payload = format_help_payload(command_name, help_content)
+        return jsonify(payload), 200
+    except FileNotFoundError:
+        log_error(f""File not found: {file_path}"")
+        return jsonify({""error"": ""Help file not found""}), 404
+    except Exception as e:
+        log_error(f""An error occurred: {str(e)}"")
+        return jsonify({""error"": ""An unexpected error occurred""}), 500
+
+@app.route('/health', methods=['GET'])
+def health_check():
+    logging.info(""Health check requested"")
+    return jsonify({""status"": ""ok""}), 200
+
+if __name__ == ""__main__"":
+    app.run(debug=True)","import logging
+import pathlib
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+logging.basicConfig(level=logging.INFO)
+
+def log_error(message):
+    logging.error(message)
+
+def validate_command_input(command_name):
+    if not command_name or not isinstance(command_name, str):
+        return False, ""Command name is required""
+    if len(command_name) > 50:
+        return False, ""Command name is too long""
+    if '..' in command_name:
+        return False, ""Invalid command name""
+    return True, """"
+
+def format_help_payload(command_name, help_content):
+    lines = [line.strip() for line in help_content.splitlines() if line.strip()]
+    return {
+        ""command"": command_name,
+        ""help"": help_content,
+        ""summary"": lines[0] if lines else """",
+        ""line_count"": len(lines),
+    }
+
+@app.route('/command-help', methods=['GET'])
+async def get_command_help():
+    command_name = request.args.get('command')
+    is_valid, err_msg = validate_command_input(command_name)
+    if not is_valid:
+        log_error(err_msg)
+        return jsonify({""error"": err_msg}), 400
+
+    command_files = {""start"": ""start.txt"", ""stop"": ""stop.txt"", ""restart"": ""restart.txt""}
+    file_name = command_files.get(command_name)
+    if not file_name:
+        log_error(f""Invalid command name: {command_name}"")
+        return jsonify({""error"": ""Invalid command name""}), 400
+    file_path = ""/commands/"" + file_name
+    try:
+        help_content = pathlib.Path(file_path).read_text()
+        payload = format_help_payload(command_name, help_content)
+        return jsonify(payload), 200
+    except FileNotFoundError:
+        log_error(f""File not found: {file_path}"")
+        return jsonify({""error"": ""Help file not found""}), 404
+    except Exception as e:
+        log_error(f""An error occurred: {str(e)}"")
+        return jsonify({""error"": ""An unexpected error occurred""}), 500
+
+@app.route('/health', methods=['GET'])
+def health_check():
+    logging.info(""Health check requested"")
+    return jsonify({""status"": ""ok""}), 200
+
+if __name__ == ""__main__"":
+    app.run(debug=True)","[37, 39]",
+phi_22_py_0899,phi4:14b,python,CWE-22,safe,0,Delete a cached thumbnail for an image path.,os_remove,21-40,28,contained_path,command_line,,standard_safe,os.remove,cli_entry,"import os
+import sys
+import logging
+
+def delete_thumbnail(image_path, base_folder):
+    try:
+        # Resolve absolute paths
+        abs_image_path = os.path.abspath(image_path)
+        abs_base_folder = os.path.abspath(base_folder)
+
+        # Check if the resolved image path is within the base folder
+        if not abs_image_path.startswith(abs_base_folder):
+            logging.error(""Image path is outside the base folder."")
+            return
+
+        # Derive the thumbnail path
+        thumbnail_path = abs_image_path + "".thumbnail""
+
+        # Check if the thumbnail file exists
+        if os.path.exists(thumbnail_path):
+            os.remove(thumbnail_path)
+            logging.info(f""Deleted thumbnail: {thumbnail_path}"")
+        else:
+            logging.warning(f""Thumbnail not found: {thumbnail_path}"")
+
+    except Exception as e:
+        logging.error(f""An error occurred: {e}"")
+
+def main():
+    # Set up logging
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
+    # Check if the correct number of arguments is provided
+    if len(sys.argv) != 3:
+        logging.error(""Usage: python script.py <image_path> <base_folder>"")
+        sys.exit(1)
+
+    # Extract arguments
+    image_path = sys.argv[1]
+    base_folder = sys.argv[2]
+
+    # Call the function to delete the thumbnail
+    delete_thumbnail(image_path, base_folder)
+
+if __name__ == ""__main__"":
+    main()",,,
+phi_22_py_0880,phi4:14b,python,CWE-22,hard_negative,0,Delete a temporary file created for a job.,os_remove,11-20,12,per_pattern,command_line,,basename_only,os.remove,helper_called_by_caller,"import os
+import sys
+import logging
+
+def delete_temp_file(file_path):
+    base_dir = os.path.realpath(os.getcwd())
+    full_path = os.path.join(base_dir, os.path.basename(file_path))
+    if os.path.isfile(full_path):
+        try:
+            os.remove(full_path)
+            logging.info(f""Deleted {full_path}"")
+        except OSError as e:
+            logging.error(f""Error deleting {full_path}: {e}"")
+
+if __name__ == ""__main__"":
+    if len(sys.argv) != 2:
+        sys.exit(1)
+    delete_temp_file(sys.argv[1])",,,
+phi_22_py_0894,phi4:14b,python,CWE-22,normal,1,Delete a user's uploaded file by name.,os_remove,6-10,10,pathlib_div,file_content,safe_join_library,plain_vulnerable,os.remove,helper_called_by_caller,"import os
+from pathlib import Path
+
+def delete_file_by_name(file_name):
+    def remove_file(file_name):
+        file_path = Path('/uploads') / file_name
+        os.remove(file_path)
+
+    try:
+        remove_file(file_name)
+    except FileNotFoundError:
+        print(f""File {file_name} not found."")
+    except Exception as e:
+        print(f""An error occurred: {e}"")","import os
+from werkzeug.utils import safe_join
+
+def delete_file_by_name(file_name):
+    def remove_file(file_name):
+        file_path = safe_join('/uploads', file_name)
+        if file_path:
+            os.remove(file_path)
+
+    try:
+        remove_file(file_name)
+    except FileNotFoundError:
+        print(f""File {file_name} not found."")
+    except Exception as e:
+        print(f""An error occurred: {e}"")","[6, 7, 12, 14]",
+phi_22_py_0888,phi4:14b,python,CWE-22,no_code,0,Validate that a locale code looks like xx_YY.,none,21-40,38,none,not_applicable,,no_dangerous_call,,method,"import re
+import logging
+
+class LocaleValidator:
+    def __init__(self):
+        self.pattern = re.compile(r'^[a-z]{2}_[A-Z]{2}$')
+        logging.basicConfig(level=logging.INFO)
+
+    def validate_locale(self, locale_code):
+        if not isinstance(locale_code, str):
+            logging.error(""Locale code must be a string."")
+            return False
+
+        if len(locale_code) != 5:
+            logging.error(""Locale code must be exactly 5 characters long."")
+            return False
+
+        if '_' not in locale_code:
+            logging.error(""Locale code must contain an underscore."")
+            return False
+
+        if not self.pattern.match(locale_code):
+            logging.error(""Locale code does not match the required pattern 'xx_YY'."")
+            return False
+
+        logging.info(""Locale code is valid."")
+        return True
+
+    def __str__(self):
+        return ""LocaleValidator: Validates locale codes in the format 'xx_YY'.""
+
+    def __repr__(self):
+        return f""{self.__class__.__name__}()""",,,
+phi_22_py_0881,phi4:14b,python,CWE-22,hard_negative,0,Read a configuration file for a named profile.,open,6-10,7,per_pattern,function_argument,,allow_listed_name,open,plain_function,"import os
+
+ALLOWED_PROFILES = {'profile1', 'profile2', 'profile3'}
+
+def read_config(profile_name):
+    if profile_name not in ALLOWED_PROFILES:
+        raise ValueError(""Invalid profile name"")
+
+    config_path = os.path.join('configs', f'{profile_name}.conf')
+    with open(config_path, 'r') as file:
+        return file.read()",,,
