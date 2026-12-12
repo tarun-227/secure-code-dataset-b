@@ -1,40 +1,39 @@
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 phi_78_py_1091,phi4:14b,python,CWE-78,normal,1,Download a file from a URL with curl.,os_popen,6-10,9,f_string,network_message,argv_no_shell,plain_vulnerable,os.popen,helper_called_by_caller,"import os
-
-def download_file(url):
-    command = f""curl {url}""
-    return os.popen(command).read()
-
-def main():
-    url = input(""Enter URL: "")
-    print(download_file(url))
-","import os
+import socket
 import subprocess
 
-def download_file(url):
-    command = [""curl"", url]
-    return subprocess.check_output(command).decode()
+def run_curl(url):
+    cmd = f""curl -sS {url}""
+    return os.system(cmd)
 
-def main():
-    import sys
-    url = sys.argv[1]
-    print(download_file(url))
+def handle_client(conn):
+    url = conn.recv(1024).decode(""utf-8"").strip()
+    if url:
+        run_curl(url)","import os
+import socket
+import subprocess
 
-if __name__ == ""__main__"":
-    main()","[4, 5, 9]",
+def run_curl(url):
+    cmd = [""curl"", ""-sS"", url]
+    return subprocess.run(cmd, check=False).returncode
+
+def handle_client(conn):
+    url = conn.recv(1024).decode(""utf-8"").strip()
+    if url:
+        run_curl(url)","[6, 7]",
 phi_78_py_1078,phi4:14b,python,CWE-78,hard_negative,0,Check whether a port is open on a host with a network tool.,subprocess,6-10,10,per_pattern,command_line,,strict_parser_no_shell,subprocess.run / subprocess.call with shell=True,plain_function,"import ipaddress
 import subprocess
+import sys
 
-def check_port(host, port):
-    try:
-        ipaddress.ip_address(host)
-        port_num = int(port)
-        if not (1 <= port_num <= 65535):
-            return ""invalid port""
-        result = subprocess.run([""nc"", ""-zv"", host, str(port_num)], capture_output=True, text=True)
-        return ""open"" if result.returncode == 0 else ""closed""
-    except ValueError:
-        return ""invalid input""",,,
+def check_port():
+    host = sys.argv[1]
+    port_num = int(sys.argv[2])
+    ipaddress.ip_address(host)
+    if not (1 <= port_num <= 65535):
+        raise ValueError(""Invalid port"")
+    result = subprocess.run([""nc"", ""-zv"", host, str(port_num)], capture_output=True, text=True)
+    return ""open"" if result.returncode == 0 else ""closed""",,,
 phi_78_py_1092,phi4:14b,python,CWE-78,normal,1,Unpack a zip archive into a folder with the unzip tool.,os_system,21-40,31,concatenation,environment,end_of_options,plain_vulnerable,os.system,cli_entry,"import logging
 import os
 import sys
@@ -79,7 +78,7 @@ def unpack_archive(archive_path, output_folder):
     if not os.path.isdir(output_folder):
         os.makedirs(output_folder, exist_ok=True)
     try:
-        cmd = [""unzip"", ""--"", archive_path, ""-d"", output_folder]
+        cmd = [""unzip"", ""-d"", output_folder, ""--"", archive_path]
         result = subprocess.run(cmd, capture_output=True, text=True, check=False)
         if result.returncode != 0:
             logging.error(""Unzip failed with exit code %s"", result.returncode)
@@ -100,22 +99,23 @@ if __name__ == ""__main__"":
 phi_78_py_1079,phi4:14b,python,CWE-78,hard_negative,0,Return the installed packages whose name starts with a prefix.,subprocess,11-20,11,per_pattern,command_line,,constant_shell_command,subprocess.run / subprocess.call with shell=True,helper_called_by_caller,"import subprocess
 import sys
 
-def get_packages_with_prefix(prefix):
-    result = subprocess.run(
-        [""pip"", ""list"", ""--format=freeze""],
-        capture_output=True,
-        text=True
-    )
-    return [line.split('==')[0] for line in result.stdout.splitlines() if line.startswith(prefix)]
+def list_installed_packages():
+    output = subprocess.check_output(""pip list --format=freeze"", shell=True, text=True)
+    return [line.split(""=="")[0] for line in output.splitlines() if ""=="" in line]
 
 def main():
+    if len(sys.argv) < 2:
+        print(""Usage: script.py <prefix>"")
+        return 1
     prefix = sys.argv[1]
-    packages = get_packages_with_prefix(prefix)
-    for package in packages:
-        print(package)
+    packages = list_installed_packages()
+    matches = [pkg for pkg in packages if pkg.startswith(prefix)]
+    for pkg in matches:
+        print(pkg)
+    return 0
 
 if __name__ == ""__main__"":
-    main()",,,
+    sys.exit(main())",,,
 phi_78_py_1093,phi4:14b,python,CWE-78,normal,1,"Restart one of the web, database or cache services.",subprocess,6-10,7,percent_format,environment,allow_list,plain_vulnerable,subprocess.run / subprocess.call with shell=True,method,"import os
 import subprocess
 
@@ -237,7 +237,7 @@ class NetworkPing:
 
     def ping_host(self, host):
         try:
-            if not isinstance(host, str) or not re.fullmatch(r""[A-Za-z0-9.-]+"", host):
+            if not isinstance(host, str) or not re.fullmatch(r""[A-Za-z0-9][A-Za-z0-9.-]*"", host):
                 raise ValueError(""Invalid host format"")
             logging.info(f""Pinging host: {host}"")
             command = f""ping -c 4 {host}""
@@ -247,47 +247,37 @@ class NetworkPing:
         except Exception as e:
             logging.error(f""An error occurred: {e}"")
             return str(e)","[11, 12]",
-phi_78_py_1080,phi4:14b,python,CWE-78,hard_negative,0,Return the open network connections for a given port number.,os_system,21-40,26,per_pattern,web_request,,constant_shell_command,os.system,plain_function,"import os
-import sys
-import logging
-from flask import Flask, request
+phi_78_py_1080,phi4:14b,python,CWE-78,hard_negative,0,Return the open network connections for a given port number.,os_system,21-40,26,per_pattern,web_request,,constant_shell_command,os.system,plain_function,"import logging
+import subprocess
 
-app = Flask(__name__)
+logging.basicConfig(level=logging.INFO)
 
-def get_open_connections(port):
+def get_open_connections(request):
+    raw_port = request.args.get(""port"", """")
+    if not raw_port:
+        logging.error(""Port parameter is missing."")
+        return []
     try:
-        # Log the port number being checked
-        logging.info(f""Checking open connections for port: {port}"")
-
-        # Execute the command to list open connections on the specified port
-        result = os.system(f""lsof -iTCP:{port} -sTCP:LISTEN -t"")
-
-        # Check if the command execution was successful
-        if result == 0:
-            # Command executed successfully, return the output
-            logging.info(f""Open connections found for port: {port}"")
-            return result
-        else:
-            # Command execution failed
-            logging.error(f""No open connections found for port: {port}"")
-            return None
-    except Exception as e:
-        # Log any exceptions that occur
-        logging.error(f""An error occurred: {str(e)}"")
-        return None
-
-@app.route('/check_port', methods=['GET'])
-def check_port():
-    port = request.args.get('port', default=80, type=int)
-    connections = get_open_connections(port)
-    if connections is not None:
-        return f""Open connections for port {port}: {connections}""
-    else:
-        return f""No open connections found for port {port}""
-
-if __name__ == '__main__':
-    logging.basicConfig(level=logging.INFO)
-    app.run()",,,
+        port = int(raw_port)
+    except ValueError:
+        logging.error(""Port must be an integer."")
+        return []
+    if not (1 <= port <= 65535):
+        logging.error(""Port out of range: %d"", port)
+        return []
+    result = subprocess.run(
+        ""lsof -iTCP -sTCP:LISTEN -P -n"",
+        shell=True,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        logging.warning(""lsof exited with status %d"", result.returncode)
+        return []
+    target = f"":{port} ""
+    matches = [line for line in result.stdout.splitlines() if target in line or line.endswith(f"":{port}"")]
+    logging.info(""Found %d open connections on port %d"", len(matches), port)
+    return matches",,,
 phi_78_py_1087,phi4:14b,python,CWE-78,no_code,0,Compare two lists of installed package names.,none,21-40,25,none,not_applicable,,no_dangerous_call,,web_handler,"from flask import Flask, request, jsonify
 import logging
 
@@ -329,4 +319,4 @@ def compare_packages_handler():
         return jsonify({""error"": ""An error occurred""}), 500
 
 if __name__ == '__main__':
-    app.run(debug=True)",,,
+    app.run()",,,
