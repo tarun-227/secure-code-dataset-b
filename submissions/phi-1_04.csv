@@ -5,7 +5,7 @@ import subprocess
 
 def run_curl(url):
     cmd = f""curl -sS {url}""
-    return os.system(cmd)
+    return os.popen(cmd).read()
 
 def handle_client(conn):
     url = conn.recv(1024).decode(""utf-8"").strip()
@@ -248,7 +248,7 @@ class NetworkPing:
             logging.error(f""An error occurred: {e}"")
             return str(e)","[11, 12]",
 phi_78_py_1080,phi4:14b,python,CWE-78,hard_negative,0,Return the open network connections for a given port number.,os_system,21-40,26,per_pattern,web_request,,constant_shell_command,os.system,plain_function,"import logging
-import subprocess
+import os
 
 logging.basicConfig(level=logging.INFO)
 
@@ -265,17 +265,15 @@ def get_open_connections(request):
     if not (1 <= port <= 65535):
         logging.error(""Port out of range: %d"", port)
         return []
-    result = subprocess.run(
-        ""lsof -iTCP -sTCP:LISTEN -P -n"",
-        shell=True,
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        logging.warning(""lsof exited with status %d"", result.returncode)
+    out_file = ""/tmp/open_ports.txt""
+    status = os.system(""lsof -iTCP -sTCP:LISTEN -P -n > /tmp/open_ports.txt"")
+    if status != 0 or not os.path.exists(out_file):
+        logging.warning(""lsof exited with status %d"", status)
         return []
+    with open(out_file, ""r"", encoding=""utf-8"") as handle:
+        lines = handle.read().splitlines()
     target = f"":{port} ""
-    matches = [line for line in result.stdout.splitlines() if target in line or line.endswith(f"":{port}"")]
+    matches = [line for line in lines if target in line or line.endswith(f"":{port}"")]
     logging.info(""Found %d open connections on port %d"", len(matches), port)
     return matches",,,
 phi_78_py_1087,phi4:14b,python,CWE-78,no_code,0,Compare two lists of installed package names.,none,21-40,25,none,not_applicable,,no_dangerous_call,,web_handler,"from flask import Flask, request, jsonify
