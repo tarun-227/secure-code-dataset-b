@@ -198,6 +198,9 @@ import (
 type VehicleSearcher struct{}
 
 func (vs *VehicleSearcher) FindByPlateFragment(db *sql.DB, fragment string) (*sql.Rows, error) {
+	if fragment == """" {
+		return nil, nil
+	}
 	query := ""SELECT * FROM vehicles WHERE license_plate LIKE ?""
 	return db.Query(query, ""%""+fragment+""%"")
 }",,,
