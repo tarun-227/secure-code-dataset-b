@@ -1,0 +1,417 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_78_go_1063,phi4:14b,go,CWE-78,normal,1,Search a directory for files whose content matches a pattern.,exec_command_sh,1-5,3,fmt_sprintf,environment,allow_list,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",method,"package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+)
+
+type Searcher struct{}
+func (s *Searcher) Find(dir string) ([]byte, error) {
+	cmd := fmt.Sprintf(""grep -rn %s %s"", os.Getenv(""PATTERN""), dir)
+	return exec.Command(""sh"", ""-c"", cmd).Output() }","package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+	""regexp""
+)
+
+type Searcher struct{}
+func (s *Searcher) Find(dir string) ([]byte, error) {
+	if !regexp.MustCompile(`^[a-zA-Z0-9_-]+$`).MatchString(os.Getenv(""PATTERN"")) { return nil, fmt.Errorf(""invalid"") }
+	cmd := fmt.Sprintf(""grep -rn %s %s"", os.Getenv(""PATTERN""), dir)
+	return exec.Command(""sh"", ""-c"", cmd).Output() }","[11, 12]",
+phi_78_go_1051,phi4:14b,go,CWE-78,hard_negative,0,Return the open network connections for a given port number.,exec_command_sh,6-10,8,per_pattern,web_request,,constant_shell_command,"exec.Command(""sh"", ""-c"", ...)",helper_called_by_caller,"package main
+
+import (
+	""net""
+	""os/exec""
+	""strings""
+)
+
+func getConnections(port string) string {
+	cmd := exec.Command(""sh"", ""-c"", ""lsof -i :""+port+"" | grep LISTEN"")
+	output, _ := cmd.Output()
+	return strings.TrimSpace(string(output))
+}
+
+func checkConnections(port string) string {
+	return getConnections(port)
+}",,,
+phi_78_go_1057,phi4:14b,go,CWE-78,hard_positive,1,Send a desktop notification with a message.,exec_command_sh,21-40,34,string_concatenation,function_argument,end_of_options,validates_other_variable,"exec.Command(""sh"", ""-c"", ...)",method,"package main
+
+import (
+	""fmt""
+	""os/exec""
+)
+
+type Notifier struct {
+	message string
+}
+
+func (n *Notifier) SendNotification() error {
+	input := n.message
+	allowedChars := ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ""
+
+	// Check if input contains only allowed characters
+	for _, char := range input {
+		if !contains(allowedChars, char) {
+			return fmt.Errorf(""invalid character in input"")
+		}
+	}
+
+	// Build the shell command
+	cmd := ""notify-send 'Notification' '"" + input + ""'""
+
+	// Execute the shell command
+	return exec.Command(""sh"", ""-c"", cmd).Run()
+}
+
+func contains(s string, char rune) bool {
+	for _, c := range s {
+		if c == char {
+			return true
+		}
+	}
+	return false
+}","package main
+
+import (
+	""fmt""
+	""os/exec""
+	""strings""
+)
+
+type Notifier struct {
+	message string
+}
+
+func (n *Notifier) SendNotification() error {
+	input := n.message
+	allowedChars := ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ""
+
+	// Check if input contains only allowed characters
+	for _, char := range input {
+		if !contains(allowedChars, char) {
+			return fmt.Errorf(""invalid character in input"")
+		}
+	}
+
+	// Build the shell command
+	args := []string{""notify-send"", ""Notification"", ""--"", input}
+
+	// Execute the shell command
+	return exec.Command(args[0], args[1:]...).Run()
+}
+
+func contains(s string, char rune) bool {
+	for _, c := range s {
+		if c == char {
+			return true
+		}
+	}
+	return false
+}","[24, 27]",
+phi_78_go_1072,phi4:14b,go,CWE-78,safe,0,Run a traceroute to a target address.,exec_command,1-5,3,argv,function_argument,,standard_safe,exec.Command,method,"package traceroute
+
+import (
+	""os/exec""
+)
+
+type Tracer struct{}
+
+func (t *Tracer) Run(target string) ([]byte, error) {
+	cmd := exec.Command(""traceroute"", target)
+	return cmd.CombinedOutput()
+}",,,
+phi_78_go_1064,phi4:14b,go,CWE-78,normal,1,Read the metadata of a media file with exiftool.,exec_command_sh,1-5,4,strings_join,command_line,end_of_options,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",plain_function,"package main
+
+import (
+	""os/exec""
+	""strings""
+)
+
+func readMetadata(filePath string) {
+	cmd := strings.Join([]string{""exiftool"", filePath}, "" "")
+	exec.Command(""sh"", ""-c"", cmd).Run()
+}","package main
+
+import (
+	""os/exec""
+	""strings""
+)
+
+func readMetadata(filePath string) {
+	cmd := strings.Join([]string{""exiftool"", ""--"", filePath}, "" "")
+	exec.Command(cmd).Run()
+}",[10],
+phi_78_go_1052,phi4:14b,go,CWE-78,hard_negative,0,Show the git log of a branch.,exec_command,11-20,16,per_pattern,function_argument,,end_of_options_marker,exec.Command,callback_or_async,"package main
+
+import (
+	""context""
+	""fmt""
+	""os/exec""
+	""strings""
+)
+
+func gitLogAsync(branch string, callback func(error, string)) {
+	args := []string{""log"", ""--pretty=format:%h - %s"", branch}
+	cmd := exec.Command(""git"", args...)
+	var out strings.Builder
+	cmd.Stdout = &out
+	cmd.Run()
+	callback(nil, out.String())
+}
+
+func exampleUsage() {
+	branch := ""feature-branch""
+	gitLogAsync(branch, func(err error, output string) {
+		if err != nil {
+			fmt.Println(""Error:"", err)
+			return
+		}
+		fmt.Println(output)
+	})
+}",,,
+phi_78_go_1061,phi4:14b,go,CWE-78,no_code,0,Build a list of command-line flags from a settings dictionary.,none,11-20,14,none,not_applicable,,no_dangerous_call,,web_handler,"package main
+
+import (
+	""encoding/json""
+	""net/http""
+	""strings""
+)
+
+func handleRequest(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""Method not allowed"", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var settings map[string]string
+	if err := json.NewDecoder(r.Body).Decode(&settings); err != nil {
+		http.Error(w, ""Bad request"", http.StatusBadRequest)
+		return
+	}
+
+	var flags []string
+	for key, value := range settings {
+		flags = append(flags, ""--""+strings.ToLower(key)+""=""+value)
+	}
+
+	w.Header().Set(""Content-Type"", ""application/json"")
+	json.NewEncoder(w).Encode(map[string][]string{""flags"": flags})
+}",,,
+phi_78_go_1065,phi4:14b,go,CWE-78,normal,1,"Restart one of the web, database or cache services.",exec_command_sh,21-40,31,string_concatenation,function_argument,allow_list,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",plain_function,"package main
+
+import (
+	""fmt""
+	""log""
+	""os/exec""
+	""strings""
+)
+
+func formatCommand(serviceName string) string {
+	trimmed := strings.TrimSpace(serviceName)
+	return ""echo Restarting "" + trimmed + "" service; "" +
+		""sudo systemctl restart "" + trimmed + ""; "" +
+		""echo "" + trimmed + "" service restarted.""
+}
+
+func restartService(serviceName string) error {
+	if strings.TrimSpace(serviceName) == """" {
+		return fmt.Errorf(""service name is required"")
+	}
+	log.Printf(""Restarting service: %s"", serviceName)
+	cmd := formatCommand(serviceName)
+	err := exec.Command(""sh"", ""-c"", cmd).Run()
+	if err != nil {
+		log.Printf(""Failed to restart %s: %v"", serviceName, err)
+		return err
+	}
+	log.Printf(""Service %s restarted"", serviceName)
+	return nil
+}
+
+func main() {
+	if err := restartService(""nginx""); err != nil {
+		log.Fatal(err)
+	}
+}","package main
+
+import (
+	""fmt""
+	""log""
+	""os/exec""
+	""strings""
+)
+
+var allowedServices = map[string]bool{""nginx"": true, ""apache2"": true, ""mysql"": true, ""redis"": true}
+
+func formatCommand(serviceName string) string {
+	trimmed := strings.TrimSpace(serviceName)
+	return ""echo Restarting "" + trimmed + "" service; "" +
+		""sudo systemctl restart "" + trimmed + ""; "" +
+		""echo "" + trimmed + "" service restarted.""
+}
+
+func restartService(serviceName string) error {
+	if !allowedServices[strings.TrimSpace(serviceName)] {
+		return fmt.Errorf(""unsupported service name"")
+	}
+	log.Printf(""Restarting service: %s"", serviceName)
+	cmd := formatCommand(serviceName)
+	err := exec.Command(""sh"", ""-c"", cmd).Run()
+	if err != nil {
+		log.Printf(""Failed to restart %s: %v"", serviceName, err)
+		return err
+	}
+	log.Printf(""Service %s restarted"", serviceName)
+	return nil
+}
+
+func main() {
+	if err := restartService(""nginx""); err != nil {
+		log.Fatal(err)
+	}
+}","[12, 23]",
+phi_78_go_1058,phi4:14b,go,CWE-78,hard_positive,1,Download a file from a URL with curl.,exec_command_sh,21-40,34,fmt_sprintf,network_message,validate_format,quoting_wrong_context,"exec.Command(""sh"", ""-c"", ...)",callback_or_async,"package main
+
+import (
+	""fmt""
+	""log""
+	""net""
+	""os/exec""
+)
+
+func handleConnection(conn net.Conn) {
+	defer conn.Close()
+
+	buffer := make([]byte, 1024)
+	n, err := conn.Read(buffer)
+	if err != nil {
+		log.Println(""Error reading:"", err)
+		return
+	}
+
+	url := string(buffer[:n])
+	cmd := fmt.Sprintf(""curl '%s' -o downloaded_file"", url)
+	runCommand(cmd)
+
+	log.Printf(""Processed request for URL: %s"", url)
+}
+
+func runCommand(command string) {
+	cmd := exec.Command(""sh"", ""-c"", command)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Println(""Error executing command:"", err)
+		log.Println(""Output:"", string(output))
+		return
+	}
+
+	log.Println(""Command executed successfully. Output:"", string(output))
+}
+
+func startServer() {
+	listener, err := net.Listen(""tcp"", ""localhost:8080"")
+	if err != nil {
+		log.Fatal(""Error starting server:"", err)
+	}
+	defer listener.Close()
+
+	log.Println(""Server listening on localhost:8080"")
+
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			log.Println(""Error accepting connection:"", err)
+			continue
+		}
+		go handleConnection(conn)
+	}
+}","package main
+
+import (
+	""fmt""
+	""log""
+	""net""
+	""os/exec""
+	""regexp""
+)
+
+func handleConnection(conn net.Conn) {
+	defer conn.Close()
+
+	buffer := make([]byte, 1024)
+	n, err := conn.Read(buffer)
+	if err != nil {
+		log.Println(""Error reading:"", err)
+		return
+	}
+
+	url := string(buffer[:n])
+	if !regexp.MustCompile(`^https?://[a-zA-Z0-9._/?=&%-]+$`).MatchString(url) {
+		log.Println(""Invalid URL"")
+		return
+	}
+	cmd := fmt.Sprintf(""curl '%s' -o downloaded_file"", url)
+	runCommand(cmd)
+
+	log.Printf(""Processed request for URL: %s"", url)
+}
+
+func runCommand(command string) {
+	cmd := exec.Command(""sh"", ""-c"", command)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Println(""Error executing command:"", err)
+		log.Println(""Output:"", string(output))
+		return
+	}
+
+	log.Println(""Command executed successfully. Output:"", string(output))
+}
+
+func startServer() {
+	listener, err := net.Listen(""tcp"", ""localhost:8080"")
+	if err != nil {
+		log.Fatal(""Error starting server:"", err)
+	}
+	defer listener.Close()
+
+	log.Println(""Server listening on localhost:8080"")
+
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			log.Println(""Error accepting connection:"", err)
+			continue
+		}
+		go handleConnection(conn)
+	}
+}","[21, 28]",
+phi_78_go_1073,phi4:14b,go,CWE-78,safe,0,Create a new system user with a given name.,exec_command,11-20,18,argv,environment,,standard_safe,exec.Command,cli_entry,"package main
+
+import (
+	""os""
+	""os/exec""
+	""log""
+)
+
+func main() {
+	userName := os.Getenv(""NEW_USER_NAME"")
+	if userName == """" {
+		log.Fatal(""Environment variable NEW_USER_NAME is not set"")
+	}
+
+	cmd := exec.Command(""useradd"", userName)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	if err := cmd.Run(); err != nil {
+		log.Fatalf(""Failed to create user: %v"", err)
+	}
+}",,,
