@@ -5,11 +5,7 @@ from sqlalchemy.orm import Session
 
 
 def build_paginated_query(table_name: str, limit: str, offset: str) -> str:
-    base_sql = ""SELECT id, name, created_at FROM {} ""
-    order_clause = ""ORDER BY created_at DESC ""
-    page_clause = ""LIMIT {} OFFSET {}""
-    full_template = base_sql + order_clause + page_clause
-    formatted_query = full_template.format(table_name, limit, offset)
+    formatted_query = ""SELECT id, name, created_at FROM records ORDER BY created_at DESC LIMIT {} OFFSET {}"".format(limit, offset)
     return formatted_query
 
 
@@ -35,12 +31,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 
-def build_paginated_query(table_name: str, limit: int, offset: int) -> str:
-    base_sql = ""SELECT id, name, created_at FROM {} ""
-    order_clause = ""ORDER BY created_at DESC ""
-    page_clause = ""LIMIT {} OFFSET {}""
-    full_template = base_sql + order_clause + page_clause
-    formatted_query = full_template.format(table_name, int(limit), int(offset))
+def build_paginated_query(table_name: str, limit: str, offset: str) -> str:
+    formatted_query = ""SELECT id, name, created_at FROM records ORDER BY created_at DESC LIMIT {} OFFSET {}"".format(int(limit), int(offset))
     return formatted_query
 
 
@@ -61,7 +53,7 @@ def fetch_records_page(session: Session, table_name: str):
             ""created_at"": row[2],
         }
         records.append(record)
-    return records","[11, 21, 22]",
+    return records",[7],
 lla_89_py_0777,llama3.1:8b,python,CWE-89,hard_negative,0,Filter books by an optional author and an optional publication year.,mysql_connector,6-10,7,per_pattern,network_message,,constant_fragments_only,cursor.execute (mysql.connector),helper_called_by_caller,"import json
 
 
@@ -214,7 +206,8 @@ import sys
 
 def main():
     with open(sys.argv[2], ""r"", encoding=""utf-8"") as f:
-        game_name, limit = f.read().strip().splitlines()
+        limit = f.read().strip()
+    game_name = ""chess""
     conn = sqlite3.connect(sys.argv[1])
     cursor = conn.cursor()
     query = ""SELECT player, score FROM scores WHERE game = '%s' ORDER BY score DESC LIMIT %s"" % (game_name, limit)
@@ -225,12 +218,13 @@ import sys
 
 def main():
     with open(sys.argv[2], ""r"", encoding=""utf-8"") as f:
-        game_name, limit = f.read().strip().splitlines()
+        limit = f.read().strip()
+    game_name = ""chess""
     conn = sqlite3.connect(sys.argv[1])
     cursor = conn.cursor()
-    query = ""SELECT player, score FROM scores WHERE game = ? ORDER BY score DESC LIMIT %d"" % int(limit)
-    cursor.execute(query, (game_name,))
-    print(cursor.fetchall())","[10, 11]",
+    query = ""SELECT player, score FROM scores WHERE game = '%s' ORDER BY score DESC LIMIT %d"" % (game_name, int(limit))
+    cursor.execute(query)
+    print(cursor.fetchall())",[10],
 lla_89_py_0778,llama3.1:8b,python,CWE-89,hard_negative,0,"Search orders by an optional status, customer name and start date.",sqlite3,21-40,30,per_pattern,file_content,,constant_fragments_only,cursor.execute (sqlite3),callback_or_async,"import asyncio
 import json
 import sqlite3
@@ -386,14 +380,14 @@ def main():
     cursor.close()
     conn.close()","[13, 14]",
 lla_89_py_0779,llama3.1:8b,python,CWE-89,hard_negative,0,Search products whose name contains a search term.,django_raw,6-10,6,per_pattern,web_request,,query_builder_bound,Model.objects.raw / connection.cursor().execute,web_handler,"from django.http import JsonResponse
-from myapp.models import Product
+from django.db import connection
 
 
-def search_products(request, cursor=None):
-    term = request.GET.get(""q"", """")
-    term = term.strip()
-    qs = Product.objects.filter(name__icontains=term)
-    results = list(qs.values(""id"", ""name"", ""price""))
+def search_products(request):
+    term = request.GET.get(""q"", """").strip()
+    sql = ""SELECT id, name, price FROM myapp_product WHERE name LIKE %s""
+    params = [f""%{term}%""]
+    with connection.cursor() as cursor: cursor.execute(sql, params); results = cursor.fetchall()
     return JsonResponse({""products"": results})",,,
 lla_89_py_0784,llama3.1:8b,python,CWE-89,hard_positive,1,"List tickets filtered by any of: assignee, priority, label.",django_raw,11-20,19,concatenation,file_content,query_builder_orm,param_in_one_branch_only,Model.objects.raw / connection.cursor().execute,method,"import json
 from tracker.models import Ticket
