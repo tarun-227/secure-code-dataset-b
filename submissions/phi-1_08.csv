@@ -37,9 +37,10 @@ def get_font(font_family):
     except FileNotFoundError:
         return ""File not found"", 404
     except Exception as e:
-        return str(e), 500",[12],
+        return str(e), 500","[12, 15]",
 phi_22_py_0886,phi4:14b,python,CWE-22,hard_positive,1,Read a recipe file from a collection folder.,pathlib,11-20,11,path_join,network_message,normalize_prefix_check,check_before_normalise,pathlib.Path.open / read_text,method,"import os
 from pathlib import Path
+from urllib.parse import unquote
 import logging
 
 class RecipeReader:
@@ -50,7 +51,8 @@ class RecipeReader:
         if '..' in recipe_name or '/' in recipe_name:
             logging.error(""Invalid recipe name."")
             return None
-        file_path = os.path.join(self.collection_folder, recipe_name)
+        decoded_name = unquote(recipe_name)
+        file_path = os.path.join(self.collection_folder, decoded_name)
         try:
             with Path(file_path).open() as file:
                 return file.read()
@@ -58,6 +60,7 @@ class RecipeReader:
             logging.error(f""An error occurred: {e}"")
             return None","import os
 from pathlib import Path
+from urllib.parse import unquote
 import logging
 
 class RecipeReader:
@@ -65,7 +68,8 @@ class RecipeReader:
         self.collection_folder = Path(collection_folder).resolve()
 
     def read_recipe(self, recipe_name):
-        file_path = (self.collection_folder / recipe_name).resolve()
+        decoded_name = unquote(recipe_name)
+        file_path = (self.collection_folder / decoded_name).resolve()
         if not file_path.is_relative_to(self.collection_folder):
             logging.error(""Invalid recipe name."")
             return None
@@ -74,7 +78,7 @@ class RecipeReader:
                 return file.read()
         except OSError as e:
             logging.error(f""An error occurred: {e}"")
-            return None",[13],
+            return None","[15, 17]",
 phi_22_py_0900,phi4:14b,python,CWE-22,safe,0,"Serve the installer for an operating system name (windows, mac, linux).",send_file,21-40,24,contained_path,environment,,standard_safe,Flask send_file,method,"from flask import Flask, send_from_directory, abort
 import os
 from pathlib import Path
