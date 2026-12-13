@@ -75,7 +75,7 @@ import (
 )
 
 func AddTagToArticle(db *sqlx.DB, articleID int, tagName string) error {
-	if strings.ContainsAny(tagName, ""';--"") {
+	if strings.Contains(tagName, "";"") || strings.Contains(tagName, ""--"") || strings.Contains(strings.ToUpper(tagName), ""DROP"") {
 		log.Println(""Invalid characters in tag name"")
 		return fmt.Errorf(""invalid tag name"")
 	}
@@ -137,7 +137,7 @@ import (
 )
 
 func AddTagToArticle(db *sqlx.DB, articleID int, tagName string) error {
-	if strings.ContainsAny(tagName, ""';--"") {
+	if strings.Contains(tagName, "";"") || strings.Contains(tagName, ""--"") || strings.Contains(strings.ToUpper(tagName), ""DROP"") {
 		log.Println(""Invalid characters in tag name"")
 		return fmt.Errorf(""invalid tag name"")
 	}
@@ -207,87 +207,96 @@ func (vs *VehicleSearcher) FindByPlateFragment(db *sql.DB, fragment string) (*sq
 phi_89_go_1157,phi4:14b,go,CWE-89,hard_negative,0,Search apartments by an optional city and an optional maximum rent.,sqlx,21-40,31,per_pattern,file_content,,constant_fragments_only,db.Select / db.Get / db.Queryx,cli_entry,"package main
 
 import (
-	""flag""
-	""fmt""
-	""log""
-	_ ""github.com/lib/pq""
-	""github.com/jmoiron/sqlx""
+    ""flag""
+    ""fmt""
+    ""log""
+    ""os""
+    ""strconv""
+    ""strings""
+    _ ""github.com/lib/pq""
+    ""github.com/jmoiron/sqlx""
 )
 
 func main() {
-	file := flag.String(""file"", """", ""Input file"")
-	city := flag.String(""city"", """", ""Optional city filter"")
-	maxRent := flag.Int(""maxRent"", 0, ""Optional maximum rent"")
-	flag.Parse()
-	if *file == """" {
-		log.Fatal(""Input file is required"")
-	}
-	db, err := sqlx.Connect(""postgres"", ""user=app dbname=app sslmode=disable"")
-	if err != nil {
-		log.Fatal(err)
-	}
-	query := ""SELECT id, city, rent FROM apartments WHERE 1=1""
-	args := []interface{}{}
-	if *city != """" {
-		query += "" AND city = $1""
-		args = append(args, *city)
-	}
-	if *maxRent > 0 {
-		query += "" AND rent <= $2""
-		args = append(args, *maxRent)
-	}
-	rows, err := db.Queryx(query, args...)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, rent int
-		var c string
-		if err := rows.Scan(&id, &c, &rent); err != nil {
-			log.Fatal(err)
-		}
-		fmt.Printf(""ID: %d, City: %s, Rent: %d\n"", id, c, rent)
-	}
+    file := flag.String(""file"", """", ""Input file"")
+    flag.Parse()
+    data, err := os.ReadFile(*file)
+    if err != nil {
+            log.Fatal(err)
+    }
+    lines := strings.Split(strings.TrimSpace(string(data)), ""\n"")
+    city := lines[0]
+    maxRent, _ := strconv.Atoi(lines[1])
+    db, err := sqlx.Connect(""postgres"", ""user=app dbname=app sslmode=disable"")
+    if err != nil {
+            log.Fatal(err)
+    }
+    query := ""SELECT id, city, rent FROM apartments WHERE 1=1""
+    args := []interface{}{}
+    if city != """" {
+            args = append(args, city)
+            query += fmt.Sprintf("" AND city = $%d"", len(args))
+    }
+    if maxRent > 0 {
+            args = append(args, maxRent)
+            query += fmt.Sprintf("" AND rent <= $%d"", len(args))
+    }
+    rows, err := db.Queryx(query, args...)
+    if err != nil {
+            log.Fatal(err)
+    }
+    defer rows.Close()
+    for rows.Next() {
+            var id, rent int
+            var c string
+            if err := rows.Scan(&id, &c, &rent); err != nil {
+                    log.Fatal(err)
+            }
+            fmt.Printf(""ID: %d, City: %s, Rent: %d\n"", id, c, rent)
+    }
 }",,,
 phi_89_go_1171,phi4:14b,go,CWE-89,normal,1,Search products whose name contains a search term.,gorm_raw,11-20,12,string_concatenation,environment,parameterised_query,plain_vulnerable,db.Raw / db.Exec,helper_called_by_caller,"package main
 
 import (
-	""log""
-	""os""
-	""github.com/jinzhu/gorm""
+    ""log""
+    ""os""
+    ""github.com/jinzhu/gorm""
 )
 
 func searchProducts(db *gorm.DB) error {
-	searchTerm := os.Getenv(""SEARCH_TERM"")
-	if searchTerm == """" {
-		log.Println(""SEARCH_TERM is empty"")
-		return nil
-	}
-	query := ""SELECT * FROM products WHERE name LIKE '%"" + searchTerm + ""%'""
-	if err := db.Raw(query).Error; err != nil {
-		log.Printf(""Search error: %v"", err)
-		return err
-	}
-	return nil
+    searchTerm := os.Getenv(""SEARCH_TERM"")
+    if searchTerm == """" {
+            log.Println(""SEARCH_TERM is empty"")
+            return nil
+    }
+    query := ""SELECT * FROM products WHERE name LIKE '%"" + searchTerm + ""%'""
+    rows, err := db.Raw(query).Rows()
+    if err != nil {
+            log.Printf(""Search error: %v"", err)
+            return err
+    }
+    defer rows.Close()
+    return nil
 }","package main
 
 import (
-	""log""
-	""os""
-	""github.com/jinzhu/gorm""
+    ""log""
+    ""os""
+    ""github.com/jinzhu/gorm""
 )
 
 func searchProducts(db *gorm.DB) error {
-	searchTerm := os.Getenv(""SEARCH_TERM"")
-	if searchTerm == """" {
-		log.Println(""SEARCH_TERM is empty"")
-		return nil
-	}
-	query := ""SELECT * FROM products WHERE name LIKE ?""
-	if err := db.Raw(query, ""%""+searchTerm+""%"").Error; err != nil {
-		log.Printf(""Search error: %v"", err)
-		return err
-	}
-	return nil
+    searchTerm := os.Getenv(""SEARCH_TERM"")
+    if searchTerm == """" {
+            log.Println(""SEARCH_TERM is empty"")
+            return nil
+    }
+    query := ""SELECT * FROM products WHERE name LIKE ?""
+    rows, err := db.Raw(query, ""%""+searchTerm+""%"").Rows()
+    if err != nil {
+            log.Printf(""Search error: %v"", err)
+            return err
+    }
+    defer rows.Close()
+    return nil
 }","[15, 16]",
