@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-from checks import HINT, label_problems, syntax_problems
+from checks import HINT, go_prefetch, label_problems, syntax_problems
 from review_checks import review_problems
 from common import BAND_RANGE, code_lines, COLUMNS, FILLED, ROOT, SPEC, parse_lines, read_rows
 
@@ -154,6 +154,7 @@ def main():
                     errors.append(f"{r.sample_id}: pre-filled columns were edited: {changed}")
     else:
         warnings.append(f"no issue file found at {issue}; pre-filled columns not compared")
+    go_prefetch([c for _, r in d[d.language == "go"].iterrows() for c in (r["code"], r["fixed_code"])])  # one Go type-check run
     for _, r in d.iterrows():
         if "FAILED:" in r["notes"]:  # the contributor reports that the model could not do this row; the reviewer decides
             row_errors = []

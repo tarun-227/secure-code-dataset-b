@@ -101,6 +101,8 @@ Fix every line that says `ERROR` and run it again until it says `OK - you can co
 
 The checker now also catches the mistakes reviewers asked for most often: `vulnerable_lines` that point at a comment or miss the line that runs the query, the wrong placeholder for your library (libpq uses `$1`, sqlite3 and MySQL use `?`, psycopg2 uses `%s`), missing `#include` lines, and hard rows that do not follow their pattern. A `WARNING` is a rough check, but reviewers ask for most of them to be fixed, so fix it or explain in `notes` why the row is right.
 
+For Go rows, install Go (https://go.dev/dl/) so the checker can type-check the code: it then reports unused imports, undeclared variables and calls that return a different number of values, all of which stop Go from compiling. Packages that are not part of Go itself (gorm, sqlx) are not installed, so calls into them are not checked; check those by hand.
+
 **Step 7. Save your work to GitHub.**
 ```
 git add submissions/phi-2_00.csv
