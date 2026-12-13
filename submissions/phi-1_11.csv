@@ -157,7 +157,7 @@ def handle_request(api_key, key_store=None):
 if __name__ == ""__main__"":
     store = {}
     response, status_code = handle_request(""example_api_key_12345"", store)
-    print(response, status_code)","[11, 17]",
+    print(response, status_code)","[9, 11]",
 phi_338_py_1000,phi4:14b,python,CWE-338,safe,0,Generate a password for a new Wi-Fi guest network.,password,11-20,13,csprng,not_applicable,,standard_safe,random.choice / random.randint,helper_called_by_caller,"import secrets
 import string
 
@@ -177,10 +177,8 @@ def create_wifi_password():
         return None",,,
 phi_338_py_0982,phi4:14b,python,CWE-338,hard_negative,0,Reconnect to a message broker after a random pause.,non_security,6-10,7,per_pattern,not_applicable,,retry_jitter,random.choice / random.randint,callback_or_async,"import asyncio
 import random
-import time
-from some_message_broker_library import connect, disconnect
 
-async def reconnect_with_jitter(retries=3):
+async def reconnect_with_jitter(connect, disconnect, retries=3):
     if retries < 1:
         raise ValueError(""Retries must be at least 1."")
     await disconnect()
