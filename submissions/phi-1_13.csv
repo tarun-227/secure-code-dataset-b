@@ -66,32 +66,30 @@ func main() {
 		log.Fatal(err)
 	}
 	defer rows.Close()
-}","[16, 17]",
+}","[20, 21]",
 phi_89_go_1154,phi4:14b,go,CWE-89,hard_negative,0,"Count sign-ups per country, optionally only for one country.",gorm_raw,11-20,14,per_pattern,function_argument,,constant_fragments_only,db.Raw / db.Exec,helper_called_by_caller,"package main
 
 import (
-	""github.com/jinzhu/gorm""
+    ""github.com/jinzhu/gorm""
 )
 
 func countSignUpsPerCountry(db *gorm.DB, countryFilter string) map[string]int {
-	query := ""SELECT country, COUNT(*) FROM users GROUP BY country""
-	if countryFilter != """" {
-		query += "" HAVING country = ?""
-	}
-	rows, err := db.Raw(query, countryFilter).Rows()
-	if err != nil {
-		return nil
-	}
-	defer rows.Close()
-	result := make(map[string]int)
-	for rows.Next() {
-		var country string
-		var count int
-		if err := rows.Scan(&country, &count); err == nil {
-			result[country] = count
-		}
-	}
-	return result
+    query := ""SELECT country, COUNT(*) FROM users GROUP BY country""
+    var args []interface{}
+    if countryFilter != """" {
+            query += "" HAVING country = ?""
+            args = append(args, countryFilter)
+    }
+    rows, err := db.Raw(query, args...).Rows()
+    if err != nil { return nil }
+    defer rows.Close()
+    result := make(map[string]int)
+    for rows.Next() {
+            var country string
+            var count int
+            if err := rows.Scan(&country, &count); err == nil { result[country] = count }
+    }
+    return result
 }",,,
 phi_89_go_1168,phi4:14b,go,CWE-89,normal,1,Insert a new audit-log entry with an action and a user name.,database_sql,11-20,11,fmt_sprintf,web_request,parameterised_query,plain_vulnerable,db.Query / db.Exec,method,"package main
 
@@ -122,7 +120,6 @@ func (l *Logger) InsertAuditLogEntry(w http.ResponseWriter, r *http.Request) {
 
 import (
 	""database/sql""
-	""fmt""
 	""net/http""
 )
 
@@ -146,35 +143,35 @@ func (l *Logger) InsertAuditLogEntry(w http.ResponseWriter, r *http.Request) {
 phi_89_go_1160,phi4:14b,go,CWE-89,hard_positive,1,Count the rows of a lookup table chosen by name.,sqlx,6-10,10,fmt_sprintf,command_line,allow_list,identifier_from_input,db.Select / db.Get / db.Queryx,method,"package main
 
 import (
-	""fmt""
-	""github.com/jmoiron/sqlx""
-	""os""
+    ""fmt""
+    ""github.com/jmoiron/sqlx""
 )
 
 type Database struct {
-	db *sqlx.DB
+    db *sqlx.DB
 }
 
 func (db *Database) CountRows(tableName string) (int, error) {
-	query := fmt.Sprintf(""SELECT COUNT(*) FROM %s"", tableName)
-	return 0, db.db.Get(&count, query)
+    var count int
+    query := fmt.Sprintf(""SELECT COUNT(*) FROM %s"", tableName)
+    return count, db.db.Get(&count, query)
 }","package main
 
 import (
-	""fmt""
-	""github.com/jmoiron/sqlx""
-	""os""
+    ""fmt""
+    ""github.com/jmoiron/sqlx""
 )
 
 type Database struct {
-	db *sqlx.DB
+    db *sqlx.DB
 }
 
 func (db *Database) CountRows(tableName string) (int, error) {
-	allowed := map[string]bool{""users"": true, ""orders"": true}
-	if !allowed[tableName] { return 0, fmt.Errorf(""invalid table"") }
-	query := fmt.Sprintf(""SELECT COUNT(*) FROM %s"", tableName)
-	return 0, db.db.Get(&count, query)
+    allowed := map[string]bool{""users"": true, ""orders"": true}
+    if !allowed[tableName] { return 0, fmt.Errorf(""invalid table"") }
+    var count int
+    query := fmt.Sprintf(""SELECT COUNT(*) FROM %s"", tableName)
+    return count, db.db.Get(&count, query)
 }","[14, 15]",
 phi_89_go_1174,phi4:14b,go,CWE-89,safe,0,Show the orders for the customer name stored on a support ticket.,database_sql,11-20,15,parameterised,database_value,,standard_safe,db.Query / db.Exec,callback_or_async,"package main
 
@@ -203,18 +200,19 @@ func fetchCustomerOrders(db *sql.DB, ticketID int) {
 phi_89_go_1155,phi4:14b,go,CWE-89,hard_negative,0,Return the events matching a list of ids.,gorm_raw,6-10,10,per_pattern,environment,,generated_placeholders,db.Raw / db.Exec,cli_entry,"package main
 
 import (
-	""strings""
-	""gorm.io/gorm""
+    ""os""
+    ""strings""
+    ""gorm.io/gorm""
 )
 
-func fetchEvents(db *gorm.DB, ids []int) ([]string, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	query := ""SELECT name FROM events WHERE id IN ("" + strings.Repeat(""?,"", len(ids)-1) + ""?)""
-	var names []string
-	err := db.Raw(query, ids).Pluck(""name"", &names).Error
-	return names, err
+func main() {
+    var db *gorm.DB
+    parts := strings.Split(os.Getenv(""EVENT_IDS""), "","")
+    args := make([]interface{}, len(parts))
+    for i, p := range parts { args[i] = p }
+    query := ""SELECT name FROM events WHERE id IN ("" + strings.Repeat(""?,"", len(args)-1) + ""?)""
+    var names []string
+    _ = db.Raw(query, args...).Pluck(""name"", &names).Error
 }",,,
 phi_89_go_1169,phi4:14b,go,CWE-89,normal,1,Look up a user's profile by username.,database_sql,6-10,6,fmt_sprintf,network_message,parameterised_query,plain_vulnerable,db.Query / db.Exec,callback_or_async,"package main
 
@@ -251,7 +249,6 @@ phi_89_go_1163,phi4:14b,go,CWE-89,no_code,0,Parse a date string in YYYY-MM-DD fo
 
 import (
 	""encoding/json""
-	""fmt""
 	""net/http""
 	""time""
 )
@@ -293,41 +290,43 @@ func parseDateHandler(w http.ResponseWriter, r *http.Request) {
 phi_89_go_1156,phi4:14b,go,CWE-89,hard_negative,0,Mark a list of messages as read.,gorm_raw,21-40,40,per_pattern,network_message,,generated_placeholders,db.Raw / db.Exec,method,"package main
 
 import (
-	""fmt""
-	""log""
-	""strings""
+    ""fmt""
+    ""log""
+    ""strings""
 
-	""gorm.io/gorm""
+    ""gorm.io/gorm""
 )
 
 type MessageService struct {
-	DB *gorm.DB
+    DB *gorm.DB
 }
 
 func (ms *MessageService) MarkMessagesAsRead(messageIDs []string) error {
-	if len(messageIDs) == 0 {
-		return fmt.Errorf(""no message IDs provided"")
-	}
+    if len(messageIDs) == 0 {
+            return fmt.Errorf(""no message IDs provided"")
+    }
 
-	idStrings := make([]string, len(messageIDs))
-	for i, id := range messageIDs {
-		idStrings[i] = fmt.Sprintf(""'%s'"", id)
-	}
+    placeholders := make([]string, len(messageIDs))
+    args := make([]interface{}, len(messageIDs))
+    for i, id := range messageIDs {
+            placeholders[i] = ""?""
+            args[i] = id
+    }
 
-	query := fmt.Sprintf(""UPDATE messages SET read = TRUE WHERE id IN (%s)"", strings.Join(idStrings, "",""))
-	result := ms.DB.Exec(query)
+    query := fmt.Sprintf(""UPDATE messages SET read = TRUE WHERE id IN (%s)"", strings.Join(placeholders, "",""))
+    result := ms.DB.Exec(query, args...)
 
-	if err := result.Error; err != nil {
-		log.Printf(""Error marking messages as read: %v"", err)
-		return err
-	}
+    if err := result.Error; err != nil {
+            log.Printf(""Error marking messages as read: %v"", err)
+            return err
+    }
 
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		log.Printf(""Error fetching rows affected: %v"", err)
-		return err
-	}
+    rowsAffected, err := result.RowsAffected()
+    if err != nil {
+            log.Printf(""Error fetching rows affected: %v"", err)
+            return err
+    }
 
-	log.Printf(""Successfully marked %d messages as read"", rowsAffected)
-	return nil
+    log.Printf(""Successfully marked %d messages as read"", rowsAffected)
+    return nil
 }",,,
