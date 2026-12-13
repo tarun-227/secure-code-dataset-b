@@ -1,6 +1,5 @@
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 phi_22_py_0898,phi4:14b,python,CWE-22,safe,0,Read a markdown page for a wiki path such as guides/setup.,pathlib,6-10,8,contained_path,database_value,,standard_safe,pathlib.Path.open / read_text,web_handler,"from pathlib import Path
-import requests
 
 def fetch_wiki_content(base_folder, wiki_path):
     base = Path(base_folder).resolve()
@@ -8,9 +7,10 @@ def fetch_wiki_content(base_folder, wiki_path):
 
     if not target_path.is_relative_to(base):
         return None
+    if not target_path.is_file():
+        return None
 
-    response = requests.get(f""https://example.com/wiki/{target_path}"")
-    return response.text if response.ok else None",,,
+    return target_path.read_text(encoding='utf-8')",,,
 phi_22_py_0892,phi4:14b,python,CWE-22,normal,1,Read the sample data file for a demo chosen by name.,pathlib,21-40,40,pathlib_div,environment,id_to_file_map,plain_vulnerable,pathlib.Path.open / read_text,plain_function,"import os
 from pathlib import Path
 
@@ -33,7 +33,6 @@ def read_sample_data():
     return content
 
 def log_error(message):
-    # Basic logging function, could be expanded to log to a file
     print(f""Error: {message}"")
 
 def main():
@@ -41,9 +40,7 @@ def main():
         data = read_sample_data()
         print(data)
     except Exception as e:
-        log_error(str(e))
-
-# The main function and logging are kept simple and do not hint at security concerns.","import os
+        log_error(str(e))","import os
 from pathlib import Path
 
 def read_sample_data():
@@ -51,10 +48,10 @@ def read_sample_data():
     if not demo_name:
         raise ValueError(""Environment variable 'DEMO_NAME' not set"")
 
+    data_dir = Path('/usr/local/share/demos')
     demo_map = {'demo1': 'file1.txt', 'demo2': 'file2.txt', 'demo3': 'file3.txt'}
     if demo_name not in demo_map:
         raise ValueError(f""Invalid demo name: {demo_name}"")
-    data_dir = Path('/usr/local/share/demos')
     file_path = data_dir / demo_map[demo_name]
 
     try:
@@ -68,7 +65,6 @@ def read_sample_data():
     return content
 
 def log_error(message):
-    # Basic logging function, could be expanded to log to a file
     print(f""Error: {message}"")
 
 def main():
@@ -76,7 +72,7 @@ def main():
         data = read_sample_data()
         print(data)
     except Exception as e:
-        log_error(str(e))","[10, 16, 18]",
+        log_error(str(e))","[10, 13]",
 phi_22_py_0879,phi4:14b,python,CWE-22,hard_negative,0,Return the contents of a document by its file name.,open,11-20,15,per_pattern,file_content,,safe_filename_fixed_folder,open,helper_called_by_caller,"import os
 
 def get_document_content(file_name):
@@ -132,6 +128,7 @@ def read_locale_file(locale_code):
 def get_locale_data(locale_code):
     return read_locale_file(locale_code)","[4, 6]",
 phi_22_py_0885,phi4:14b,python,CWE-22,hard_positive,1,Read the help page for a command name chosen from the menu.,pathlib,41-100,60,concatenation,web_request,id_to_file_map,misses_absolute_path,pathlib.Path.open / read_text,callback_or_async,"import logging
+import os
 import pathlib
 from flask import Flask, request, jsonify
 
@@ -167,7 +164,7 @@ async def get_command_help():
         log_error(err_msg)
         return jsonify({""error"": err_msg}), 400
 
-    file_path = ""/commands/"" + command_name + "".txt""
+    file_path = os.path.join(""/commands"", command_name + "".txt"")
     try:
         help_content = pathlib.Path(file_path).read_text()
         payload = format_help_payload(command_name, help_content)
@@ -185,7 +182,8 @@ def health_check():
     return jsonify({""status"": ""ok""}), 200
 
 if __name__ == ""__main__"":
-    app.run(debug=True)","import logging
+    app.run()","import logging
+import os
 import pathlib
 from flask import Flask, request, jsonify
 
@@ -226,7 +224,7 @@ async def get_command_help():
     if not file_name:
         log_error(f""Invalid command name: {command_name}"")
         return jsonify({""error"": ""Invalid command name""}), 400
-    file_path = ""/commands/"" + file_name
+    file_path = os.path.join(""/commands"", file_name)
     try:
         help_content = pathlib.Path(file_path).read_text()
         payload = format_help_payload(command_name, help_content)
@@ -244,26 +242,22 @@ def health_check():
     return jsonify({""status"": ""ok""}), 200
 
 if __name__ == ""__main__"":
-    app.run(debug=True)","[37, 39]",
+    app.run()","[38, 40]",
 phi_22_py_0899,phi4:14b,python,CWE-22,safe,0,Delete a cached thumbnail for an image path.,os_remove,21-40,28,contained_path,command_line,,standard_safe,os.remove,cli_entry,"import os
 import sys
 import logging
 
 def delete_thumbnail(image_path, base_folder):
     try:
-        # Resolve absolute paths
         abs_image_path = os.path.abspath(image_path)
         abs_base_folder = os.path.abspath(base_folder)
 
-        # Check if the resolved image path is within the base folder
-        if not abs_image_path.startswith(abs_base_folder):
+        if os.path.commonpath([abs_image_path, abs_base_folder]) != abs_base_folder:
             logging.error(""Image path is outside the base folder."")
             return
 
-        # Derive the thumbnail path
         thumbnail_path = abs_image_path + "".thumbnail""
 
-        # Check if the thumbnail file exists
         if os.path.exists(thumbnail_path):
             os.remove(thumbnail_path)
             logging.info(f""Deleted thumbnail: {thumbnail_path}"")
@@ -274,19 +268,15 @@ def delete_thumbnail(image_path, base_folder):
         logging.error(f""An error occurred: {e}"")
 
 def main():
-    # Set up logging
     logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
-    # Check if the correct number of arguments is provided
     if len(sys.argv) != 3:
         logging.error(""Usage: python script.py <image_path> <base_folder>"")
         sys.exit(1)
 
-    # Extract arguments
     image_path = sys.argv[1]
     base_folder = sys.argv[2]
 
-    # Call the function to delete the thumbnail
     delete_thumbnail(image_path, base_folder)
 
 if __name__ == ""__main__"":
@@ -336,7 +326,7 @@ def delete_file_by_name(file_name):
     except FileNotFoundError:
         print(f""File {file_name} not found."")
     except Exception as e:
-        print(f""An error occurred: {e}"")","[6, 7, 12, 14]",
+        print(f""An error occurred: {e}"")","[6, 7]",
 phi_22_py_0888,phi4:14b,python,CWE-22,no_code,0,Validate that a locale code looks like xx_YY.,none,21-40,38,none,not_applicable,,no_dangerous_call,,method,"import re
 import logging
 
