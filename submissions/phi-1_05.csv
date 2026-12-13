@@ -1,0 +1,193 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_78_py_1095,phi4:14b,python,CWE-78,normal,1,Show the certificate of a remote HTTPS host with openssl.,os_popen,21-40,40,percent_format,database_value,validate_format,plain_vulnerable,os.popen,web_handler,"import os
+import logging
+import sqlite3
+from flask import Flask, request
+
+app = Flask(__name__)
+logging.basicConfig(level=logging.INFO)
+
+def get_certificate_from_db(cert_id):
+    conn = sqlite3.connect(""certs.db"")
+    cur = conn.cursor()
+    cur.execute(""SELECT hostname FROM certificates WHERE id = ?"", (cert_id,))
+    row = cur.fetchone()
+    conn.close()
+    return row[0] if row else None
+
+def fetch_certificate(hostname):
+    command = ""echo | openssl s_client -servername %s -connect %s:443 2>/dev/null | openssl x509 -noout -text"" % (hostname, hostname)
+    process = os.popen(command)
+    certificate = process.read()
+    process.close()
+    return certificate
+
+def log_certificate(certificate):
+    logging.info(""Certificate details:\n%s"", certificate)
+
+@app.route(""/cert"")
+def handle_request():
+    cert_id = request.args.get(""id"", ""1"")
+    hostname = get_certificate_from_db(cert_id)
+    if not hostname:
+        logging.error(""Hostname is empty or invalid."")
+        return ""Not found"", 404
+    try:
+        certificate = fetch_certificate(hostname)
+        log_certificate(certificate)
+        return certificate, 200
+    except Exception as e:
+        logging.error(""An error occurred: %s"", str(e))
+        return ""Error"", 500","import os
+import logging
+import sqlite3
+import re
+from flask import Flask, request
+
+app = Flask(__name__)
+logging.basicConfig(level=logging.INFO)
+
+def get_certificate_from_db(cert_id):
+    conn = sqlite3.connect(""certs.db"")
+    cur = conn.cursor()
+    cur.execute(""SELECT hostname FROM certificates WHERE id = ?"", (cert_id,))
+    row = cur.fetchone()
+    conn.close()
+    return row[0] if row else None
+
+def fetch_certificate(hostname):
+    if not re.match(r""^[a-zA-Z0-9][a-zA-Z0-9.-]*$"", hostname):
+        raise ValueError(""Invalid hostname format"")
+    command = ""echo | openssl s_client -servername %s -connect %s:443 2>/dev/null | openssl x509 -noout -text"" % (hostname, hostname)
+    process = os.popen(command)
+    certificate = process.read()
+    process.close()
+    return certificate
+
+def log_certificate(certificate):
+    logging.info(""Certificate details:\n%s"", certificate)
+
+@app.route(""/cert"")
+def handle_request():
+    cert_id = request.args.get(""id"", ""1"")
+    hostname = get_certificate_from_db(cert_id)
+    if not hostname:
+        logging.error(""Hostname is empty or invalid."")
+        return ""Not found"", 404
+    try:
+        certificate = fetch_certificate(hostname)
+        log_certificate(certificate)
+        return certificate, 200
+    except Exception as e:
+        logging.error(""An error occurred: %s"", str(e))
+        return ""Error"", 500","[18, 19]",
+phi_78_py_1085,phi4:14b,python,CWE-78,hard_positive,1,Convert an uploaded image to PNG with an external tool.,subprocess,11-20,16,argv_list,network_message,allow_list,argument_injection_dash,subprocess.run with an argument list,callback_or_async,"import asyncio
+import subprocess
+import logging
+
+async def process_image(image_path):
+    if not image_path or not isinstance(image_path, str):
+        logging.error(""Invalid image path provided."")
+        return
+
+    command = [""convert"", image_path, ""-format"", ""png"", ""output.png""]
+    logging.info(f""Executing command: {' '.join(command)}"")
+    try:
+        def _run():
+            return subprocess.run(command, check=True)
+        await asyncio.to_thread(_run)
+        logging.info(""Image conversion completed successfully."")
+    except subprocess.CalledProcessError as e:
+        logging.error(f""An error occurred during image conversion: {e}"")","import asyncio
+import subprocess
+import logging
+
+ALLOWED_IMAGES = {""photo.jpg"", ""banner.png"", ""logo.png""}
+
+async def process_image(image_path):
+    if not image_path or not isinstance(image_path, str):
+        logging.error(""Invalid image path provided."")
+        return
+    if image_path not in ALLOWED_IMAGES:
+        logging.error(""Image path is not in allowed list."")
+        return
+
+    command = [""convert"", image_path, ""-format"", ""png"", ""output.png""]
+    logging.info(f""Executing command: {' '.join(command)}"")
+    try:
+        def _run():
+            return subprocess.run(command, check=True)
+        await asyncio.to_thread(_run)
+        logging.info(""Image conversion completed successfully."")
+    except subprocess.CalledProcessError as e:
+        logging.error(f""An error occurred during image conversion: {e}"")","[10, 14]",
+phi_78_py_1100,phi4:14b,python,CWE-78,safe,0,Generate a PDF from an HTML file.,subprocess,6-10,10,argv,network_message,,standard_safe,subprocess.run / subprocess.call with shell=True,callback_or_async,"import asyncio
+import subprocess
+from aiohttp import web
+
+async def handle(request):
+    html_content = await request.text()
+    with open('temp.html', 'w') as f:
+        f.write(html_content)
+    process = await asyncio.create_subprocess_exec('wkhtmltopdf', 'temp.html', 'output.pdf', stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    stdout, stderr = await process.communicate()
+    return web.Response(text=stderr.decode() if stderr else 'PDF generated successfully')",,,
+phi_78_py_1081,phi4:14b,python,CWE-78,hard_negative,0,Make a thumbnail of the first page of a PDF.,subprocess,6-10,7,per_pattern,command_line,,all_args_quoted,subprocess.run / subprocess.call with shell=True,helper_called_by_caller,"import shlex
+import subprocess
+import sys
+
+def make_thumbnail(pdf_path, output_path):
+    cmd = f""pdfimages -j -f 1 -l 1 {shlex.quote(pdf_path)} {shlex.quote(output_path)}""
+    subprocess.run(cmd, shell=True, check=True)
+
+def create_thumbnail():
+    pdf_path = sys.argv[1]
+    output_path = 'thumbnail.png'
+    make_thumbnail(pdf_path, output_path)
+
+create_thumbnail()",,,
+phi_78_py_1096,phi4:14b,python,CWE-78,normal,1,Search a directory for files whose content matches a pattern.,os_system,11-20,12,f_string,database_value,argv_no_shell,plain_vulnerable,os.system,callback_or_async,"import asyncio
+import os
+import sqlite3
+
+async def search_files_in_directory(value):
+    connection = sqlite3.connect('example.db')
+    cursor = connection.cursor()
+    cursor.execute(""SELECT pattern FROM patterns WHERE id = ?"", (1,))
+    pattern = cursor.fetchone()[0]
+
+    command = f""grep -rl '{pattern}' /some/directory {value} && echo 'Search complete'""
+    os.system(command)
+    connection.close()
+
+def log_error(error_message):
+    with open('error.log', 'a') as log_file:
+        log_file.write(error_message + '\n')
+
+try:
+    asyncio.run(search_files_in_directory(""user_input_value""))
+except Exception as e:
+    log_error(str(e))","import asyncio
+import sqlite3
+import subprocess
+
+async def search_files_in_directory(value):
+    connection = sqlite3.connect('example.db')
+    cursor = connection.cursor()
+    cursor.execute(""SELECT pattern FROM patterns WHERE id = ?"", (1,))
+    pattern = cursor.fetchone()[0]
+
+    command = [""grep"", ""-rl"", pattern, ""/some/directory""]
+    if value:
+        command.append(value)
+    subprocess.run(command, check=True)
+    connection.close()
+
+def log_error(error_message):
+    with open('error.log', 'a') as log_file:
+        log_file.write(error_message + '\n')
+
+try:
+    asyncio.run(search_files_in_directory(""user_input_value""))
+except Exception as e:
+    log_error(str(e))","[11, 12]",
