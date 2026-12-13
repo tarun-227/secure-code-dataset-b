@@ -390,20 +390,20 @@ class TermsOfServiceHandler(BaseHTTPRequestHandler):
         try:
             query = self.path.split('?', 1)[1]
             params = dict(qc.split('=') for qc in query.split('&'))
-            language_code = params.get('lang', 'en')
+            file_name = params.get('file', 'tos_en.txt')
         except Exception as e:
             logging.error(f""Error parsing query parameters: {e}"")
             self.send_error(400, ""Bad Request: Invalid query parameters."")
             return
 
-        if not language_code:
-            logging.warning(""Empty language code."")
-            self.send_error(400, ""Bad Request: Language code required."")
+        if not file_name:
+            logging.warning(""Empty file name."")
+            self.send_error(400, ""Bad Request: File name required."")
             return
 
-        file_path = pathlib.Path('/path/to/tos/') / f""tos_{language_code}.txt""
+        file_path = pathlib.Path('/path/to/tos/') / file_name
 
-        if file_path.suffix != '.txt':
+        if not file_name.endswith('.txt'):
             logging.warning(f""Invalid file extension for: {file_path}"")
             self.send_error(400, ""Bad Request: Invalid file extension."")
             return
@@ -420,7 +420,7 @@ class TermsOfServiceHandler(BaseHTTPRequestHandler):
             self.send_error(500, ""Internal Server Error: Could not read terms of service."")
             return
 
-        logging.info(f""Serving terms of service for {language_code}"")
+        logging.info(f""Serving terms of service for {file_name}"")
         self.send_response(200)
         self.send_header('Content-type', 'text/plain')
         self.end_headers()
@@ -435,6 +435,7 @@ def run(server_class=HTTPServer, handler_class=TermsOfServiceHandler, port=8080)
 if __name__ == ""__main__"":
     run()","import logging
 import pathlib
+import re
 import sqlite3
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -445,20 +446,20 @@ class TermsOfServiceHandler(BaseHTTPRequestHandler):
         try:
             query = self.path.split('?', 1)[1]
             params = dict(qc.split('=') for qc in query.split('&'))
-            language_code = params.get('lang', 'en')
+            file_name = params.get('file', 'tos_en.txt')
         except Exception as e:
             logging.error(f""Error parsing query parameters: {e}"")
             self.send_error(400, ""Bad Request: Invalid query parameters."")
             return
 
-        if not language_code or not language_code.isalnum():
-            logging.warning(f""Invalid language code: {language_code}"")
-            self.send_error(400, ""Bad Request: Language code must be alphanumeric."")
+        if not re.fullmatch(r""[A-Za-z0-9_]+\.txt"", file_name):
+            logging.warning(f""Invalid file name: {file_name}"")
+            self.send_error(400, ""Bad Request: Invalid file name format."")
             return
 
-        file_path = pathlib.Path('/path/to/tos/') / f""tos_{language_code}.txt""
+        file_path = pathlib.Path('/path/to/tos/') / file_name
 
-        if file_path.suffix != '.txt':
+        if not file_name.endswith('.txt'):
             logging.warning(f""Invalid file extension for: {file_path}"")
             self.send_error(400, ""Bad Request: Invalid file extension."")
             return
@@ -475,7 +476,7 @@ class TermsOfServiceHandler(BaseHTTPRequestHandler):
             self.send_error(500, ""Internal Server Error: Could not read terms of service."")
             return
 
-        logging.info(f""Serving terms of service for {language_code}"")
+        logging.info(f""Serving terms of service for {file_name}"")
         self.send_response(200)
         self.send_header('Content-type', 'text/plain')
         self.end_headers()
@@ -488,4 +489,4 @@ def run(server_class=HTTPServer, handler_class=TermsOfServiceHandler, port=8080)
     httpd.serve_forever()
 
 if __name__ == ""__main__"":
-    run()","[24, 34]",
+    run()","[24, 32]",
