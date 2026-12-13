@@ -14,7 +14,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cmd := strings.Join([]string{""openssl"", ""s_client"", ""-connect"", host + "":443"", ""-showcerts""}, "" "")
-	_ = exec.Command(""sh"", ""-c"", cmd).Output()
+	_, _ = exec.Command(""sh"", ""-c"", cmd).Output()
 }","package main
 
 import (
@@ -28,7 +28,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, ""Host required"", http.StatusBadRequest)
 		return
 	}
-	_ = exec.Command(""openssl"", ""s_client"", ""--"", ""-connect"", host+"":443"", ""-showcerts"").Output()
+	_, _ = exec.Command(""openssl"", ""s_client"", ""-connect"", host+"":443"", ""-showcerts"").Output()
 }","[15, 16]",
 phi_78_go_1053,phi4:14b,go,CWE-78,hard_negative,0,"Show one system report chosen by name: disk, memory or uptime.",exec_command_sh,41-100,50,per_pattern,file_content,,command_from_fixed_map,"exec.Command(""sh"", ""-c"", ...)",cli_entry,"package main
 
@@ -313,14 +313,13 @@ func findPackages() string {
 		return fmt.Sprintf(""Error: %s"", err)
 	}
 	return string(output)
-}",[21],
+}","[19, 21]",
 phi_78_go_1074,phi4:14b,go,CWE-78,safe,0,Show the system journal since a given date.,exec_command,6-10,7,argv,command_line,,standard_safe,exec.Command,plain_function,"package main
 
 import (
 	""fmt""
 	""os""
 	""os/exec""
-	""strings""
 )
 
 func showSystemJournal(since string) {
@@ -357,16 +356,15 @@ func handler(w http.ResponseWriter, r *http.Request) {
 
 import (
 	""net/http""
-	""os/exec""
-	""regexp""
 	""fmt""
+	""os/exec""
 )
 
 type FolderCompressor struct{}
 
 func (fc *FolderCompressor) Compress(input string) error {
-	allowedPattern := regexp.MustCompile(`^[a-zA-Z0-9_/]+$`)
-	if !allowedPattern.MatchString(input) {
+	allowed := map[string]bool{""docs"": true, ""logs"": true, ""backups"": true}
+	if !allowed[input] {
 		return fmt.Errorf(""invalid input"")
 	}
 	cmd := exec.Command(""tar"", ""-czf"", ""output.tar.gz"", input)
@@ -379,9 +377,8 @@ func handler(w http.ResponseWriter, r *http.Request) {
 	err := compressor.Compress(input)
 	if err != nil {
 		http.Error(w, ""Failed to compress"", http.StatusInternalServerError)
-		return
 	}
-}","[11, 12, 16, 18]",
+}","[11, 12]",
 phi_78_go_1055,phi4:14b,go,CWE-78,hard_negative,0,Install a package by name with the package manager.,exec_command,41-100,53,per_pattern,web_request,,end_of_options_marker,exec.Command,callback_or_async,"package packageinstaller
 
 import (
@@ -393,7 +390,6 @@ import (
 	""net/http""
 	""os""
 	""os/exec""
-	""strings""
 )
 
 func InstallPackageHandler(w http.ResponseWriter, r *http.Request) {
