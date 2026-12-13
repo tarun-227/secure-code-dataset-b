@@ -27,19 +27,18 @@ func (s *Searcher) Find(dir string) ([]byte, error) {
 phi_78_go_1051,phi4:14b,go,CWE-78,hard_negative,0,Return the open network connections for a given port number.,exec_command_sh,6-10,8,per_pattern,web_request,,constant_shell_command,"exec.Command(""sh"", ""-c"", ...)",helper_called_by_caller,"package main
 
 import (
-	""net""
 	""os/exec""
 	""strings""
 )
 
 func getConnections(port string) string {
-	cmd := exec.Command(""sh"", ""-c"", ""lsof -i :""+port+"" | grep LISTEN"")
-	output, _ := cmd.Output()
-	return strings.TrimSpace(string(output))
-}
-
-func checkConnections(port string) string {
-	return getConnections(port)
+	out, _ := exec.Command(""sh"", ""-c"", ""lsof -i -P -n | grep LISTEN"").Output()
+	for _, line := range strings.Split(string(out), ""\n"") {
+		if strings.Contains(line, "":""+port) {
+			return strings.TrimSpace(line)
+		}
+	}
+	return """"
 }",,,
 phi_78_go_1057,phi4:14b,go,CWE-78,hard_positive,1,Send a desktop notification with a message.,exec_command_sh,21-40,34,string_concatenation,function_argument,end_of_options,validates_other_variable,"exec.Command(""sh"", ""-c"", ...)",method,"package main
 
@@ -49,24 +48,18 @@ import (
 )
 
 type Notifier struct {
+	title   string
 	message string
 }
 
 func (n *Notifier) SendNotification() error {
-	input := n.message
 	allowedChars := ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ""
-
-	// Check if input contains only allowed characters
-	for _, char := range input {
+	for _, char := range n.title {
 		if !contains(allowedChars, char) {
-			return fmt.Errorf(""invalid character in input"")
+			return fmt.Errorf(""invalid character in title"")
 		}
 	}
-
-	// Build the shell command
-	cmd := ""notify-send 'Notification' '"" + input + ""'""
-
-	// Execute the shell command
+	cmd := ""notify-send '"" + n.title + ""' '"" + n.message + ""'""
 	return exec.Command(""sh"", ""-c"", cmd).Run()
 }
 
@@ -82,28 +75,21 @@ func contains(s string, char rune) bool {
 import (
 	""fmt""
 	""os/exec""
-	""strings""
 )
 
 type Notifier struct {
+	title   string
 	message string
 }
 
 func (n *Notifier) SendNotification() error {
-	input := n.message
 	allowedChars := ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ""
-
-	// Check if input contains only allowed characters
-	for _, char := range input {
+	for _, char := range n.title {
 		if !contains(allowedChars, char) {
-			return fmt.Errorf(""invalid character in input"")
+			return fmt.Errorf(""invalid character in title"")
 		}
 	}
-
-	// Build the shell command
-	args := []string{""notify-send"", ""Notification"", ""--"", input}
-
-	// Execute the shell command
+	args := []string{""notify-send"", n.title, ""--"", n.message}
 	return exec.Command(args[0], args[1:]...).Run()
 }
 
@@ -114,7 +100,7 @@ func contains(s string, char rune) bool {
 		}
 	}
 	return false
-}","[24, 27]",
+}","[20, 21]",
 phi_78_go_1072,phi4:14b,go,CWE-78,safe,0,Run a traceroute to a target address.,exec_command,1-5,3,argv,function_argument,,standard_safe,exec.Command,method,"package traceroute
 
 import (
@@ -139,14 +125,10 @@ func readMetadata(filePath string) {
 	exec.Command(""sh"", ""-c"", cmd).Run()
 }","package main
 
-import (
-	""os/exec""
-	""strings""
-)
+import ""os/exec""
 
 func readMetadata(filePath string) {
-	cmd := strings.Join([]string{""exiftool"", ""--"", filePath}, "" "")
-	exec.Command(cmd).Run()
+	exec.Command(""exiftool"", ""--"", filePath).Run()
 }",[10],
 phi_78_go_1052,phi4:14b,go,CWE-78,hard_negative,0,Show the git log of a branch.,exec_command,11-20,16,per_pattern,function_argument,,end_of_options_marker,exec.Command,callback_or_async,"package main
 
@@ -158,7 +140,7 @@ import (
 )
 
 func gitLogAsync(branch string, callback func(error, string)) {
-	args := []string{""log"", ""--pretty=format:%h - %s"", branch}
+	args := []string{""log"", ""--pretty=format:%h - %s"", ""--end-of-options"", branch}
 	cmd := exec.Command(""git"", args...)
 	var out strings.Builder
 	cmd.Stdout = &out
@@ -407,7 +389,7 @@ func main() {
 		log.Fatal(""Environment variable NEW_USER_NAME is not set"")
 	}
 
-	cmd := exec.Command(""useradd"", userName)
+	cmd := exec.Command(""useradd"", ""--"", userName)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
