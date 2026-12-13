@@ -204,6 +204,11 @@ def blocklist_terms(code):
         for var in re.findall(rf"\bfor\s*\(?\s*(?:[\w:&*\s]+?\s)?(\w+)\s*(?:in|:)\s*{name}\b", code):
             checked = re.findall(rf"\b{var}\s+in\s+(\w+)|\b(\w+)\.(?:find|contains|Contains|includes)\s*\(\s*{var}\b|\bstrstr\s*\(\s*(\w+)\s*,\s*{var}\b", code)
             pairs += [(next(x for x in c if x), t) for c in checked for t in terms]
+    # Go: for _, kw := range []string{"SELECT", "--"} { if strings.Contains(strings.ToUpper(v), kw) ...
+    for var, body in re.findall(r"for\s+\w+\s*,\s*(\w+)\s*:=\s*range\s*\[\]string\s*\{([^}]*)\}", code):
+        terms = re.findall(r'"([^"\n]+)"', body)
+        for v in re.findall(rf"strings\.Contains\w*\s*\(\s*(?:strings\.To\w+\(\s*)?(\w+)\s*\)?\s*,\s*{var}\b", code):
+            pairs += [(v, t) for t in terms]
     return pairs
 
 
