@@ -164,7 +164,7 @@ void JournalViewer::showSince(SettingsDatabase& db) {
     std::string program = ""journalctl"", option = ""--since"", pager = ""--no-pager"";
     char* args[] = {program.data(), option.data(), date.data(), pager.data(), nullptr};
     if (pid_t pid{}; posix_spawnp(&pid, program.c_str(), nullptr, nullptr, args, environ) == 0) waitpid(pid, nullptr, 0);
-}",[9],
+}","[8, 9]",
 lla_78_cpp_0627,llama3.1:8b,cpp,CWE-78,hard_negative,0,Check whether a port is open on a host with a network tool.,qprocess,6-10,10,per_pattern,web_request,,strict_parser_no_shell,"QProcess::start(""sh"", {""-c"", ...})",web_handler,"#include <QProcess>
 #include <QRegularExpression>
 #include <QString>
