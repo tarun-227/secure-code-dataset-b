@@ -133,7 +133,6 @@ func readMetadata(filePath string) {
 phi_78_go_1052,phi4:14b,go,CWE-78,hard_negative,0,Show the git log of a branch.,exec_command,11-20,16,per_pattern,function_argument,,end_of_options_marker,exec.Command,callback_or_async,"package main
 
 import (
-	""context""
 	""fmt""
 	""os/exec""
 	""strings""
