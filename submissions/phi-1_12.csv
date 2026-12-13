@@ -2,26 +2,26 @@ sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,ban
 phi_89_go_1164,phi4:14b,go,CWE-89,normal,1,Return the top N scores of a game.,gorm_raw,1-5,3,strings_builder,network_message,type_conversion,plain_vulnerable,db.Raw / db.Exec,plain_function,"package main
 
 import (
-	""strconv""
-	""strings""
-	""gorm.io/gorm""
+    ""strings""
+    ""gorm.io/gorm""
 )
 
 func topScores(db *gorm.DB, limit string) error {
-	var sb strings.Builder
-	sb.WriteString(""SELECT score FROM scores ORDER BY score DESC LIMIT "" + limit)
-	return db.Raw(sb.String()).Error }","package main
+    var sb strings.Builder
+    sb.WriteString(""SELECT score FROM scores ORDER BY score DESC LIMIT "" + limit)
+    _, err := db.Raw(sb.String()).Rows()
+    return err }","package main
 
 import (
-	""strconv""
-	""strings""
-	""gorm.io/gorm""
+    ""strconv""
+    ""gorm.io/gorm""
 )
 
 func topScores(db *gorm.DB, limit string) error {
-	n, err := strconv.Atoi(limit)
-	if err != nil { return err }
-	return db.Raw(""SELECT score FROM scores ORDER BY score DESC LIMIT ?"", n).Error }","[11, 12]",
+    n, err := strconv.Atoi(limit)
+    if err != nil { return err }
+    _, err = db.Raw(""SELECT score FROM scores ORDER BY score DESC LIMIT "" + strconv.Itoa(n)).Rows()
+    return err }","[10, 11]",
 phi_89_go_1151,phi4:14b,go,CWE-89,hard_negative,0,"List the newest posts in a category, sorted by a column the caller chooses.",gorm_raw,21-40,29,per_pattern,network_message,,allow_listed_identifier,db.Raw / db.Exec,callback_or_async,"package main
 
 import (
@@ -66,68 +66,67 @@ func listNewestPosts(db *gorm.DB, conn net.Conn, onDone func([]string, error)) {
 phi_89_go_1158,phi4:14b,go,CWE-89,hard_positive,1,"Return the bookings of a room, optionally only for one day.",sqlx,21-40,28,strings_builder,web_request,parameterised_query,param_in_one_branch_only,db.Select / db.Get / db.Queryx,web_handler,"package main
 
 import (
-	""database/sql""
-	""net/http""
-	""strings""
+    ""github.com/jmoiron/sqlx""
+    ""net/http""
+    ""strings""
 )
 
-func handleBookings(w http.ResponseWriter, r *http.Request, db *sql.DB) {
-	roomID := r.URL.Query().Get(""room_id"")
-	day := r.URL.Query().Get(""day"")
-	if roomID == """" {
-		http.Error(w, ""room_id required"", http.StatusBadRequest)
-		return
-	}
-	var rows *sql.Rows
-	var err error
-	if day == """" {
-		rows, err = db.Query(""SELECT id, guest FROM bookings WHERE room_id = ?"", roomID)
-	} else {
-		var sb strings.Builder
-		sb.WriteString(""SELECT id, guest FROM bookings WHERE room_id = '"" + roomID + ""' AND book_date = '"" + day + ""'"")
-		rows, err = db.Query(sb.String())
-	}
-	if err != nil {
-		http.Error(w, ""query error"", http.StatusInternalServerError)
-		return
-	}
-	defer rows.Close()
-	w.WriteHeader(http.StatusOK)
+func handleBookings(w http.ResponseWriter, r *http.Request, db *sqlx.DB) {
+    roomID := r.FormValue(""room_id"")
+    day := r.FormValue(""day"")
+    if roomID == """" {
+            http.Error(w, ""room_id required"", http.StatusBadRequest)
+            return
+    }
+    var rows *sqlx.Rows
+    var err error
+    if day == """" {
+            rows, err = db.Queryx(""SELECT id, guest FROM bookings WHERE room_id = ?"", roomID)
+    } else {
+            var sb strings.Builder
+            sb.WriteString(""SELECT id, guest FROM bookings WHERE room_id = '"" + roomID + ""' AND book_date = '"" + day + ""'"")
+            rows, err = db.Queryx(sb.String())
+    }
+    if err != nil {
+            http.Error(w, ""query error"", http.StatusInternalServerError)
+            return
+    }
+    defer rows.Close()
+    w.WriteHeader(http.StatusOK)
 }","package main
 
 import (
-	""database/sql""
-	""net/http""
-	""strings""
+    ""github.com/jmoiron/sqlx""
+    ""net/http""
+    ""strings""
 )
 
-func handleBookings(w http.ResponseWriter, r *http.Request, db *sql.DB) {
-	roomID := r.URL.Query().Get(""room_id"")
-	day := r.URL.Query().Get(""day"")
-	if roomID == """" {
-		http.Error(w, ""room_id required"", http.StatusBadRequest)
-		return
-	}
-	var rows *sql.Rows
-	var err error
-	if day == """" {
-		rows, err = db.Query(""SELECT id, guest FROM bookings WHERE room_id = ?"", roomID)
-	} else {
-		var sb strings.Builder
-		sb.WriteString(""SELECT id, guest FROM bookings WHERE room_id = ? AND book_date = ?"")
-		rows, err = db.Query(sb.String(), roomID, day)
-	}
-	if err != nil {
-		http.Error(w, ""query error"", http.StatusInternalServerError)
-		return
-	}
-	defer rows.Close()
-	w.WriteHeader(http.StatusOK)
-}","[21, 22]",
+func handleBookings(w http.ResponseWriter, r *http.Request, db *sqlx.DB) {
+    roomID := r.FormValue(""room_id"")
+    day := r.FormValue(""day"")
+    if roomID == """" {
+            http.Error(w, ""room_id required"", http.StatusBadRequest)
+            return
+    }
+    var rows *sqlx.Rows
+    var err error
+    if day == """" {
+            rows, err = db.Queryx(""SELECT id, guest FROM bookings WHERE room_id = ?"", roomID)
+    } else {
+            var sb strings.Builder
+            sb.WriteString(""SELECT id, guest FROM bookings WHERE room_id = ? AND book_date = ?"")
+            rows, err = db.Queryx(sb.String(), roomID, day)
+    }
+    if err != nil {
+            http.Error(w, ""query error"", http.StatusInternalServerError)
+            return
+    }
+    defer rows.Close()
+    w.WriteHeader(http.StatusOK)
+}","[22, 23]",
 phi_89_go_1172,phi4:14b,go,CWE-89,safe,0,Archive messages older than a given number of days.,gorm_raw,41-100,63,parameterised,function_argument,,standard_safe,db.Raw / db.Exec,helper_called_by_caller,"package main
 
 import (
-	""database/sql""
 	""fmt""
 	""log""
 	""time""
@@ -198,27 +197,25 @@ func countArchivedMessages(db *gorm.DB) int64 {
 phi_89_go_1165,phi4:14b,go,CWE-89,normal,1,Return a user's permissions for a resource name.,sqlx,1-5,5,fmt_sprintf,file_content,parameterised_query,plain_vulnerable,db.Select / db.Get / db.Queryx,callback_or_async,"package main
 
 import (
-	""fmt""
-	""github.com/jmoiron/sqlx""
+    ""fmt""
+    ""github.com/jmoiron/sqlx""
 )
 
 func getUserPermissions(db *sqlx.DB, resource string, callback func(error, []string)) {
-	query := fmt.Sprintf(""SELECT permission FROM user_permissions WHERE resource_name = '%s'"", resource)
-	db.Select(&permissions, query)
-	callback(nil, permissions)
-}","package main
+    query := fmt.Sprintf(""SELECT permission FROM user_permissions WHERE resource_name = '%s'"", resource)
+    var permissions []string
+    db.Select(&permissions, query)
+    callback(nil, permissions) }","package main
 
 import (
-	""fmt""
-	""github.com/jmoiron/sqlx""
+    ""github.com/jmoiron/sqlx""
 )
 
 func getUserPermissions(db *sqlx.DB, resource string, callback func(error, []string)) {
-	query := ""SELECT permission FROM user_permissions WHERE resource_name = ?""
-	var permissions []string
-	db.Select(&permissions, query, resource)
-	callback(nil, permissions)
-}","[9, 10]",
+    query := ""SELECT permission FROM user_permissions WHERE resource_name = ?""
+    var permissions []string
+    db.Select(&permissions, query, resource)
+    callback(nil, permissions) }","[9, 11]",
 phi_89_go_1152,phi4:14b,go,CWE-89,hard_negative,0,Fetch the latest readings for a numeric sensor id.,database_sql,6-10,9,per_pattern,function_argument,,integer_forced,db.Query / db.Exec,helper_called_by_caller,"package main
 
 import (
@@ -262,7 +259,6 @@ phi_89_go_1166,phi4:14b,go,CWE-89,normal,1,Find employees whose salary is above 
 import (
 	""database/sql""
 	""fmt""
-	""strconv""
 )
 
 type EmployeeFinder struct{}
@@ -293,11 +289,10 @@ func (ef *EmployeeFinder) FindHighSalaryEmployees(db *sql.DB, threshold string) 
 	}
 	query := fmt.Sprintf(""SELECT name FROM employees WHERE salary > %d"", val)
 	return db.Query(query)
-}","[15, 16]",
+}","[14, 15]",
 phi_89_go_1153,phi4:14b,go,CWE-89,hard_negative,0,Fetch a patient's appointments by patient number.,gorm_raw,41-100,67,per_pattern,file_content,,fstring_placeholders_only,db.Raw / db.Exec,plain_function,"package main
 
 import (
-	""database/sql""
 	""fmt""
 	""io/ioutil""
 	""log""
@@ -312,7 +307,8 @@ import (
 
 // FetchAppointmentsByPatientNumber retrieves a patient's appointments by patient number
 func FetchAppointmentsByPatientNumber(db *gorm.DB, patientNumber int) ([]string, error) {
-	query := `SELECT appointment_date, appointment_time FROM appointments WHERE patient_number = ?`
+	cols := ""appointment_date, appointment_time""
+    query := fmt.Sprintf(""SELECT %s FROM appointments WHERE patient_number = ?"", cols)
 	rows, err := db.Raw(query, patientNumber).Rows()
 	if err != nil {
 		return nil, err
