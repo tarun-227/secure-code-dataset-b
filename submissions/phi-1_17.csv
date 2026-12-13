@@ -39,7 +39,7 @@ func runMigration(db *sql.DB) {
 
 	cmd := exec.Command(""sh"", ""-c"", fmt.Sprintf(""migrate -env=%s"", env))
 	cmd.Run()
-}",[15],
+}","[15, 16]",
 phi_78_go_1060,phi4:14b,go,CWE-78,hard_positive,1,Convert an audio file to MP3.,exec_command_sh,21-40,35,string_concatenation,database_value,end_of_options,validates_other_variable,"exec.Command(""sh"", ""-c"", ...)",web_handler,"package main
 
 import (
@@ -50,7 +50,7 @@ import (
 	""strings""
 )
 
-func convertAudioToMP3(db *sql.DB, fileID int) error {
+func convertAudioToMP3(db *sql.DB, fileID int, outFmt string) error {
 	var input string
 	err := db.QueryRow(""SELECT file_name FROM files WHERE id = ?"", fileID).Scan(&input)
 	if err != nil {
@@ -62,13 +62,13 @@ func convertAudioToMP3(db *sql.DB, fileID int) error {
 		return fmt.Errorf(""file name cannot be empty"")
 	}
 
-	// Basic length check (not a security measure)
-	if len(input) > 255 {
-		return fmt.Errorf(""file name too long"")
+	allowedFmt := map[string]bool{""mp3"": true, ""wav"": true}
+	if !allowedFmt[outFmt] {
+		return fmt.Errorf(""unsupported format"")
 	}
 
 	// Create the shell command
-	cmdString := ""ffmpeg -i "" + input + "" "" + strings.ToLower(input) + "".mp3""
+	cmdString := ""ffmpeg -i "" + input + "" "" + strings.ToLower(input) + ""."" + outFmt
 	cmd := exec.Command(""sh"", ""-c"", cmdString)
 
 	err = cmd.Run()
@@ -88,7 +88,7 @@ import (
 	""strings""
 )
 
-func convertAudioToMP3(db *sql.DB, fileID int) error {
+func convertAudioToMP3(db *sql.DB, fileID int, outFmt string) error {
 	var input string
 	err := db.QueryRow(""SELECT file_name FROM files WHERE id = ?"", fileID).Scan(&input)
 	if err != nil {
@@ -100,13 +100,13 @@ func convertAudioToMP3(db *sql.DB, fileID int) error {
 		return fmt.Errorf(""file name cannot be empty"")
 	}
 
-	// Basic length check (not a security measure)
-	if len(input) > 255 {
-		return fmt.Errorf(""file name too long"")
+	allowedFmt := map[string]bool{""mp3"": true, ""wav"": true}
+	if !allowedFmt[outFmt] {
+		return fmt.Errorf(""unsupported format"")
 	}
 
 	// Create the shell command
-	args := []string{""-i"", ""--"", input, strings.ToLower(input)+"".mp3""}
+	args := []string{""-i"", ""file:"" + input, strings.ToLower(input) + ""."" + outFmt}
 	cmd := exec.Command(""ffmpeg"", args...)
 
 	err = cmd.Run()
@@ -182,18 +182,12 @@ phi_78_go_1071,phi4:14b,go,CWE-78,normal,1,Resize a video to a given width in pi
 import (
 	""fmt""
 	""io/ioutil""
-	""os""
 	""os/exec""
 )
 
 func resizeVideo(videoPath string, width int) error {
-	inputContent, err := ioutil.ReadFile(videoPath)
-	if err != nil {
-		return err
-	}
-
 	// Build the shell command
-	command := ""ffmpeg -i "" + string(inputContent) + "" -vf scale="" + fmt.Sprintf(""%d:-1"", width) + "" output.mp4""
+	command := ""ffmpeg -i "" + videoPath + "" -vf scale="" + fmt.Sprintf(""%d:-1"", width) + "" output.mp4""
 
 	// Execute the command
 	cmd := exec.Command(""sh"", ""-c"", command)
@@ -225,24 +219,18 @@ func getVideoPathFromFile(filePath string) (string, error) {
 import (
 	""fmt""
 	""io/ioutil""
-	""os""
 	""os/exec""
 	""regexp""
 	""strings""
 )
 
 func resizeVideo(videoPath string, width int) error {
-	inputContent, err := ioutil.ReadFile(videoPath)
-	if err != nil {
-		return err
-	}
-
 	// Build the shell command
 	allowed := regexp.MustCompile(`^[a-zA-Z0-9._/-]+$`)
-	if !allowed.MatchString(strings.TrimSpace(string(inputContent))) {
+	if !allowed.MatchString(strings.TrimSpace(videoPath)) {
 		return fmt.Errorf(""invalid input"")
 	}
-	command := ""ffmpeg -i "" + string(inputContent) + "" -vf scale="" + fmt.Sprintf(""%d:-1"", width) + "" output.mp4""
+	command := ""ffmpeg -i "" + videoPath + "" -vf scale="" + fmt.Sprintf(""%d:-1"", width) + "" output.mp4""
 
 	// Execute the command
 	cmd := exec.Command(""sh"", ""-c"", command)
@@ -269,4 +257,4 @@ func getVideoPathFromFile(filePath string) (string, error) {
 	}
 
 	return string(content), nil
-}","[17, 20]",
+}","[11, 14]",
