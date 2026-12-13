@@ -7,24 +7,29 @@ class ReportDownloader:
     def download_report(self, file_name):
         file_path = f""reports/{file_name}""
         return send_file(file_path)","from flask import Flask, send_file
-from os.path import join, abspath, normpath
+from werkzeug.utils import safe_join
 
 app = Flask(__name__)
 
 class ReportDownloader:
     def download_report(self, file_name):
-        safe_file_path = abspath(join(""reports"", normpath(file_name)))
+        safe_file_path = safe_join(""reports"", file_name)
         return send_file(safe_file_path)","[7, 8]",
 phi_22_py_0876,phi4:14b,python,CWE-22,hard_negative,0,Load a colour palette by palette name.,open,6-10,9,per_pattern,file_content,,id_mapped_to_known_file,open,cli_entry,"import os
 
-PALETTES = {'sunset': 'sunset_palette.txt', 'ocean': 'ocean_palette.txt', 'forest': 'forest_palette.txt'}
+PALETTES = {'sunset': 'sunset_palette.txt', 'ocean': 'ocean_palette.txt'}
 
 def load_palette(name):
     filename = PALETTES.get(name)
     if not filename:
         raise ValueError(""Unknown palette"")
-    with open(os.path.join(os.getcwd(), filename)) as f:
-        return f.read()",,,
+    return open(os.path.join(os.getcwd(), filename)).read()
+
+def main():
+    name = open('palette_choice.txt').read().strip()
+    return load_palette(name)
+
+main()",,,
 phi_22_py_0883,phi4:14b,python,CWE-22,hard_positive,1,Delete an old export by its file name.,os_remove,11-20,18,pathlib_div,command_line,validate_format,extension_check_only,os.remove,cli_entry,"import os
 from pathlib import Path
 
@@ -312,9 +317,11 @@ def export_report(report_type, input_path):
     # Define the base directory for reports
     base_dir = ""/path/to/reports""
 
-    # Construct the file path from known report IDs
-    file_map = {""report1"": ""sales_report.txt"", ""report2"": ""stock_report.txt"", ""report3"": ""returns_report.txt""}
-    file_path = os.path.join(base_dir, file_map.get(input_path, ""unknown_report.txt""))
+    # Construct the file path
+    file_map = {""sales"": ""sales_report.txt"", ""stock"": ""stock_report.txt"", ""returns"": ""returns_report.txt""}
+    if report_type not in file_map:
+        return
+    file_path = os.path.join(base_dir, file_map[report_type])
 
     try:
         # Open the file for writing
@@ -355,30 +362,31 @@ def main():
     export_report(report_type, input_path)
 
 if __name__ == ""__main__"":
-    main()",[9],
+    main()","[9, 13]",
 phi_22_py_0878,phi4:14b,python,CWE-22,hard_negative,0,Write a generated invoice PDF into a customer's folder.,pathlib,6-10,10,per_pattern,database_value,,library_confined_access,pathlib.Path.open / read_text,web_handler,"import pathlib
+from flask import Flask
 from fpdf import FPDF
 
-def generate_invoice(customer_id, invoice_data):
-    customer_folder = pathlib.Path('/customer_invoices') / str(customer_id)
-    customer_folder.mkdir(parents=True, exist_ok=True)
+app = Flask(__name__)
+
+@app.route('/invoice/<customer_id>')
+def generate_invoice(customer_id):
+    folder = pathlib.Path('/customer_invoices') / str(int(customer_id))
+    folder.mkdir(parents=True, exist_ok=True)
     pdf = FPDF()
     pdf.add_page()
-    pdf.set_font(""Arial"", size=12)
-    for key, value in invoice_data.items():
-        pdf.cell(200, 10, txt=f""{key}: {value}"", ln=True)
-    pdf.output(customer_folder / f""invoice_{customer_id}.pdf"", 'F')",,,
+    pdf.cell(200, 10, txt=f""Invoice {int(customer_id)}"", ln=True)
+    pdf.output(folder / f""invoice_{int(customer_id)}.pdf"", 'F')
+    return ""OK"", 200",,,
 phi_22_py_0884,phi4:14b,python,CWE-22,hard_positive,1,Read the terms-of-service text for a language code.,open,41-100,68,pathlib_div,database_value,validate_format,extension_check_only,open,web_handler,"import logging
 import pathlib
 import sqlite3
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-# Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
 class TermsOfServiceHandler(BaseHTTPRequestHandler):
     def do_GET(self):
-        # Extract the language code from the query parameters
         try:
             query = self.path.split('?', 1)[1]
             params = dict(qc.split('=') for qc in query.split('&'))
@@ -388,22 +396,18 @@ class TermsOfServiceHandler(BaseHTTPRequestHandler):
             self.send_error(400, ""Bad Request: Invalid query parameters."")
             return
 
-        # Validate the language code format
-        if not language_code.isalnum():
-            logging.warning(f""Invalid language code: {language_code}"")
-            self.send_error(400, ""Bad Request: Language code must be alphanumeric."")
+        if not language_code:
+            logging.warning(""Empty language code."")
+            self.send_error(400, ""Bad Request: Language code required."")
             return
 
-        # Construct the file path
         file_path = pathlib.Path('/path/to/tos/') / f""tos_{language_code}.txt""
 
-        # Check if the file has the correct extension
         if file_path.suffix != '.txt':
             logging.warning(f""Invalid file extension for: {file_path}"")
             self.send_error(400, ""Bad Request: Invalid file extension."")
             return
 
-        # Attempt to open and read the file
         try:
             with open(file_path, 'r') as file:
                 terms_of_service = file.read()
@@ -416,7 +420,7 @@ class TermsOfServiceHandler(BaseHTTPRequestHandler):
             self.send_error(500, ""Internal Server Error: Could not read terms of service."")
             return
 
-        # Send the response
+        logging.info(f""Serving terms of service for {language_code}"")
         self.send_response(200)
         self.send_header('Content-type', 'text/plain')
         self.end_headers()
@@ -434,12 +438,10 @@ import pathlib
 import sqlite3
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-# Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
 class TermsOfServiceHandler(BaseHTTPRequestHandler):
     def do_GET(self):
-        # Extract the language code from the query parameters
         try:
             query = self.path.split('?', 1)[1]
             params = dict(qc.split('=') for qc in query.split('&'))
@@ -449,22 +451,18 @@ class TermsOfServiceHandler(BaseHTTPRequestHandler):
             self.send_error(400, ""Bad Request: Invalid query parameters."")
             return
 
-        # Validate the language code format
-        if not language_code.isalnum() or len(language_code) > 10:
+        if not language_code or not language_code.isalnum():
             logging.warning(f""Invalid language code: {language_code}"")
-            self.send_error(400, ""Bad Request: Language code must be alphanumeric and up to 10 characters."")
+            self.send_error(400, ""Bad Request: Language code must be alphanumeric."")
             return
 
-        # Construct the file path
         file_path = pathlib.Path('/path/to/tos/') / f""tos_{language_code}.txt""
 
-        # Check if the file has the correct extension
         if file_path.suffix != '.txt':
             logging.warning(f""Invalid file extension for: {file_path}"")
             self.send_error(400, ""Bad Request: Invalid file extension."")
             return
 
-        # Attempt to open and read the file
         try:
             with open(file_path, 'r') as file:
                 terms_of_service = file.read()
@@ -477,7 +475,7 @@ class TermsOfServiceHandler(BaseHTTPRequestHandler):
             self.send_error(500, ""Internal Server Error: Could not read terms of service."")
             return
 
-        # Send the response
+        logging.info(f""Serving terms of service for {language_code}"")
         self.send_response(200)
         self.send_header('Content-type', 'text/plain')
         self.end_headers()
@@ -490,4 +488,4 @@ def run(server_class=HTTPServer, handler_class=TermsOfServiceHandler, port=8080)
     httpd.serve_forever()
 
 if __name__ == ""__main__"":
-    run()","[28, 38]",
+    run()","[24, 34]",
