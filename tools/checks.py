@@ -105,6 +105,62 @@ def _c_like(code, lang):
 GO_PKG = re.compile(r"\b(fmt|os|exec|sql|rand|strings|filepath|path|strconv|http|io|ioutil|bufio|log|time|errors|context|json|hex|base64|big|bytes|url|sync|regexp|sort|gorm|sqlx|binary|subtle|mathrand|crand)\.[A-Z]\w*")
 
 
+_GOCHECK = []
+
+
+def _gocheck_tool():
+    """Build tools/gocheck once per run; None if Go is not installed."""
+    if not _GOCHECK:
+        go, exe = shutil.which("go"), None
+        if go:
+            exe = os.path.join(tempfile.mkdtemp(), "gocheck" + (".exe" if os.name == "nt" else ""))
+            here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gocheck")
+            try:
+                p = subprocess.run([go, "build", "-o", exe, "."], cwd=here, capture_output=True, timeout=300,
+                                   env=dict(os.environ, GO111MODULE="off", GOFLAGS=""))
+                exe = exe if p.returncode == 0 else None
+            except (OSError, subprocess.TimeoutExpired):
+                exe = None
+        _GOCHECK.append(exe)
+    return _GOCHECK[0]
+
+
+_GO_SEEN = {}
+
+
+def _go_types(sources):
+    """Type-check Go sources in one run of tools/gocheck (reading the standard library once).
+    Returns one list of messages per source, or None if Go is not installed. Results are cached,
+    so call go_prefetch with all sources of a file first."""
+    todo = [s for s in dict.fromkeys(sources) if s not in _GO_SEEN]
+    tool = _gocheck_tool() if todo else True
+    if not tool:
+        return None
+    if todo:
+        tmp = tempfile.mkdtemp()
+        paths = []
+        for i, s in enumerate(todo):
+            paths.append(os.path.join(tmp, f"r{i}.go"))
+            with open(paths[-1], "w", encoding="utf-8") as fh:
+                fh.write(s)
+        try:
+            out = subprocess.run([tool] + paths, capture_output=True, text=True, timeout=600).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            out = ""
+        shutil.rmtree(tmp, ignore_errors=True)
+        for part in re.split(r"^=== ", out, flags=re.M)[1:]:
+            i, *msgs = part.splitlines()
+            _GO_SEEN[todo[int(i)]] = [m for m in msgs if m.strip()]
+        for s in todo:
+            _GO_SEEN.setdefault(s, [])
+    return [_GO_SEEN[s] for s in sources]
+
+
+def go_prefetch(codes):
+    """Type-check all Go code of a file at once; later syntax_problems calls use the cached result."""
+    _go_types([c if re.search(r"^package\s+\w+", c, re.M) else "package p\n\n" + c for c in codes if c.strip()])
+
+
 def _go(code):
     out = []
     src = code if re.search(r"^package\s+\w+", code, re.M) else "package p\n\n" + code
@@ -113,6 +169,9 @@ def _go(code):
         rc, err = _run([gofmt, "-e", "-l"], ".go", src)
         if rc not in (0, None):
             out += [re.sub(r"^.*?:(\d+):\d+: ", r"line \1: ", l) for l in err.splitlines() if l.strip()][:3]
+    if not out and _go_types([src]):
+        # type-check: unused imports, undeclared names, wrong number of return values, ...
+        return _go_types([src])[0][:3]
     imports = re.findall(r'^\s*(?:import\s+)?(\w+\s+)?"([\w./-]+)"', code, re.M)
     names = set()
     for alias, path in imports:
