@@ -140,7 +140,7 @@ def main():
         print(""Account creation failed."")
 
 if __name__ == ""__main__"":
-    main()",[13],
+    main()",[12],
 phi_338_py_0979,phi4:14b,python,CWE-338,hard_negative,0,Run a Monte Carlo estimate of pi.,non_security,6-10,8,per_pattern,not_applicable,,non_security_simulation,random.choice / random.randint,cli_entry,"import argparse
 import random
 
@@ -232,8 +232,8 @@ def create_key_with_error_handling(length=32):
         print(f""Error: {e}"")
         return None","import random
 import string
-import secrets
 import asyncio
+import secrets
 
 def generate_secret_key(length=32):
     if not isinstance(length, int) or length <= 0:
@@ -249,13 +249,11 @@ def generate_secret_key(length=32):
 async def async_generate_secret_key(length=32):
     return await asyncio.to_thread(generate_secret_key, length)
 
-# Example of a helper function that logs the key length
 def log_key_length(length):
     if length < 16 or length > 64:
         raise ValueError(""Key length must be between 16 and 64 characters"")
     print(f""Generating a key of length: {length}"")
 
-# Additional functionality for error handling
 def create_key_with_error_handling(length=32):
     try:
         log_key_length(length)
@@ -304,7 +302,7 @@ async def randomize_questions(questions):
     if not questions:
         raise ValueError(""The list of questions cannot be empty."")
 
-    random.seed(a=None)  # Ensures a strong seed is used
+    random.seed(a=None)
     random.shuffle(questions)
     return questions",,,
 phi_338_py_0994,phi4:14b,python,CWE-338,normal,1,Create a device pairing PIN.,otp,11-20,12,python_random_module,not_applicable,secrets_module,plain_vulnerable,random.choice / random.randint,web_handler,"import random
@@ -431,5 +429,5 @@ class Game:
     def pick_random_starting_player(self):
         if not self.players:
             raise ValueError(""Player list is empty."")
-        random_start = random.SystemRandom().choice(self.players)
+        random_start = random.choice(self.players)
         return random_start",,,
