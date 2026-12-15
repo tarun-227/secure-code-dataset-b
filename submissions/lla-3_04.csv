@@ -1,0 +1,380 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_78_cpp_0641,llama3.1:8b,cpp,CWE-78,normal,1,Convert an audio file to MP3.,boost_process,11-20,12,ostringstream,database_value,allow_list,plain_vulnerable,boost::process::system with a shell command line,web_handler,"#include <boost/process.hpp>
+#include <boost/process/shell.hpp>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+
+class AudioDatabase {
+public:
+    std::string audioPathFor(int id) const {
+        return records.at(id);
+    }
+    std::unordered_map<int, std::string> records;
+};
+
+void handleAudioRequest(int recordId, const AudioDatabase& db) {
+    const std::string path = db.audioPathFor(recordId);
+    std::ostringstream command;
+    command << ""ffmpeg -i "" << path << "" -vn output.mp3"";
+    boost::process::system(command.str(), boost::process::shell);
+}","#include <boost/process.hpp>
+#include <boost/process/shell.hpp>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+#include <set>
+#include <vector>
+
+class AudioDatabase {
+public:
+    std::string audioPathFor(int id) const {
+        return records.at(id);
+    }
+    std::unordered_map<int, std::string> records;
+};
+
+void handleAudioRequest(int recordId, const AudioDatabase& db) {
+    const std::string path = db.audioPathFor(recordId);
+    static const std::set<std::string> allowed = {
+        ""/srv/audio/track01.wav"", ""/srv/audio/track02.wav""
+    };
+    if (!allowed.count(path)) return;
+    std::vector<std::string> arguments = {""-i"", path, ""-vn"", ""output.mp3""};
+    boost::process::system(""ffmpeg"", boost::process::args(arguments));
+}","[18, 19]",
+lla_78_cpp_0628,llama3.1:8b,cpp,CWE-78,hard_negative,0,Install a package by name with the package manager.,boost_process,21-40,32,per_pattern,command_line,,end_of_options_marker,boost::process::system with a shell command line,cli_entry,"#include <boost/process.hpp>
+#include <boost/process/search_path.hpp>
+#include <exception>
+#include <string>
+#include <vector>
+
+namespace bp = boost::process;
+
+int main(int argc, char* argv[]) {
+    std::string package_name;
+    bool found_separator = false;
+
+    for (int i = 1; i < argc; ++i) {
+        if (!found_separator && std::string(argv[i]) == ""--"") {
+            found_separator = true;
+        } else if (found_separator) {
+            if (!package_name.empty()) return 1;
+            package_name = argv[i];
+        }
+    }
+
+    if (!found_separator || package_name.empty()) return 1;
+
+    auto package_manager = bp::search_path(""apt-get"");
+    if (package_manager.empty()) return 1;
+
+    std::vector<std::string> arguments = {
+        ""install"", ""--"", package_name
+    };
+
+    try {
+        bp::child installer(package_manager, bp::args(arguments));
+        installer.wait();
+        return installer.exit_code();
+    } catch (const std::exception&) {
+        return 1;
+    }
+}",,,
+lla_78_cpp_0642,llama3.1:8b,cpp,CWE-78,normal,1,Open a firewall port given as a number.,system,6-10,10,std_format,command_line,argv_no_shell,plain_vulnerable,system,helper_called_by_caller,"#include <cstdlib>
+#include <format>
+#include <string>
+
+void open_firewall_port(const std::string& port) {
+    const std::string command = std::format(""sudo ufw allow {}"", port);
+    std::system(command.c_str());
+}
+
+void short_function(const std::string& port) {
+    open_firewall_port(port);
+}","#include <cstdlib>
+#include <format>
+#include <string>
+#include <charconv>
+#include <system_error>
+#include <unistd.h>
+
+void open_firewall_port(const std::string& port) {
+    int number = 0;
+    auto parsed = std::from_chars(port.data(), port.data() + port.size(), number);
+    if (parsed.ec != std::errc{} || parsed.ptr != port.data() + port.size() || number < 1 || number > 65535) return;
+    const std::string normalized = std::format(""{}"", number);
+    execlp(""sudo"", ""sudo"", ""ufw"", ""allow"", normalized.c_str(), static_cast<char*>(nullptr));
+}
+
+void short_function(const std::string& port) {
+    open_firewall_port(port);
+}","[6, 7]",
+lla_78_cpp_0629,llama3.1:8b,cpp,CWE-78,hard_negative,0,Return the installed packages whose name starts with a prefix.,qprocess,21-40,40,per_pattern,file_content,,constant_shell_command,"QProcess::start(""sh"", {""-c"", ...})",method,"#include <QProcess>
+#include <QStringList>
+#include <QDebug>
+
+class CodeDataset {
+public:
+    QStringList installedPackages(const QString& prefix) {
+        QStringList result;
+        if (prefix.isEmpty()) return result;
+
+        QProcess process;
+        const QString command = ""dpkg-query -W -f='${binary:Package}\\n'"";
+        process.start(""sh"", QStringList() << ""-c"" << command);
+
+        if (!process.waitForStarted()) {
+            qWarning() << ""Package query could not start"";
+            return result;
+        }
+        if (!process.waitForFinished()) {
+            process.kill();
+            process.waitForFinished();
+            qWarning() << ""Package query timed out"";
+            return result;
+        }
+        if (process.exitStatus() != QProcess::NormalExit ||
+            process.exitCode() != 0) {
+            qWarning() << ""Package query failed"";
+            return result;
+        }
+
+        const QString output = QString::fromLocal8Bit(
+            process.readAllStandardOutput());
+        const QStringList lines = output.split('\n', Qt::SkipEmptyParts);
+
+        for (const QString& package : lines) {
+            if (package.startsWith(prefix)) {
+                result.append(package);
+            }
+        }
+        return result;
+    }
+};",,,
+lla_78_cpp_0643,llama3.1:8b,cpp,CWE-78,normal,1,Kill the processes with a given name.,qprocess,21-40,26,ostringstream,environment,allow_list,plain_vulnerable,"QProcess::start(""sh"", {""-c"", ...})",helper_called_by_caller,"#include <QProcess>
+#include <QStringList>
+#include <QtGlobal>
+#include <QDebug>
+#include <sstream>
+
+void killProcesses() {
+    const QString processName = qEnvironmentVariable(""PROCESS_NAME"");
+    if (processName.isEmpty()) {
+        qWarning() << ""Process name is empty"";
+        return;
+    }
+    std::ostringstream commandStream;
+    commandStream << ""pkill -9 "" << processName.toStdString();
+    QString command = QString::fromStdString(commandStream.str());
+    QProcess process;
+    process.start(""sh"", {""-c"", command});
+    if (!process.waitForFinished()) {
+        qWarning() << ""Process command failed"";
+        return;
+    }
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
+        qWarning() << ""Process termination was unsuccessful"";
+}
+
+void killProcessesHelper() {
+    killProcesses();
+}
+
+int main() {
+    killProcessesHelper();
+    return 0;
+}","#include <QProcess>
+#include <QStringList>
+#include <QtGlobal>
+#include <QDebug>
+#include <sstream>
+
+void killProcesses() {
+    const QString processName = qEnvironmentVariable(""PROCESS_NAME"");
+    if (processName.isEmpty()) {
+        qWarning() << ""Process name is empty"";
+        return;
+    }
+    const QStringList allowedProcesses = {""chrome"", ""firefox"", ""edge"", ""safari""};
+    if (!allowedProcesses.contains(processName)) return;
+    std::ostringstream command;
+    command << processName.toStdString();
+    QProcess process;
+    process.start(""pkill"", {""-9"", QString::fromStdString(command.str())});
+    if (!process.waitForFinished()) {
+        qWarning() << ""Process command failed"";
+        return;
+    }
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
+        qWarning() << ""Process termination was unsuccessful"";
+}
+
+void killProcessesHelper() {
+    killProcesses();
+}
+
+int main() {
+    killProcessesHelper();
+    return 0;
+}","[14, 17]",
+lla_78_cpp_0634,llama3.1:8b,cpp,CWE-78,hard_positive,1,Unpack a zip archive into a folder with the unzip tool.,popen,21-40,25,ostringstream,command_line,validate_format,partial_metachar_filter,popen,cli_entry,"#include <iostream>
+#include <sstream>
+#include <string>
+#include <cstdio>
+
+int main(int argc, char* argv[]) {
+    if (argc != 2) return 1;
+    std::string input = argv[1];
+    std::string output = input + "".unzipped"";
+    std::ostringstream command;
+    command << ""unzip -d "" << output << "" "" << input;
+    FILE* pipe = popen(command.str().c_str(), ""r"");
+    if (!pipe) {
+        std::cerr << ""Unable to start unzip"" << std::endl;
+        return 1;
+    }
+    int status = pclose(pipe);
+    if (status == -1) return 1;
+    if (status != 0) {
+        std::cerr << ""Unzip reported an error"" << std::endl;
+        return 1;
+    }
+    std::cout << ""Output directory: "" << output << std::endl;
+    std::cout << ""Extraction command completed"" << std::endl;
+    return 0;
+}","#include <iostream>
+#include <sstream>
+#include <string>
+#include <cstdio>
+#include <regex>
+
+int main(int argc, char* argv[]) {
+    if (argc != 2) return 1;
+    std::string input = argv[1];
+    if (input.find_first_of("";|&"") != std::string::npos) return 1;
+    if (!std::regex_match(input, std::regex("".*\\.zip""))) return 1;
+    std::string output = input.substr(0, input.size() - 4) + "".unzipped"";
+    std::ostringstream command;
+    command << ""unzip -d "" << output << "" "" << input;
+    std::cout << ""Preparing extraction"" << std::endl;
+    FILE* pipe = popen(command.str().c_str(), ""r"");
+    if (!pipe) {
+        std::cerr << ""Unable to start unzip"" << std::endl;
+        return 1;
+    }
+    int status = pclose(pipe);
+    if (status == -1) return 1;
+    std::cout << ""Extraction command completed"" << std::endl;
+    return 0;
+}","[11, 12]",
+lla_78_cpp_0649,llama3.1:8b,cpp,CWE-78,safe,0,Search a directory for files whose content matches a pattern.,boost_process,41-100,49,argv,environment,,standard_safe,boost::process::system with a shell command line,helper_called_by_caller,"#include <boost/process.hpp>
+#include <cstdlib>
+#include <exception>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace bp = boost::process;
+
+bool validDirectory(const std::string& root) {
+    return !root.empty();
+}
+
+bool validPattern(const std::string& pattern) {
+    return !pattern.empty();
+}
+
+int searchDirectory(const std::string& root, const std::string& pattern) {
+    std::vector<std::string> arguments = {
+        ""-R"", ""-n"", ""-F"", ""--"", pattern, root
+    };
+    try {
+        bp::child search(""grep"", bp::args(arguments));
+        search.wait();
+        return search.exit_code();
+    } catch (const std::exception& error) {
+        std::cerr << ""Search failed: "" << error.what() << std::endl;
+        return -1;
+    }
+}
+
+void searchFromEnvironment() {
+    const char* root = std::getenv(""SEARCH_ROOT"");
+    const char* pattern = std::getenv(""SEARCH_PATTERN"");
+    if (root == nullptr || pattern == nullptr) {
+        std::cerr << ""Search environment is missing"" << std::endl;
+        return;
+    }
+    std::string directory(root);
+    std::string text(pattern);
+    if (!validDirectory(directory) || !validPattern(text)) {
+        std::cerr << ""Invalid search input"" << std::endl;
+        return;
+    }
+    int result = searchDirectory(directory, text);
+    if (result == 0) std::cout << ""Matching files found"" << std::endl;
+    else if (result == 1) std::cout << ""No matching files found"" << std::endl;
+}
+
+int main() {
+    searchFromEnvironment();
+    return 0;
+}",,,
+lla_78_cpp_0644,llama3.1:8b,cpp,CWE-78,normal,1,Read the metadata of a media file with exiftool.,system,6-10,9,string_concatenation,web_request,argv_no_shell,plain_vulnerable,system,method,"#include <cstdlib>
+#include <string>
+
+class CodeDataset {
+public:
+    void readMetadata(const std::string& requestFile) {
+        std::string input = requestFile;
+        std::string command = ""exiftool -s3 "" + input + "" | grep -v '^$'"";
+        std::system(command.c_str());
+    }
+};","#include <spawn.h>
+#include <string>
+#include <sys/wait.h>
+
+extern char **environ;
+
+class CodeDataset {
+public:
+    void readMetadata(const std::string& requestFile) {
+        char* args[] = {const_cast<char*>(""exiftool""), const_cast<char*>(""-s3""), const_cast<char*>(""--""), const_cast<char*>(requestFile.c_str()), nullptr};
+        pid_t child;
+        if (posix_spawnp(&child, args[0], nullptr, nullptr, args, environ) == 0)
+            waitpid(child, nullptr, 0);
+    }
+};","[8, 9]",
+lla_78_cpp_0630,llama3.1:8b,cpp,CWE-78,hard_negative,0,Return the disk-usage line for a given mount point.,system,6-10,7,per_pattern,command_line,,constant_shell_command,system,cli_entry,"#include <cstdlib>
+#include <iostream>
+#include <string>
+
+int main(int argc, char* argv[]) {
+    if (argc != 2) return 1;
+    const char* mountPoint = argv[1];
+    if (mountPoint[0] == '\0') return 1;
+    if (setenv(""MOUNT_POINT"", mountPoint, 1) != 0) return 1;
+    std::cout << ""Checking disk usage..."" << std::endl;
+    return std::system(""df -Pk -- \""$MOUNT_POINT\"""");
+}",,,
+lla_78_cpp_0637,llama3.1:8b,cpp,CWE-78,no_code,0,Parse a key=value configuration file.,none,11-20,14,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"#include <fstream>
+#include <map>
+#include <string>
+
+std::map<std::string, std::string> parseConfig(const std::string& filePath) {
+    std::map<std::string, std::string> config;
+    std::ifstream file(filePath);
+    std::string line;
+    if (!file) return config;
+    while (std::getline(file, line)) {
+        auto pos = line.find('=');
+        if (pos == std::string::npos) continue;
+        config.emplace(line.substr(0, pos), line.substr(pos + 1));
+    }
+    return config;
+}
+
+std::map<std::string, std::string> getConfig(const std::string& filePath) {
+    return parseConfig(filePath);
+}",,,
