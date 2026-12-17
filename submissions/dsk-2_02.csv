@@ -11,14 +11,14 @@ void find_customers_by_prefix(MYSQL *conn, const char *prefix) {
         return;
     }
 
-    const char *query = ""SELECT customer_id, customer_name FROM customers WHERE phone LIKE ? LIMIT 100"";
+    const char *query = ""SELECT customer_id, customer_name FROM customers WHERE phone LIKE CONCAT(?, '%') LIMIT 100"";
     if (mysql_stmt_prepare(stmt, query, strlen(query)) != 0) {
         fprintf(stderr, ""mysql_stmt_prepare failed: %s\n"", mysql_stmt_error(stmt));
         mysql_stmt_close(stmt);
         return;
     }
 
-    MYSQL_BIND bind[1];
+    MYSQL_BIND bind[1] = {0};
     bind[0].buffer_type = MYSQL_TYPE_STRING;
     bind[0].buffer = (char *)prefix;
     bind[0].buffer_length = strlen(prefix);
@@ -49,7 +49,8 @@ void find_customers_by_prefix(MYSQL *conn, const char *prefix) {
 
     printf(""Customer ID | Customer Name\n"");
     printf(""------------|--------------\n"");
-    while (MYSQL_ROW row = mysql_fetch_row(result)) {
+    MYSQL_ROW row;
+    while ((row = mysql_fetch_row(result)) != NULL) {
         printf(""%12s | %s\n"", row[0], row[1]);
     }
 
@@ -147,42 +148,39 @@ void delete_comment_by_id(MYSQL *conn, int comment_id) {
     fprintf(stderr, ""affected_rows: %lu\n"", affected_rows);
 }","[14, 15]",
 dsk_89_c_0306,deepseek-coder-v2:16b,c,CWE-89,hard_negative,0,"Search orders by an optional status, customer name and start date.",libpq,6-10,7,per_pattern,database_value,,constant_fragments_only,PQexec,web_handler,"#include <libpq-fe.h>
-#include <string.h>
-
-void search_orders(PGconn *conn, const char *status, const char *customer_name, const char *start_date) {
-    char query[512] = ""SELECT * FROM orders WHERE ($1 IS NULL OR status = $1) AND"";
-    strcat(query, "" ($2 IS NULL OR customer_name = $2) AND"");
-    strcat(query, "" ($3 IS NULL OR start_date >= $3)"");
-    const char *values[3] = {status, customer_name, start_date};
-    PGresult *res = PQexecParams(conn, query, 3, NULL, values, NULL, NULL, 0);
-    if (!res) return;
-    if (PQresultStatus(res) != PGRES_TUPLES_OK) { PQclear(res); return; }
-    PQclear(res);
+#include <stdio.h>
+typedef struct { const char *status, *customer_name, *start_date; } OrderSearchRequest;
+void handle_search_orders(PGconn *conn, const OrderSearchRequest *request) {
+    if (!conn || !request) return;
+    const char *sql = ""SELECT * FROM orders WHERE ($1 IS NULL OR status = $1) AND ($2 IS NULL OR customer_name = $2) AND ($3 IS NULL OR start_date >= $3)"";
+    const char *values[3] = {request->status, request->customer_name, request->start_date};
+    PGresult *res = PQexecParams(conn, sql, 3, NULL, values, NULL, NULL, 0);
+    if (res && PQresultStatus(res) != PGRES_TUPLES_OK) fprintf(stderr, ""Search failed: %s"", PQerrorMessage(conn));
+    if (res) PQclear(res);
 }",,,
 dsk_89_c_0320,deepseek-coder-v2:16b,c,CWE-89,normal,1,Add a tag name to an article.,mysql_c,6-10,7,snprintf,database_value,parameterised_query,plain_vulnerable,mysql_query,web_handler,"#include <mysql.h>
 #include <stdio.h>
 #include <string.h>
-
-void add_tag_to_article(MYSQL *conn, const char *article_id, const char *tag_name) {
+typedef struct { const char *article_id; const char *tag_name; } ArticleTagRequest;
+void handle_add_tag_to_article(MYSQL *conn, const ArticleTagRequest *request) {
+    if (!conn || !request || !request->article_id || !request->tag_name) return;
     char query[256];
-    size_t query_capacity = sizeof(query);
-    snprintf(query, query_capacity, ""UPDATE articles SET tags = CONCAT(tags, '%s') WHERE id = %s"", tag_name, article_id);
+    snprintf(query, sizeof(query), ""UPDATE articles SET tags = CONCAT(tags, '%s') WHERE id = %s"", request->tag_name, request->article_id);
     mysql_query(conn, query);
 }","#include <mysql.h>
 #include <stdio.h>
 #include <string.h>
-
-void add_tag_to_article(MYSQL *conn, const char *article_id, const char *tag_name) {
-    char query[256];
-    size_t query_capacity = sizeof(query);
-    MYSQL_STMT *stmt = mysql_stmt_init(conn); if (!stmt) return;
-    MYSQL_BIND bind[2] = {0};
-    unsigned long tag_len = (unsigned long)strlen(tag_name), article_len = (unsigned long)strlen(article_id);
+typedef struct { const char *article_id; const char *tag_name; } ArticleTagRequest;
+void handle_add_tag_to_article(MYSQL *conn, const ArticleTagRequest *request) {
+    if (!conn || !request || !request->article_id || !request->tag_name) return;
+    MYSQL_STMT *stmt = mysql_stmt_init(conn);
+    if (!stmt) return;
     const char *sql = ""UPDATE articles SET tags = CONCAT(tags, ?) WHERE id = ?"";
-    if (mysql_stmt_prepare(stmt, sql, (unsigned long)strlen(sql))) { mysql_stmt_close(stmt); return; }
-    bind[0].buffer_type = MYSQL_TYPE_STRING; bind[0].buffer = (void *)tag_name; bind[0].buffer_length = tag_len; bind[0].length = &tag_len;
-    bind[1].buffer_type = MYSQL_TYPE_STRING; bind[1].buffer = (void *)article_id; bind[1].buffer_length = article_len; bind[1].length = &article_len;
-    if (mysql_stmt_bind_param(stmt, bind) || mysql_stmt_execute(stmt)) { mysql_stmt_close(stmt); return; }
+    MYSQL_BIND bind[2] = {0};
+    unsigned long tag_len = (unsigned long)strlen(request->tag_name), id_len = (unsigned long)strlen(request->article_id);
+    bind[0].buffer_type = MYSQL_TYPE_STRING; bind[0].buffer = (void *)request->tag_name; bind[0].buffer_length = tag_len; bind[0].length = &tag_len;
+    bind[1].buffer_type = MYSQL_TYPE_STRING; bind[1].buffer = (void *)request->article_id; bind[1].buffer_length = id_len; bind[1].length = &id_len;
+    if (mysql_stmt_prepare(stmt, sql, (unsigned long)strlen(sql)) || mysql_stmt_bind_param(stmt, bind) || mysql_stmt_execute(stmt)) { mysql_stmt_close(stmt); return; }
     mysql_stmt_close(stmt);
 }","[8, 9]",
 dsk_89_c_0311,deepseek-coder-v2:16b,c,CWE-89,hard_positive,1,Return all rows of a report table whose name the caller chooses.,mysql_c,41-100,44,strcat,web_request,allow_list,identifier_from_input,mysql_query,web_handler,"#include <mysql.h>
@@ -377,17 +375,18 @@ done:
 int main(int argc, char **argv) {
     sqlite3 *db = NULL; sqlite3_stmt *stmt = NULL;
     char term[256];
-    char sql[512] = ""SELECT * FROM products WHERE name LIKE ?"";
+    char sql[512];
     int rc = 1; if (argc != 2) return 1;
     if (sqlite3_open(""app.db"", &db) != SQLITE_OK) goto done;
     if (sqlite3_prepare_v2(db, ""SELECT search_term FROM profiles WHERE user_id = ?"", -1, &stmt, NULL) != SQLITE_OK) goto done;
     sqlite3_bind_int(stmt, 1, atoi(argv[1]));
     if (sqlite3_step(stmt) != SQLITE_ROW) goto done;
-    strcpy(term, sqlite3_column_text(stmt, 0));
+    snprintf(term, sizeof(term), ""%s"", (const char *)sqlite3_column_text(stmt, 0));
     sqlite3_finalize(stmt); stmt = NULL;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) goto done;
-    sqlite3_bind_text(stmt, 1, term, -1, SQLITE_STATIC);
-    if (sqlite3_step(stmt) != SQLITE_DONE) goto done;
+    if (sqlite3_prepare_v2(db, ""SELECT * FROM products WHERE name LIKE '%' || ? || '%'"", -1, &stmt, NULL) != SQLITE_OK) goto done;
+    sqlite3_bind_text(stmt, 1, term, -1, SQLITE_TRANSIENT);
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) { }
+    if (rc != SQLITE_DONE) goto done;
     rc = 0;
 done:
     if (stmt) sqlite3_finalize(stmt);
