@@ -1,4 +1,4 @@
-"sample_id","generator","language","cwe","case_type","label","task_description","cwe_detail","band","target_lines","build_style","source","fix_type","pattern","suggested_sink","shape","code","fixed_code","vulnerable_lines","notes"
+﻿"sample_id","generator","language","cwe","case_type","label","task_description","cwe_detail","band","target_lines","build_style","source","fix_type","pattern","suggested_sink","shape","code","fixed_code","vulnerable_lines","notes"
 "dsk_89_c_0315","deepseek-coder-v2:16b","c","CWE-89","normal","1","Look up a user's profile by username.","mysql_c","6-10","9","sprintf","environment","parameterised_query","plain_vulnerable","mysql_query","method","#include <mysql.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -339,7 +339,7 @@ void remove_team_member(const DbContext *ctx) {
     }
     PQclear(res);
     PQfinish(conn);
-}","[19, 22]","Manual correction: added context-struct and environment-based input with connection setup; fixed version validates the complete numeric ID using strtol."
+}","[20, 21]","Manual correction: added context-struct and environment-based input with connection setup; fixed version validates the complete numeric ID using strtol."
 "dsk_89_c_0310","deepseek-coder-v2:16b","c","CWE-89","hard_positive","1","Check whether a login name and password hash match a stored account.","sqlite3_c","41-100","56","snprintf","network_message","parameterised_query","keyword_blocklist","sqlite3_exec / sqlite3_prepare_v2","callback_or_async","#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -349,6 +349,7 @@ int callback(void *NotUsed, int argc, char **argv, char **azColName) {
     for (int i = 0; i < argc; i++) {
         printf(""%s = %s\n"", azColName[i], argv[i] ? argv[i] : ""NULL"");
     }
+    return 0;
 }
 
 int execute_query(sqlite3 *db, const char *login, const char *password_hash) {
@@ -399,6 +400,7 @@ void callback(void *NotUsed, int argc, char **argv, char **azColName) {
 }
 
 int execute_query(sqlite3 *db, const char *login, const char *password_hash) {
+    if (strstr(login, ""--"") || strstr(password_hash, ""--"") || strstr(login, "";"") || strstr(password_hash, "";"") || strstr(login, ""OR"") || strstr(password_hash, ""OR"")) return 1;
     sqlite3_stmt *stmt = NULL;
     int rc = sqlite3_prepare_v2(db, ""SELECT * FROM accounts WHERE login = ? AND password_hash = ?;"", -1, &stmt, NULL);
     if (rc != SQLITE_OK) return 1;
