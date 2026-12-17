@@ -1,0 +1,441 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_78_c_0216,deepseek-coder-v2:16b,c,CWE-78,normal,1,Download a file from a URL with curl.,system,11-20,18,strcat,web_request,validate_format,plain_vulnerable,system,web_handler,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main() {
+    char url[256];
+    char command[512];
+
+    strcpy(url, ""http://example.com/download?file=report.txt"");
+    if (strncmp(url, ""http://"", 7) != 0 && strncmp(url, ""https://"", 8) != 0) return 1;
+    if (strchr(url, '\n') != NULL) return 1;
+
+    strcpy(command, ""curl -o output.txt "");
+    strcat(command, url);
+
+    system(command);
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main() {
+    char url[256];
+    char command[512];
+
+    strcpy(url, ""http://example.com/download?file=report.txt"");
+    if (strncmp(url, ""http://"", 7) != 0 && strncmp(url, ""https://"", 8) != 0) return 1;
+    if (strchr(url, '\n') != NULL) return 1;
+    if (strspn(url, ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/?=._-"") != strlen(url)) return 1;
+
+    strcpy(command, ""curl -o output.txt "");
+    strcat(command, url);
+
+    system(command);
+    return 0;
+}","[9, 13, 14, 16]",
+dsk_78_c_0203,deepseek-coder-v2:16b,c,CWE-78,hard_negative,0,Show the certificate of a remote HTTPS host with openssl.,execvp,11-20,18,per_pattern,network_message,,argv_list_user_data,execvp / posix_spawn,helper_called_by_caller,"#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+int show_certificate(const char *hostname) {
+    char endpoint[256];
+    if (!hostname || !*hostname) return -1;
+    if (strlen(hostname) > 240) return -1;
+    for (const char *p = hostname; *p; p++)
+        if (!( (*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
+               (*p >= '0' && *p <= '9') || *p == '.' || *p == '-')) return -1;
+    if (snprintf(endpoint, sizeof(endpoint), ""%s:443"", hostname) >= sizeof(endpoint)) return -1;
+    char *args[] = {""openssl"", ""s_client"", ""-connect"", endpoint, ""-showcerts"", NULL};
+    execvp(""openssl"", args);
+    perror(""execvp"");
+    return -1;
+}",,,
+dsk_78_c_0217,deepseek-coder-v2:16b,c,CWE-78,normal,1,Check out a release by its version number such as 2.4.1.,execl_shell,6-10,6,sprintf,command_line,validate_format,plain_vulnerable,"execl(""/bin/sh"", ""sh"", ""-c"", ...)",method,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void check_release(const char *version) {
+    char command[256];
+
+    if (version == NULL) {
+        fprintf(stderr, ""Missing version\n"");
+        return;
+    }
+
+    sprintf(command, ""/bin/sh -c %s"", version);
+    execl(""/bin/sh"", ""sh"", ""-c"", command, NULL);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <string.h>
+
+void check_release(const char *version) {
+    char command[256];
+
+    if (version == NULL || version[0] == '\0' ||
+        strspn(version, ""0123456789."") != strlen(version)) {
+        fprintf(stderr, ""Invalid version format\n"");
+        return;
+    }
+
+    execlp(""git"", ""git"", ""checkout"", version, (char *)NULL);
+    perror(""git checkout"");
+}","[13, 14]",
+dsk_78_c_0204,deepseek-coder-v2:16b,c,CWE-78,hard_negative,0,Return the logged-in sessions of a given user name.,execl_shell,6-10,9,per_pattern,file_content,,constant_shell_command,"execl(""/bin/sh"", ""sh"", ""-c"", ...)",cli_entry,"#include <stdio.h>
+#include <unistd.h>
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) return 1;
+    execl(""/bin/sh"", ""sh"", ""-c"",
+          ""who | grep -F -- \""$1\"""", ""sh"", argv[1], (char *)NULL);
+    perror(""execl"");
+    return 1;
+}",,,
+dsk_78_c_0218,deepseek-coder-v2:16b,c,CWE-78,normal,1,Create a new system user with a given name.,system,21-40,26,sprintf,function_argument,end_of_options,plain_vulnerable,system,helper_called_by_caller,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void create_user(const char *name) {
+    char command[128];
+
+    if (name == NULL) {
+        fprintf(stderr, ""Missing username\n"");
+        return;
+    }
+
+    if (strlen(name) == 0) {
+        fprintf(stderr, ""Empty username\n"");
+        return;
+    }
+
+    if (strlen(name) >= sizeof(command)) {
+        fprintf(stderr, ""Username too long\n"");
+        return;
+    }
+
+    snprintf(command, sizeof(command), ""useradd %s"", name);
+    system(command);
+}
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        fprintf(stderr, ""Usage: %s <username>\n"", argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    create_user(argv[1]);
+    return EXIT_SUCCESS;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+void create_user(const char *name) {
+    char command[128];
+
+    if (name == NULL) {
+        fprintf(stderr, ""Missing username\n"");
+        return;
+    }
+
+    if (strlen(name) == 0) {
+        fprintf(stderr, ""Empty username\n"");
+        return;
+    }
+
+    if (strlen(name) >= sizeof(command)) {
+        fprintf(stderr, ""Username too long\n"");
+        return;
+    }
+
+    execlp(""useradd"", ""useradd"", ""--"", name, (char *)NULL);
+    perror(""useradd"");
+}
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        fprintf(stderr, ""Usage: %s <username>\n"", argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    create_user(argv[1]);
+    return EXIT_SUCCESS;
+}","[23, 24]",
+dsk_78_c_0209,deepseek-coder-v2:16b,c,CWE-78,hard_positive,1,Show the system journal since a given date.,popen,6-10,8,strcat,network_message,argv_no_shell,partial_metachar_filter,popen,callback_or_async,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void run_command(char *input) {
+    char command[256];
+    strcpy(command, ""./journalctl -b "");
+    strcat(command, input);
+    strcat(command, "" --since \"""");
+    strcat(command, input);
+    strcat(command, ""\"""");
+    popen(command, ""r"");
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+void run_command(char *input) {
+    char command[256];
+    execlp(""journalctl"", ""journalctl"", ""-b"", ""--since"",
+           input, (char *)NULL);
+    perror(""journalctl"");
+}",[12],
+dsk_78_c_0224,deepseek-coder-v2:16b,c,CWE-78,safe,0,Return the installed packages whose name starts with a prefix.,execvp,41-100,54,argv,function_argument,,standard_safe,execvp / posix_spawn,plain_function,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+
+void list_installed_packages(const char *prefix) {
+    if (prefix == NULL || prefix[0] == '\0') {
+        fprintf(stderr, ""Invalid prefix\n"");
+        return;
+    }
+
+    if (strlen(prefix) > 128) {
+        fprintf(stderr, ""Prefix too long\n"");
+        return;
+    }
+
+    char *args[] = {""dpkg-query"", ""-W"",
+                    ""-f=${binary:Package}\\n"", NULL};
+
+    int pipefd[2];
+
+    if (pipe(pipefd) == -1) {
+        perror(""pipe"");
+        return;
+    }
+
+    pid_t pid = fork();
+
+    if (pid == -1) {
+        perror(""fork"");
+        close(pipefd[0]);
+        close(pipefd[1]);
+        return;
+    }
+
+    if (pid == 0) {
+        close(pipefd[0]);
+
+        if (dup2(pipefd[1], STDOUT_FILENO) == -1) {
+            perror(""dup2"");
+            _exit(EXIT_FAILURE);
+        }
+
+        close(pipefd[1]);
+        execvp(args[0], args);
+        perror(""execvp"");
+        _exit(EXIT_FAILURE);
+    }
+
+    close(pipefd[1]);
+
+    FILE *fp = fdopen(pipefd[0], ""r"");
+
+    if (fp == NULL) {
+        perror(""fdopen"");
+        close(pipefd[0]);
+        waitpid(pid, NULL, 0);
+        return;
+    }
+
+    char buffer[256];
+
+    while (fgets(buffer, sizeof(buffer), fp) != NULL) {
+        if (strncmp(buffer, prefix, strlen(prefix)) == 0)
+            printf(""%s"", buffer);
+    }
+
+    if (ferror(fp))
+        perror(""fgets"");
+
+    fclose(fp);
+
+    int status;
+
+    if (waitpid(pid, &status, 0) == -1)
+        perror(""waitpid"");
+    else if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+        fprintf(stderr, ""Package query failed\n"");
+}",,,
+dsk_78_c_0219,deepseek-coder-v2:16b,c,CWE-78,normal,1,Read the metadata of a media file with exiftool.,popen,11-20,17,sprintf,network_message,validate_format,plain_vulnerable,popen,plain_function,"#include <stdio.h>
+#include <stdlib.h>
+
+int main(int argc, char *argv[]) {
+    char command[256];
+    FILE *fp;
+
+    if (argc != 2) {
+        fprintf(stderr, ""Usage: %s <filename>\n"", argv[0]);
+        return 1;
+    }
+
+    sprintf(command, ""exiftool %s"", argv[1]);
+    fp = popen(command, ""r"");
+    if (fp == NULL) {
+        perror(""popen"");
+        return 1;
+    }
+
+    char buffer[1024];
+    while (fgets(buffer, sizeof(buffer), fp) != NULL) {
+        printf(""%s"", buffer);
+    }
+
+    pclose(fp);
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+int main(int argc, char *argv[]) {
+    char command[256];
+    FILE *fp;
+
+    if (argc != 2) {
+        fprintf(stderr, ""Usage: %s <filename>\n"", argv[0]);
+        return 1;
+    }
+
+    if (strspn(argv[1],
+        ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/- "")
+        != strlen(argv[1])) return 1;
+
+    execlp(""exiftool"", ""exiftool"", ""--"", argv[1], (char *)NULL);
+    perror(""exiftool"");
+    return 1;
+    if (fp == NULL) {
+        perror(""popen"");
+        return 1;
+    }
+
+    char buffer[1024];
+    while (fgets(buffer, sizeof(buffer), fp) != NULL) {
+        printf(""%s"", buffer);
+    }
+
+    pclose(fp);
+    return 0;
+}","[13, 14]",
+dsk_78_c_0205,deepseek-coder-v2:16b,c,CWE-78,hard_negative,0,Ping a host given by the user and return the output.,execvp,21-40,39,per_pattern,database_value,,strict_parser_no_shell,execvp / posix_spawn,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        fprintf(stderr, ""Usage: %s <hostname>\n"", argv[0]);
+        exit(EXIT_FAILURE);
+    }
+
+    char *hostname = argv[1];
+    char command[256];
+    snprintf(command, sizeof(command), ""ping -c 4 %s"", hostname);
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        perror(""fork"");
+        exit(EXIT_FAILURE);
+    } else if (pid == 0) {
+        char *args[] = {""/bin/sh"", ""-c"", command, NULL};
+        execvp(args[0], args);
+        perror(""execvp"");
+        exit(EXIT_FAILURE);
+    } else {
+        wait(NULL);
+    }
+
+    return 0;
+}",,,
+dsk_78_c_0212,deepseek-coder-v2:16b,c,CWE-78,no_code,0,Format a byte count as a human-readable size.,none,41-100,50,none,not_applicable,,no_dangerous_call,,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <limits.h>
+
+#define BUFFER_SIZE 64
+
+const char *get_unit(int index) {
+    const char *units[] = {""B"", ""KB"", ""MB"", ""GB"", ""TB""};
+    if (index < 0 || index > 4)
+        return NULL;
+    return units[index];
+}
+
+int parse_size(const char *text, long long *result) {
+    char *endptr;
+    long long value;
+
+    if (text == NULL || result == NULL || text[0] == '\0')
+        return 0;
+
+    errno = 0;
+    value = strtoll(text, &endptr, 10);
+
+    if (errno == ERANGE || endptr == text ||
+        *endptr != '\0' || value < 0)
+        return 0;
+
+    *result = value;
+    return 1;
+}
+
+int format_size(long long size, char *buffer, size_t capacity) {
+    const char *unit;
+    int index = 0;
+    double value = (double)size;
+    int written;
+
+    if (size < 0 || buffer == NULL || capacity == 0)
+        return 0;
+
+    while (value >= 1024.0 && index < 4) {
+        value /= 1024.0;
+        index++;
+    }
+
+    unit = get_unit(index);
+    if (unit == NULL)
+        return 0;
+
+    written = snprintf(buffer, capacity, ""%.2f %s"", value, unit);
+
+    if (written < 0 || (size_t)written >= capacity)
+        return 0;
+
+    return 1;
+}
+
+int main(int argc, char *argv[]) {
+    long long size;
+    char buffer[BUFFER_SIZE];
+
+    if (argc != 2) {
+        fprintf(stderr, ""Usage: %s <size>\n"", argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    if (!parse_size(argv[1], &size)) {
+        fprintf(stderr, ""Invalid size: %s\n"", argv[1]);
+        return EXIT_FAILURE;
+    }
+
+    if (!format_size(size, buffer, sizeof(buffer))) {
+        fprintf(stderr, ""Could not format size\n"");
+        return EXIT_FAILURE;
+    }
+
+    printf(""%s\n"", buffer);
+    return EXIT_SUCCESS;
+}",,,
