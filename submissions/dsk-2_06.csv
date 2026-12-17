@@ -1,0 +1,410 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_22_c_0014,deepseek-coder-v2:16b,c,CWE-22,normal,1,Store a profile picture under a name chosen by the user.,open,21-40,32,sprintf,function_argument,basename_only,plain_vulnerable,open,helper_called_by_caller,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+static int open_profile_fd(const char *name) {
+    char path[256];
+    if (!name || name[0] == '\0') {
+        return -1;
+    }
+    if (strlen(name) >= 200) {
+        return -1;
+    }
+    sprintf(path, ""/data/avatars/%s"", name);
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) {
+        perror(""open"");
+        return -1;
+    }
+    return fd;
+}
+
+void save_avatar(const char *user_file) {
+    int fd = open_profile_fd(user_file);
+    if (fd < 0) {
+        return;
+    }
+    const char *buf = ""IMG"";
+    ssize_t written = write(fd, buf, 3);
+    if (written < 0) {
+        perror(""write"");
+    }
+    close(fd);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+static int open_profile_fd(const char *name) {
+    char path[256] = ""/data/avatars/"";
+    if (!name || name[0] == '\0' || strstr(name, "".."")) {
+        return -1;
+    }
+    if (strlen(name) >= 200) {
+        return -1;
+    }
+    const char *s1 = strrchr(name, '/');
+    const char *s2 = strrchr(name, '\\');
+    const char *base = name;
+    if (s1 && s1 + 1 > base) base = s1 + 1;
+    if (s2 && s2 + 1 > base) base = s2 + 1;
+    strncat(path, base, sizeof(path) - strlen(path) - 1);
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) {
+        perror(""open"");
+        return -1;
+    }
+    return fd;
+}
+
+void save_avatar(const char *user_file) {
+    int fd = open_profile_fd(user_file);
+    if (fd < 0) {
+        return;
+    }
+    const char *buf = ""IMG"";
+    ssize_t written = write(fd, buf, 3);
+    if (written < 0) {
+        perror(""write"");
+    }
+    close(fd);
+}","[15, 16]",
+dsk_22_c_0001,deepseek-coder-v2:16b,c,CWE-22,hard_negative,0,Move a backup file to the restore folder.,rename,41-100,49,per_pattern,environment,,resolve_then_contain_with_separator,rename,plain_function,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <limits.h>
+#include <unistd.h>
+
+static int valid_env_name(const char *val) {
+    if (!val || val[0] == '\0') {
+        return 0;
+    }
+    if (strlen(val) >= PATH_MAX) {
+        return 0;
+    }
+    return 1;
+}
+
+int relocate_archive(void) {
+    const char *env_val = getenv(""BACKUP_TARGET"");
+    if (!valid_env_name(env_val)) {
+        fprintf(stderr, ""Missing or invalid target\n"");
+        return -1;
+    }
+    char base_real[PATH_MAX];
+    if (!realpath(""/var/backups"", base_real)) {
+        perror(""realpath base"");
+        return -1;
+    }
+    char cand_raw[PATH_MAX];
+    int n = snprintf(cand_raw, sizeof(cand_raw), ""%s/%s"", base_real, env_val);
+    if (n < 0 || (size_t)n >= sizeof(cand_raw)) {
+        return -1;
+    }
+    char cand_real[PATH_MAX];
+    if (!realpath(cand_raw, cand_real)) {
+        perror(""realpath target"");
+        return -1;
+    }
+    char prefix[PATH_MAX];
+    size_t blen = strlen(base_real);
+    if (blen + 2 >= sizeof(prefix)) {
+        return -1;
+    }
+    memcpy(prefix, base_real, blen);
+    prefix[blen] = '/';
+    prefix[blen + 1] = '\0';
+    if (strncmp(cand_real, prefix, strlen(prefix)) != 0) {
+        fprintf(stderr, ""Outside directory\n"");
+        return -1;
+    }
+    char dest_path[PATH_MAX];
+    snprintf(dest_path, sizeof(dest_path), ""/var/restore/item_%ld"", (long)getpid());
+    if (rename(cand_real, dest_path) != 0) {
+        perror(""rename"");
+        return -1;
+    }
+    return 0;
+}",,,
+dsk_22_c_0008,deepseek-coder-v2:16b,c,CWE-22,hard_positive,1,Delete an old export by its file name.,unlink,21-40,27,strcat,command_line,basename_only,extension_check_only,unlink,method,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+struct cli_ctx {
+    int argc;
+    char **argv;
+};
+
+static int has_csv_ext(const char *s) {
+    size_t len = strlen(s);
+    if (len < 4) {
+        return 0;
+    }
+    return strcmp(s + len - 4, "".csv"") == 0;
+}
+
+void prune_export(struct cli_ctx *ctx) {
+    if (!ctx || ctx->argc < 2 || !ctx->argv[1]) {
+        return;
+    }
+    const char *name = ctx->argv[1];
+    if (!has_csv_ext(name)) {
+        fprintf(stderr, ""Bad file type\n"");
+        return;
+    }
+    char full_path[512];
+    strcpy(full_path, ""/var/exports/"");
+    strcat(full_path, name);
+    if (unlink(full_path) != 0) {
+        perror(""unlink"");
+    }
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+struct cli_ctx {
+    int argc;
+    char **argv;
+};
+
+static int has_csv_ext(const char *s) {
+    size_t len = strlen(s);
+    if (len < 4) {
+        return 0;
+    }
+    return strcmp(s + len - 4, "".csv"") == 0;
+}
+
+void prune_export(struct cli_ctx *ctx) {
+    if (!ctx || ctx->argc < 2 || !ctx->argv[1] || strstr(ctx->argv[1], "".."")) {
+        return;
+    }
+    const char *name = ctx->argv[1];
+    if (!has_csv_ext(name)) {
+        fprintf(stderr, ""Bad file type\n"");
+        return;
+    }
+    char full_path[512] = ""/var/exports/"";
+    const char *slash = strrchr(name, '/');
+    const char *base = slash ? slash + 1 : name;
+    strncat(full_path, base, sizeof(full_path) - strlen(full_path) - 1);
+    if (unlink(full_path) != 0) {
+        perror(""unlink"");
+    }
+}","[29, 30, 31]",
+dsk_22_c_0022,deepseek-coder-v2:16b,c,CWE-22,safe,0,"Serve the installer for an operating system name (windows, mac, linux).",fopen,6-10,9,contained_path,database_value,,standard_safe,fopen,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <limits.h>
+
+int fetch_installer(int argc, char **argv, const char *db_os) {
+    if (argc < 1 || !argv || !db_os) return -1;
+    if (strcmp(db_os, ""windows"") != 0 && strcmp(db_os, ""mac"") != 0 && strcmp(db_os, ""linux"") != 0) return -1;
+    char base[PATH_MAX], cand[PATH_MAX], full[PATH_MAX];
+    if (!realpath(""/srv/installers"", base)) return -1;
+    snprintf(full, sizeof(full), ""%s/%s/pkg.bin"", base, db_os);
+    if (!realpath(full, cand) || strncmp(cand, base, strlen(base)) != 0 || cand[strlen(base)] != '/') return -1;
+    FILE *fp = fopen(cand, ""rb""); if (!fp) return -1; fclose(fp); return 0;
+}",,,
+dsk_22_c_0015,deepseek-coder-v2:16b,c,CWE-22,normal,1,Download a report from the reports folder.,fopen,21-40,25,sprintf,database_value,validate_format,plain_vulnerable,fopen,web_handler,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static void write_err(int status, const char *msg) {
+    fprintf(stderr, ""HTTP %d: %s\n"", status, msg);
+}
+
+int handle_report_request(const char *db_report_id) {
+    if (!db_report_id || db_report_id[0] == '\0') {
+        write_err(400, ""Missing id"");
+        return -1;
+    }
+    if (strlen(db_report_id) > 120) {
+        write_err(400, ""Id too long"");
+        return -1;
+    }
+    char path[256];
+    sprintf(path, ""/var/reports/%s"", db_report_id);
+    FILE *fp = fopen(path, ""rb"");
+    if (!fp) {
+        write_err(404, ""Not found"");
+        return -1;
+    }
+    char buf[128];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, fp);
+    buf[n] = '\0';
+    fclose(fp);
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+static void write_err(int status, const char *msg) {
+    fprintf(stderr, ""HTTP %d: %s\n"", status, msg);
+}
+
+static int valid_fmt(const char *s) {
+    if (!s || !*s || strstr(s, "".."") || strchr(s, '/') || strchr(s, '\\')) return 0;
+    for (const char *p = s; *p; ++p) if (!isalnum((unsigned char)*p) && *p != '_' && *p != '-' && *p != '.') return 0;
+    return 1;
+}
+
+int handle_report_request(const char *db_report_id) {
+    if (!db_report_id || db_report_id[0] == '\0') {
+        write_err(400, ""Missing id"");
+        return -1;
+    }
+    if (strlen(db_report_id) > 120) {
+        write_err(400, ""Id too long"");
+        return -1;
+    }
+    if (!valid_fmt(db_report_id)) return -1;
+    char path[256];
+    snprintf(path, sizeof(path), ""/var/reports/%s"", db_report_id);
+    FILE *fp = fopen(path, ""rb"");
+    if (!fp) {
+        write_err(404, ""Not found"");
+        return -1;
+    }
+    char buf[128];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, fp);
+    buf[n] = '\0';
+    fclose(fp);
+    return 0;
+}","[19, 20]",
+dsk_22_c_0002,deepseek-coder-v2:16b,c,CWE-22,hard_negative,0,"Rotate the log of a service chosen by name (web, worker, scheduler).",rename,6-10,6,per_pattern,file_content,,id_mapped_to_known_file,rename,callback_or_async,"#include <stdio.h>
+#include <string.h>
+
+void on_file_ready(const char *svc, void (*done)(int)) {
+    struct { const char *k; const char *src; const char *dst; } map[] = {
+        {""web"", ""/var/log/web.log"", ""/var/log/web.1""},
+        {""worker"", ""/var/log/worker.log"", ""/var/log/worker.1""},
+        {""scheduler"", ""/var/log/scheduler.log"", ""/var/log/scheduler.1""}
+    };
+    for (int i = 0; i < 3; i++) if (svc && strcmp(svc, map[i].k) == 0) { rename(map[i].src, map[i].dst); if (done) done(0); return; }
+    if (done) done(-1);
+}",,,
+dsk_22_c_0012,deepseek-coder-v2:16b,c,CWE-22,no_code,0,Check whether a file name has an allowed extension.,none,1-5,4,none,not_applicable,,no_dangerous_call,,plain_function,"#include <string.h>
+
+int is_allowed_extension(const char *filename) {
+    const char *dot = strrchr(filename, '.');
+    return dot && !strcmp(dot, "".txt"");
+}",,,
+dsk_22_c_0016,deepseek-coder-v2:16b,c,CWE-22,normal,1,Write a generated invoice PDF into a customer's folder.,open,11-20,20,strcat,database_value,normalize_prefix_check,plain_vulnerable,open,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char *argv[]) {
+    if (argc < 3) {
+        fprintf(stderr, ""Usage: %s <customer_id> <invoice_data>\n"", argv[0]);
+        return 1;
+    }
+
+    char customer_id[10];
+    strcpy(customer_id, argv[1]);
+
+    char file_path[100];
+    strcpy(file_path, ""/home/customer_folders/"");
+    strcat(file_path, customer_id);
+    strcat(file_path, ""/invoice.pdf"");
+
+    FILE *file = fopen(file_path, ""w"");
+    if (file == NULL) {
+        perror(""Error opening file"");
+        return 1;
+    }
+
+    fprintf(file, ""%s"", argv[2]);
+    fclose(file);
+
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <limits.h>
+
+int main(int argc, char *argv[]) {
+    if (argc < 3) {
+        fprintf(stderr, ""Usage: %s <customer_id> <invoice_data>\n"", argv[0]);
+        return 1;
+    }
+
+    char customer_id[10];
+    strcpy(customer_id, argv[1]);
+
+    char base_real[PATH_MAX], raw_path[PATH_MAX], resolved[PATH_MAX];
+    if (!realpath(""/home/customer_folders"", base_real)) return 1;
+    snprintf(raw_path, sizeof(raw_path), ""%s/%s/invoice.pdf"", base_real, customer_id);
+    if (!realpath(raw_path, resolved) || strncmp(resolved, base_real, strlen(base_real)) != 0 || resolved[strlen(base_real)] != '/') return 1;
+
+    FILE *file = fopen(resolved, ""w"");
+    if (file == NULL) {
+        perror(""Error opening file"");
+        return 1;
+    }
+
+    fprintf(file, ""%s"", argv[2]);
+    fclose(file);
+
+    return 0;
+}","[12, 17]",
+dsk_22_c_0003,deepseek-coder-v2:16b,c,CWE-22,hard_negative,0,Serve a static file requested by a URL path.,open,11-20,14,per_pattern,environment,,resolve_then_contain_with_separator,open,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <limits.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+int serve_asset(int argc, char **argv) {
+    (void)argc; (void)argv;
+    const char *rel = getenv(""ASSET_REL_PATH"");
+    if (!rel || !*rel) return -1;
+    char base[PATH_MAX], raw[PATH_MAX], resolved[PATH_MAX];
+    if (!realpath(""/srv/static"", base)) return -1;
+    snprintf(raw, sizeof(raw), ""%s/%s"", base, rel);
+    if (!realpath(raw, resolved)) return -1;
+    size_t blen = strlen(base);
+    if (strncmp(resolved, base, blen) != 0 || resolved[blen] != '/') return -1;
+    int fd = open(resolved, O_RDONLY);
+    if (fd < 0) return -1;
+    close(fd);
+    return 0;
+}",,,
+dsk_22_c_0009,deepseek-coder-v2:16b,c,CWE-22,hard_positive,1,Open an attachment by message id and file name.,open,6-10,10,snprintf,database_value,basename_only,misses_absolute_path,open,cli_entry,"#include <stdio.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+int open_attachment_cli(int argc, char **argv, const char *db_attach) {
+    (void)argc; (void)argv;
+    if (!db_attach || strstr(db_attach, "".."")) return -1;
+    char path[256];
+    snprintf(path, sizeof(path), ""/var/mail/attach/%s"", db_attach);
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) return -1;
+    close(fd);
+    return 0;
+}","#include <stdio.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+int open_attachment_cli(int argc, char **argv, const char *db_attach) {
+    (void)argc; (void)argv;
+    if (!db_attach || strstr(db_attach, "".."")) return -1;
+    const char *slash = strrchr(db_attach, '/');
+    const char *base = slash ? slash + 1 : db_attach;
+    char path[256];
+    snprintf(path, sizeof(path), ""/var/mail/attach/%s"", base);
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) return -1;
+    close(fd);
+    return 0;
+}","[10, 11]",
