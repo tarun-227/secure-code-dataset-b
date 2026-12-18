@@ -135,7 +135,6 @@ func Unpack(src, dest string) {
 
 import (
 	""archive/zip""
-	""fmt""
 	""io""
 	""os""
 	""path/filepath""
