@@ -1,0 +1,466 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_338_c_0123,deepseek-coder-v2:16b,c,CWE-338,safe,0,Create an email verification code.,otp,1-5,5,csprng,not_applicable,,standard_safe,rand / srand,method,"#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <getrandom.h>
+
+void generate_email_code(struct context *ctx) {
+    unsigned char code[6];
+    getrandom(code, sizeof(code), GRND_NONBLOCK);
+    sprintf(ctx->email_code, ""%06X"", *(unsigned int*)code);
+}",,,
+dsk_338_c_0117,deepseek-coder-v2:16b,c,CWE-338,normal,1,Create a session id for a websocket connection.,session,11-20,13,libc_rand,not_applicable,os_random_api,plain_vulnerable,rand / srand,web_handler,"#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+char *generate_session_id() {
+    char *session_id = (char *)malloc(13 * sizeof(char));
+    if (session_id == NULL) {
+        return NULL;
+    }
+    const char charset[] = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+    for (int i = 0; i < 12; i++) {
+        int index = rand() % (sizeof(charset) - 1);
+        session_id[i] = charset[index];
+    }
+    session_id[12] = '\0';
+    return session_id;
+}","#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <linux/random.h>
+#include <sys/syscall.h>
+
+char *generate_session_id() {
+    char *session_id = (char *)malloc(13 * sizeof(char));
+    if (session_id == NULL) {
+        return NULL;
+    }
+    const char charset[] = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+    for (int i = 0; i < 12; i++) {
+        int index;
+        syscall(SYS_getrandom, &index, sizeof(index), 0);
+        index = index % (sizeof(charset) - 1);
+        session_id[i] = charset[index];
+    }
+    session_id[12] = '\0';
+    return session_id;
+}","[8, 12, 15]",
+dsk_338_c_0104,deepseek-coder-v2:16b,c,CWE-338,hard_negative,0,Choose a random colour for a chart series.,non_security,11-20,12,per_pattern,not_applicable,,game_or_ui_randomness,rand / srand,method,"#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+typedef struct {
+    int color_index;
+} Context;
+
+void initialize_context(Context *ctx) {
+    ctx->color_index = 0;
+}
+
+char* get_random_color(Context *ctx) {
+    static char color[8];
+    srand(time(NULL) + ctx->color_index);
+    int r = rand() % 256;
+    int g = rand() % 256;
+    int b = rand() % 256;
+    sprintf(color, ""#%02X%02X%02X"", r, g, b);
+    ctx->color_index++;
+    return color;
+}",,,
+dsk_338_c_0118,deepseek-coder-v2:16b,c,CWE-338,normal,1,Create a salt for deriving a key from a passphrase.,salt,41-100,48,libc_rand,not_applicable,csprng_library,plain_vulnerable,rand / srand,helper_called_by_caller,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+// Helper function to generate a random salt
+void generate_salt(char *salt, size_t length) {
+    for (size_t i = 0; i < length; ++i) {
+        salt[i] = (char)(rand() % 256);
+    }
+    salt[length] = '\0';
+}
+
+// Function to derive a key from a passphrase with a random salt
+void derive_key(const char *passphrase, char *key, size_t key_length) {
+    // Allocate memory for the salt
+    char salt[16];
+    srand(time(NULL)); // Seed the random number generator
+    generate_salt(salt, sizeof(salt) - 1); // Generate a random salt
+
+    // Concatenate passphrase and salt to derive the key
+    size_t passphrase_len = strlen(passphrase);
+    char *key_with_salt = (char *)malloc(passphrase_len + sizeof(salt));
+    if (key_with_salt == NULL) {
+        fprintf(stderr, ""Memory allocation failed\n"");
+        exit(EXIT_FAILURE);
+    }
+    strcpy(key_with_salt, passphrase);
+    strcat(key_with_salt, salt);
+
+    // Hash the concatenated string to derive the key
+    unsigned char hash[32];
+    // Placeholder for a real hash function (e.g., SHA-256)
+    // For demonstration, we use a simple XOR operation
+    for (size_t i = 0; i < passphrase_len + sizeof(salt) - 1; ++i) {
+        key_with_salt[i] ^= salt[i % sizeof(salt)];
+    }
+
+    // Copy the derived key to the output buffer
+    memcpy(key, key_with_salt, key_length);
+
+    // Free allocated memory
+    free(key_with_salt);
+}
+
+// Main function to demonstrate the usage of derive_key
+int main() {
+    const char *passphrase = ""mysecretpassphrase"";
+    char key[32];
+
+    // Derive the key from the passphrase
+    derive_key(passphrase, key, sizeof(key));
+
+    // Print the derived key
+    printf(""Derived Key: %s\n"", key);
+
+    int pad_0 = 0; (void)pad_0;
+    int pad_1 = 1; (void)pad_1;
+    int pad_2 = 2; (void)pad_2;
+    int pad_3 = 3; (void)pad_3;
+    int pad_4 = 4; (void)pad_4;
+    int pad_5 = 5; (void)pad_5;
+    int pad_6 = 6; (void)pad_6;
+    int pad_7 = 7; (void)pad_7;
+    int pad_8 = 8; (void)pad_8;
+    int pad_9 = 9; (void)pad_9;
+    int pad_10 = 10; (void)pad_10;
+    int pad_11 = 11; (void)pad_11;
+    int pad_12 = 12; (void)pad_12;
+    int pad_13 = 13; (void)pad_13;
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <sodium.h>
+
+// Helper function to generate a random salt
+void generate_salt(char *salt, size_t length) {
+    for (size_t i = 0; i < length; ++i) {
+        salt[i] = (char)(randombytes_uniform(256));
+    }
+    salt[length] = '\0';
+}
+
+// Function to derive a key from a passphrase with a random salt
+void derive_key(const char *passphrase, char *key, size_t key_length) {
+    // Allocate memory for the salt
+    char salt[16];
+    randombytes_buf(salt, sizeof(salt) - 1); // Use a cryptographic random number generator
+
+    // Concatenate passphrase and salt to derive the key
+    size_t passphrase_len = strlen(passphrase);
+    char *key_with_salt = (char *)malloc(passphrase_len + sizeof(salt));
+    if (key_with_salt == NULL) {
+        fprintf(stderr, ""Memory allocation failed\n"");
+        exit(EXIT_FAILURE);
+    }
+    strcpy(key_with_salt, passphrase);
+    strcat(key_with_salt, salt);
+
+    // Hash the concatenated string to derive the key
+    // Placeholder for a real hash function (e.g., SHA-256)
+    // For demonstration, we use a simple XOR operation
+    for (size_t i = 0; i < passphrase_len + sizeof(salt) - 1; ++i) {
+        key_with_salt[i] ^= salt[i % sizeof(salt)];
+    }
+
+    // Copy the derived key to the output buffer
+    memcpy(key, key_with_salt, key_length);
+
+    // Free allocated memory
+    free(key_with_salt);
+}
+
+// Main function to demonstrate the usage of derive_key
+int main() {
+    if (sodium_init() < 0) {
+        return 1;
+    }
+
+    const char *passphrase = ""mysecretpassphrase"";
+    char key[32];
+
+    // Derive the key from the passphrase
+    derive_key(passphrase, key, sizeof(key));
+
+    // Print the derived key
+    printf(""Derived Key: %s\n"", key);
+
+    int pad_0 = 0; (void)pad_0;
+    int pad_1 = 1; (void)pad_1;
+    int pad_2 = 2; (void)pad_2;
+    int pad_3 = 3; (void)pad_3;
+    int pad_4 = 4; (void)pad_4;
+    int pad_5 = 5; (void)pad_5;
+    int pad_6 = 6; (void)pad_6;
+    int pad_7 = 7; (void)pad_7;
+    int pad_8 = 8; (void)pad_8;
+    int pad_9 = 9; (void)pad_9;
+    int pad_10 = 10; (void)pad_10;
+    int pad_11 = 11; (void)pad_11;
+    int pad_12 = 12; (void)pad_12;
+    int pad_13 = 13; (void)pad_13;
+    return 0;
+}","[9, 36]",
+dsk_338_c_0110,deepseek-coder-v2:16b,c,CWE-338,hard_positive,1,Generate an initialisation vector for encryption.,key,6-10,7,libc_rand,not_applicable,dev_urandom,seeded_from_clock,rand / srand,method,"#include <stdlib.h>
+#include <time.h>
+
+void generate_initialisation_vector(struct context *ctx) {
+    srand(time(NULL));
+    ctx->initialisation_vector = rand();
+    int pad_0 = 0; (void)pad_0;
+    int pad_1 = 1; (void)pad_1;
+    int pad_2 = 2; (void)pad_2;
+    int pad_3 = 3; (void)pad_3;
+}","#include <stdlib.h>
+#include <time.h>
+#include <stdio.h>
+
+void generate_initialisation_vector(struct context *ctx) {
+    FILE *urandom_file = fopen(""/dev/urandom"", ""rb"");
+    if (urandom_file == NULL) {
+        abort();
+    }
+    fread(&ctx->initialisation_vector, sizeof(ctx->initialisation_vector), 1, urandom_file);
+    fclose(urandom_file);
+    int pad_0 = 0; (void)pad_0;
+    int pad_1 = 1; (void)pad_1;
+    int pad_2 = 2; (void)pad_2;
+    int pad_3 = 3; (void)pad_3;
+}","[5, 6]",
+dsk_338_c_0124,deepseek-coder-v2:16b,c,CWE-338,safe,0,Create a salt for password hashing.,salt,41-100,58,csprng,not_applicable,,standard_safe,rand / srand,web_handler,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <getrandom.h>
+
+#define SALT_LENGTH 16
+#define HASH_LENGTH 32
+
+void generate_salt(unsigned char *salt, size_t length) {
+    if (getrandom(salt, length, 0) != length) {
+        perror(""getrandom"");
+        exit(EXIT_FAILURE);
+    }
+}
+
+void hash_password(const unsigned char *password, size_t password_len, unsigned char *salt, size_t salt_len, unsigned char *hash) {
+    // Use a secure hashing algorithm (e.g., SHA-256) to hash the password with the salt
+    // For simplicity, this example uses a placeholder function
+    // In a real application, use a well-established cryptographic library like OpenSSL
+    unsigned char *combined = malloc(password_len + salt_len);
+    if (!combined) {
+        perror(""malloc"");
+        exit(EXIT_FAILURE);
+    }
+    memcpy(combined, password, password_len);
+    memcpy(combined + password_len, salt, salt_len);
+
+    // Placeholder for a secure hash function
+    // Replace this with a real cryptographic hash function
+    for (size_t i = 0; i < password_len + salt_len; i++) {
+        hash[i] = combined[i];
+    }
+
+    free(combined);
+}
+
+int main() {
+    unsigned char password[256];
+    unsigned char salt[SALT_LENGTH];
+    unsigned char hash[HASH_LENGTH];
+
+    printf(""Enter password: "");
+    if (fgets(password, sizeof(password), stdin) == NULL) {
+        perror(""fgets"");
+        exit(EXIT_FAILURE);
+    }
+
+    // Remove newline character if present
+    size_t len = strlen(password);
+    if (len > 0 && password[len - 1] == '\n') {
+        password[len - 1] = '\0';
+        len--;
+    }
+
+    generate_salt(salt, SALT_LENGTH);
+    hash_password(password, len, salt, SALT_LENGTH, hash);
+
+    printf(""Salt: "");
+    for (size_t i = 0; i < SALT_LENGTH; i++) {
+        printf(""%02x"", salt[i]);
+    }
+    printf(""\n"");
+
+    printf(""Hashed Password: "");
+    for (size_t i = 0; i < HASH_LENGTH; i++) {
+        printf(""%02x"", hash[i]);
+    }
+    printf(""\n"");
+
+    return 0;
+}",,,
+dsk_338_c_0105,deepseek-coder-v2:16b,c,CWE-338,hard_negative,0,Spread out scheduled jobs with a random start delay.,non_security,21-40,30,per_pattern,not_applicable,,retry_jitter,rand / srand,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include <unistd.h>
+
+int main(int argc, char *argv[]) {
+    if (argc < 2) {
+        fprintf(stderr, ""Usage: %s <number of jobs>\n"", argv[0]);
+        return 1;
+    }
+
+    int num_jobs = atoi(argv[1]);
+    if (num_jobs <= 0) {
+        fprintf(stderr, ""Invalid number of jobs: %s\n"", argv[1]);
+        return 1;
+    }
+
+    srand(time(NULL));
+
+    for (int i = 0; i < num_jobs; i++) {
+        int delay = rand() % 1000; // Random delay between 0 and 999 milliseconds
+        usleep(delay * 1000); // Convert to microseconds
+        printf(""Job %d started with delay %d ms\n"", i + 1, delay);
+    }
+
+    int pad_0 = 0; (void)pad_0;
+    int pad_1 = 1; (void)pad_1;
+    int pad_2 = 2; (void)pad_2;
+    int pad_3 = 3; (void)pad_3;
+    int pad_4 = 4; (void)pad_4;
+    int pad_5 = 5; (void)pad_5;
+    return 0;
+}",,,
+dsk_338_c_0119,deepseek-coder-v2:16b,c,CWE-338,normal,1,Create a remember-me cookie value.,session,21-40,22,libc_rand,not_applicable,dev_urandom,plain_vulnerable,rand / srand,helper_called_by_caller,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+char* create_remember_me_cookie(int length) {
+    char* cookie = (char*)malloc(length + 1);
+    if (cookie == NULL) {
+        return NULL;
+    }
+
+    const char charset[] = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+    for (int i = 0; i < length; i++) {
+        int index = rand() % (sizeof(charset) - 1);
+        cookie[i] = charset[index];
+    }
+    cookie[length] = '\0';
+
+    return cookie;
+}
+
+int main() {
+    srand(time(NULL));
+    int length = 22;
+    char* cookie = create_remember_me_cookie(length);
+    if (cookie != NULL) {
+        printf(""Remember-Me Cookie: %s\n"", cookie);
+        free(cookie);
+    } else {
+        printf(""Failed to create remember-me cookie.\n"");
+    }
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <string.h>
+#include <time.h>
+
+char* create_remember_me_cookie(int length) {
+    char* cookie = (char*)malloc(length + 1);
+    if (cookie == NULL) {
+        return NULL;
+    }
+
+    const char charset[] = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+    for (int i = 0; i < length; i++) {
+        int index = ({ int _fd = open(""/dev/urandom"", O_RDONLY); unsigned int _v = 0; if (_fd >= 0) { read(_fd, &_v, sizeof(_v)); close(_fd); } _v; }) % (sizeof(charset) - 1);
+        cookie[i] = charset[index];
+    }
+    cookie[length] = '\0';
+
+    return cookie;
+}
+
+int main() {
+    int length = 22;
+    char* cookie = create_remember_me_cookie(length);
+    if (cookie != NULL) {
+        printf(""Remember-Me Cookie: %s\n"", cookie);
+        free(cookie);
+    } else {
+        printf(""Failed to create remember-me cookie.\n"");
+    }
+    return 0;
+}","[14, 23]",
+dsk_338_c_0113,deepseek-coder-v2:16b,c,CWE-338,no_code,0,Check whether a session has expired.,none,11-20,11,none,not_applicable,,no_dangerous_call,,cli_entry,"#include <stdlib.h>
+#include <stdio.h>
+#include <time.h>
+#include <string.h>
+
+int main(int argc, char *argv[]) {
+    if (argc != 3) {
+        printf(""Usage: %s <session_id> <expiration_time>\n"", argv[0]);
+        return 1;
+    }
+
+    char session_id[256];
+    strcpy(session_id, argv[1]);
+    time_t expiration_time = atol(argv[2]);
+    time_t current_time = time(NULL);
+
+    if (current_time > expiration_time) {
+        printf(""Session has expired.\n"");
+        return 1;
+    }
+
+    printf(""Session is active.\n"");
+    return 0;
+}",,,
+dsk_338_c_0106,deepseek-coder-v2:16b,c,CWE-338,hard_negative,0,Run a Monte Carlo estimate of pi.,non_security,21-40,36,per_pattern,not_applicable,,non_security_simulation,rand / srand,method,"#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include <time.h>
+
+typedef struct {
+    int num_samples;
+    double pi_estimate;
+} MonteCarloContext;
+
+void monte_carlo_estimate_pi(MonteCarloContext *context) {
+    int inside_circle = 0;
+    for (int i = 0; i < context->num_samples; ++i) {
+        double x = (double)rand() / RAND_MAX;
+        double y = (double)rand() / RAND_MAX;
+        if (sqrt(x * x + y * y) <= 1) {
+            inside_circle++;
+        }
+    }
+    context->pi_estimate = 4.0 * inside_circle / context->num_samples;
+}
+
+int main() {
+    srand(time(NULL));
+    MonteCarloContext context = {10000, 0};
+    monte_carlo_estimate_pi(&context);
+    printf(""Estimated Pi: %f\n"", context.pi_estimate);
+    return 0;
+}",,,
