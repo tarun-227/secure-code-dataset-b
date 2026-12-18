@@ -1,0 +1,310 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_338_c_0114,deepseek-coder-v2:16b,c,CWE-338,normal,1,Generate a share-link token for a private file.,token,6-10,8,libc_rand,not_applicable,dev_urandom,plain_vulnerable,rand / srand,helper_called_by_caller,"#include <stdlib.h>
+#include <stdio.h>
+
+static unsigned int pick_token_val(void) {
+    return (unsigned int)rand();
+}
+
+void make_file_link(char *out, size_t cap) {
+    unsigned int val = pick_token_val();
+    snprintf(out, cap, ""/item/%u"", val);
+}","#include <fcntl.h>
+#include <stdio.h>
+#include <unistd.h>
+
+static unsigned int pick_token_val(void) {
+    unsigned int val = 0;
+    int fd = open(""/dev/urandom"", O_RDONLY);
+    if (fd >= 0) {
+        read(fd, &val, sizeof(val));
+        close(fd);
+    }
+    return val;
+}
+
+void make_file_link(char *out, size_t cap) {
+    unsigned int val = pick_token_val();
+    snprintf(out, cap, ""/item/%u"", val);
+}","[5, 9, 10]",Uses rand() helper for link value; replacement reads /dev/urandom.
+dsk_338_c_0101,deepseek-coder-v2:16b,c,CWE-338,hard_negative,0,Initialise model weights randomly with a fixed seed.,non_security,21-40,37,per_pattern,not_applicable,,fixed_seed_experiment,rand / srand,plain_function,"#include <stdlib.h>
+
+void init_layer_weights(float *buf, int rows, int cols) {
+    if (!buf || rows <= 0 || cols <= 0) {
+        return;
+    }
+    srand(123u);
+    float scale = 0.05f;
+    for (int r = 0; r < rows; r++) {
+        int base = r * cols;
+        for (int c = 0; c < cols; c++) {
+            int raw = rand();
+            float norm = (float)raw / (float)RAND_MAX;
+            float centered = norm - 0.5f;
+            buf[base + c] = centered * scale;
+        }
+    }
+    for (int r = 0; r < rows; r++) {
+        int bias_idx = r * cols;
+        int offset = rand() % 16;
+        buf[bias_idx] += (float)offset * 0.001f;
+    }
+}",,,Fixed seed for deterministic weight initialization.
+dsk_338_c_0108,deepseek-coder-v2:16b,c,CWE-338,hard_positive,1,Generate a CSRF token.,token,11-20,19,libc_rand,not_applicable,os_random_api,seeded_from_clock,rand / srand,plain_function,"#include <stdlib.h>
+#include <stdio.h>
+#include <time.h>
+#include <unistd.h>
+
+void build_request_tag(char *out, size_t len) {
+    if (!out || len < 17) {
+        return;
+    }
+    unsigned int seed = (unsigned int)time(NULL) ^ (unsigned int)getpid();
+    srand(seed);
+    unsigned int part_a = (unsigned int)rand();
+    unsigned int part_b = (unsigned int)rand();
+    unsigned int tag = part_a ^ part_b;
+    int wrote = snprintf(out, len, ""%08x%08x"", part_a, tag);
+    if (wrote < 0) {
+        out[0] = '\0';
+    }
+}","#include <stdio.h>
+#include <sys/random.h>
+
+void build_request_tag(char *out, size_t len) {
+    if (!out || len < 17) {
+        return;
+    }
+    unsigned int part_a = 0;
+    unsigned int part_b = 0;
+    if (getrandom(&part_a, sizeof(part_a), 0) < 0 || getrandom(&part_b, sizeof(part_b), 0) < 0) {
+        out[0] = '\0';
+        return;
+    }
+    unsigned int tag = part_a ^ part_b;
+    int wrote = snprintf(out, len, ""%08x%08x"", part_a, tag);
+    if (wrote < 0) {
+        out[0] = '\0';
+    }
+}","[10, 11, 12, 13, 14, 15]",Time and PID seed with rand(); replacement calls getrandom.
+dsk_338_c_0122,deepseek-coder-v2:16b,c,CWE-338,safe,0,Create a recovery code list for two-factor login.,otp,1-5,4,csprng,not_applicable,,standard_safe,rand / srand,method,"#include <sys/random.h>
+
+int load_backup_codes(unsigned int *codes, unsigned int count) {
+    return (int)getrandom(codes, count * sizeof(*codes), 0);
+}",,,Uses getrandom to fill backup codes.
+dsk_338_c_0115,deepseek-coder-v2:16b,c,CWE-338,normal,1,Generate a salt for hashing API keys before storing them.,salt,11-20,15,libc_rand,not_applicable,dev_urandom,plain_vulnerable,rand / srand,web_handler,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+char* generate_salt(int length) {
+    char* salt = (char*)malloc(length + 1);
+    if (salt == NULL) {
+        return NULL;
+    }
+    for (int i = 0; i < length; i++) {
+        int rand_val = rand();
+        salt[i] = (char)(rand_val % 256);
+    }
+    salt[length] = '\0';
+    return salt;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <fcntl.h>
+
+char* generate_salt(int length) {
+    char* salt = (char*)malloc(length + 1);
+    if (salt == NULL) {
+        return NULL;
+    }
+    int fd = open(""/dev/urandom"", O_RDONLY);
+    if (fd == -1) {
+        free(salt);
+        return NULL;
+    }
+    read(fd, salt, length);
+    close(fd);
+    salt[length] = '\0';
+    return salt;
+}","[11, 12]",
+dsk_338_c_0102,deepseek-coder-v2:16b,c,CWE-338,hard_negative,0,Shuffle a playlist.,non_security,6-10,6,per_pattern,not_applicable,,non_security_shuffle_or_sample,rand / srand,helper_called_by_caller,"#include <stdlib.h>
+
+static int rand_index(int limit) {
+    return rand() % limit;
+}
+
+void shuffle_queue(int *items, int n) {
+    for (int i = n - 1; i > 0; i--) {
+        int j = rand_index(i + 1);
+        int tmp = items[i]; items[i] = items[j]; items[j] = tmp;
+    }
+}",,,Non-security queue shuffle.
+dsk_338_c_0112,deepseek-coder-v2:16b,c,CWE-338,no_code,0,Check whether a token string has the expected length and characters.,none,21-40,27,none,not_applicable,,no_dangerous_call,,callback_or_async,"#include <stdio.h>
+#include <string.h>
+
+typedef int (*validator_t)(const char*);
+
+int validate_token(const char* token, size_t expected_length, const char* expected_chars) {
+    if (strlen(token) != expected_length) {
+        return 0;
+    }
+    for (size_t i = 0; i < strlen(token); ++i) {
+        if (strchr(expected_chars, token[i]) == NULL) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int main() {
+    const char* token = ""exampleToken123"";
+    const char* expected_chars = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+    if (validate_token(token, strlen(token), expected_chars)) {
+        printf(""Token is valid.\n"");
+    } else {
+        printf(""Token is invalid.\n"");
+    }
+    return 0;
+}",,,
+dsk_338_c_0116,deepseek-coder-v2:16b,c,CWE-338,normal,1,Generate a per-user salt for storing a PIN hash.,salt,41-100,53,libc_rand,not_applicable,csprng_library,plain_vulnerable,rand / srand,plain_function,"#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
+static void emit_audit(const char *msg, int code) {
+    if (msg) {
+        fprintf(stderr, ""audit msg=%s code=%d\n"", msg, code);
+    }
+}
+
+static unsigned char next_octet(unsigned int step) {
+    unsigned int bias = (step * 73u) & 0xffu;
+    int r = rand();
+    unsigned int combined = ((unsigned int)r ^ bias);
+    return (unsigned char)(combined & 0xffu);
+}
+
+int gen_user_salt(const char *user_ref, unsigned char *buf, size_t len) {
+    if (!user_ref || !buf || len == 0) {
+        emit_audit(""bad_param"", -1);
+        return -1;
+    }
+    size_t ref_len = strlen(user_ref);
+    if (ref_len == 0 || ref_len > 96) {
+        emit_audit(""bad_ref"", -2);
+        return -1;
+    }
+    if (len > 64) {
+        emit_audit(""bad_len"", -3);
+        return -1;
+    }
+    unsigned int acc = 0;
+    for (size_t i = 0; i < ref_len; i++) {
+        acc = (acc + (unsigned char)user_ref[i]) & 0xffu;
+    }
+    if (acc == 0) {
+        emit_audit(""zero_acc"", -4);
+        return -1;
+    }
+    for (size_t i = 0; i < len; i++) {
+        unsigned char b = next_octet((unsigned int)(i + acc));
+        buf[i] = b;
+    }
+    if (buf[0] == 0 && len > 1) {
+        buf[0] = next_octet((unsigned int)ref_len);
+    }
+    emit_audit(""done"", 0);
+    return 0;
+}","#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include <openssl/rand.h>
+
+static void emit_audit(const char *msg, int code) {
+    if (msg) {
+        fprintf(stderr, ""audit msg=%s code=%d\n"", msg, code);
+    }
+}
+
+static unsigned char next_octet(unsigned int step) {
+    unsigned char b = 0;
+    unsigned int bias = (step * 73u) & 0xffu;
+    if (RAND_bytes(&b, 1) != 1) {
+        return 0;
+    }
+    return (unsigned char)(b ^ bias);
+}
+
+int gen_user_salt(const char *user_ref, unsigned char *buf, size_t len) {
+    if (!user_ref || !buf || len == 0) {
+        emit_audit(""bad_param"", -1);
+        return -1;
+    }
+    size_t ref_len = strlen(user_ref);
+    if (ref_len == 0 || ref_len > 96) {
+        emit_audit(""bad_ref"", -2);
+        return -1;
+    }
+    if (len > 64) {
+        emit_audit(""bad_len"", -3);
+        return -1;
+    }
+    unsigned int acc = 0;
+    for (size_t i = 0; i < ref_len; i++) {
+        acc = (acc + (unsigned char)user_ref[i]) & 0xffu;
+    }
+    if (acc == 0) {
+        emit_audit(""zero_acc"", -4);
+        return -1;
+    }
+    for (size_t i = 0; i < len; i++) {
+        unsigned char b = next_octet((unsigned int)(i + acc));
+        buf[i] = b;
+    }
+    if (buf[0] == 0 && len > 1) {
+        buf[0] = next_octet((unsigned int)ref_len);
+    }
+    emit_audit(""done"", 0);
+    return 0;
+}","[13, 14, 15, 40, 41, 44]",Uses rand() for salt bytes; replacement uses RAND_bytes in helper.
+dsk_338_c_0103,deepseek-coder-v2:16b,c,CWE-338,hard_negative,0,Spawn an enemy at a random position in a game.,non_security,6-10,9,per_pattern,not_applicable,,game_or_ui_randomness,rand / srand,web_handler,"#include <stdlib.h>
+#include <time.h>
+#include <stdio.h>
+
+int main() {
+    srand(time(NULL));
+    int x = rand() % 100;
+    int y = rand() % 100;
+    printf(""Enemy spawned at position: (%d, %d)\n"", x, y);
+    return 0;
+}",,,
+dsk_338_c_0109,deepseek-coder-v2:16b,c,CWE-338,hard_positive,1,Create an anonymous visitor session id.,session,11-20,19,libc_rand,not_applicable,os_random_api,weak_generator_in_helper,rand / srand,plain_function,"#include <stdlib.h>
+#include <string.h>
+
+char* generate_session_id() {
+    char* session_id = (char*)malloc(20 * sizeof(char));
+    if (session_id == NULL) {
+        return NULL;
+    }
+    for (int i = 0; i < 19; i++) {
+        session_id[i] = 'A' + (rand() % 26);
+    }
+    session_id[19] = '\0';
+    return session_id;
+}","#include <stdlib.h>
+#include <string.h>
+#include <sys/random.h>
+
+char* generate_session_id() {
+    char* session_id = (char*)malloc(20 * sizeof(char));
+    if (session_id == NULL) {
+        return NULL;
+    }
+    for (int i = 0; i < 19; i++) {
+        int random_byte;
+        getrandom(&random_byte, sizeof(random_byte), GRND_NONBLOCK);
+        session_id[i] = 'A' + (random_byte % 26);
+    }
+    session_id[19] = '\0';
+    return session_id;
+}",[10],
