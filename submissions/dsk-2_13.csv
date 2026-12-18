@@ -2,39 +2,42 @@ sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,ban
 dsk_22_go_0066,deepseek-coder-v2:16b,go,CWE-22,normal,1,Download one of the monthly statements by month name.,http_servefile,11-20,12,filepath_join,file_content,id_to_file_map,plain_vulnerable,http.ServeFile,cli_entry,"package main
 
 import (
-	""net/http""
-	""os""
-	""path/filepath""
+    ""os""
+    ""path/filepath""
 )
 
 func main() {
-	if len(os.Args) != 2 {
-		panic(""wrong number of arguments"")
-	}
-	path := os.Args[1]
-	filePath := filepath.Join(""."", path)
-	if _, err := os.Stat(filePath); os.IsNotExist(err) {
-		panic(""file does not exist"")
-	}
-	http.ServeFile(os.Stdout, nil, filePath)
+    if len(os.Args) != 2 {
+            panic(""wrong number of arguments"")
+    }
+    path := os.Args[1]
+    filePath := filepath.Join(""."", path)
+    data, err := os.ReadFile(filePath)
+    if err != nil {
+            panic(""file does not exist"")
+    }
+    _, _ = os.Stdout.Write(data)
 }","package main
 
 import (
-	""net/http""
-	""os""
-	""path/filepath""
+    ""os""
+    ""path/filepath""
 )
 
 func main() {
-	if len(os.Args) != 2 {
-		panic(""wrong number of arguments"")
-	}
-	knownPath := ""/known/path/to/file""
-	filePath := filepath.Join(""."", os.Args[1])
-	if _, err := os.Stat(filePath); os.IsNotExist(err) {
-		panic(""file does not exist"")
-	}
-	http.ServeFile(os.Stdout, nil, knownPath)
+    if len(os.Args) != 2 {
+            panic(""wrong number of arguments"")
+    }
+    knownPath := ""/known/path/to/file""
+    filePath := filepath.Join(""."", os.Args[1])
+    if _, err := os.Stat(filePath); os.IsNotExist(err) {
+            panic(""file does not exist"")
+    }
+    data, err := os.ReadFile(knownPath)
+    if err != nil {
+            panic(""file does not exist"")
+    }
+    _, _ = os.Stdout.Write(data)
 }","[14, 18]",
 dsk_22_go_0053,deepseek-coder-v2:16b,go,CWE-22,hard_negative,0,Load a game save file for a player name.,os_open,11-20,16,per_pattern,environment,,safe_filename_fixed_folder,os.Open,cli_entry,"package main
 
@@ -246,7 +249,6 @@ import (
         ""errors""
         ""fmt""
         ""os""
-	""path/filepath""
         ""path/filepath""
         ""strings""
         ""time""
@@ -290,8 +292,8 @@ func exportJSON(input string) error {
         if err != nil {
                 return err
         }
-        filePath := filepath.Join(""."", filepath.Base(input)+""_output.json"")
-        file, err := os.Create(filePath)
+        outPath := filepath.Join(""."", filepath.Base(input)+""_output.json"")
+        file, err := os.Create(outPath)
         if err != nil {
                 return fmt.Errorf(""create failed: %w"", err)
         }
