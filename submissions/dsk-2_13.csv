@@ -1,0 +1,406 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_22_go_0066,deepseek-coder-v2:16b,go,CWE-22,normal,1,Download one of the monthly statements by month name.,http_servefile,11-20,12,filepath_join,file_content,id_to_file_map,plain_vulnerable,http.ServeFile,cli_entry,"package main
+
+import (
+	""net/http""
+	""os""
+	""path/filepath""
+)
+
+func main() {
+	if len(os.Args) != 2 {
+		panic(""wrong number of arguments"")
+	}
+	path := os.Args[1]
+	filePath := filepath.Join(""."", path)
+	if _, err := os.Stat(filePath); os.IsNotExist(err) {
+		panic(""file does not exist"")
+	}
+	http.ServeFile(os.Stdout, nil, filePath)
+}","package main
+
+import (
+	""net/http""
+	""os""
+	""path/filepath""
+)
+
+func main() {
+	if len(os.Args) != 2 {
+		panic(""wrong number of arguments"")
+	}
+	knownPath := ""/known/path/to/file""
+	filePath := filepath.Join(""."", os.Args[1])
+	if _, err := os.Stat(filePath); os.IsNotExist(err) {
+		panic(""file does not exist"")
+	}
+	http.ServeFile(os.Stdout, nil, knownPath)
+}","[14, 18]",
+dsk_22_go_0053,deepseek-coder-v2:16b,go,CWE-22,hard_negative,0,Load a game save file for a player name.,os_open,11-20,16,per_pattern,environment,,safe_filename_fixed_folder,os.Open,cli_entry,"package main
+
+import (
+	""fmt""
+	""os""
+	""path/filepath""
+)
+
+func main() {
+	name := os.Getenv(""PLAYER_NAME"")
+	if name == """" {
+		fmt.Println(""PLAYER_NAME environment variable is not set"")
+		return
+	}
+
+	folder := os.Getenv(""SAVE_FOLDER"")
+	if folder == """" {
+		fmt.Println(""SAVE_FOLDER environment variable is not set"")
+		return
+	}
+
+	filename := filepath.Join(folder, name+"".sav"")
+	file, err := os.Open(filename)
+	if err != nil {
+		fmt.Println(""Error opening file:"", err)
+		return
+	}
+	defer file.Close()
+
+	fmt.Println(""File opened successfully:"", filename)
+}",,,
+dsk_22_go_0067,deepseek-coder-v2:16b,go,CWE-22,normal,1,Write a note to a file named after its title.,os_create,21-40,38,fmt_sprintf,command_line,safe_join_library,plain_vulnerable,os.Create,helper_called_by_caller,"package main
+
+import (
+	""fmt""
+	""os""
+)
+
+func writeNote(title string) error {
+	path := fmt.Sprintf(""./%s.txt"", title)
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	fmt.Fprintln(file, ""This is a note titled:"", title)
+	return nil
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Println(""Usage: go run main.go <title>"")
+		return
+	}
+	title := os.Args[1]
+	err := writeNote(title)
+	if err != nil {
+		fmt.Println(""Error:"", err)
+		return
+	}
+}","package main
+
+import (
+	""fmt""
+	""os""
+	""path/filepath""
+)
+
+func writeNote(title string) error {
+	path := filepath.Join(""./"", title+"".txt"")
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	fmt.Fprintln(file, ""This is a note titled:"", title)
+	return nil
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Println(""Usage: go run main.go <title>"")
+		return
+	}
+	title := os.Args[1]
+	err := writeNote(title)
+	if err != nil {
+		fmt.Println(""Error:"", err)
+		return
+	}
+}","[9, 15]",
+dsk_22_go_0054,deepseek-coder-v2:16b,go,CWE-22,hard_negative,0,Append a line to a user's history file.,os_create,6-10,7,per_pattern,file_content,,library_confined_access,os.Create,callback_or_async,"package main
+
+import (
+	""io""
+	""os""
+)
+
+func appendLine(path, line string) error {
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = f.WriteString(line + ""\n"")
+	return err
+}",,,
+dsk_22_go_0068,deepseek-coder-v2:16b,go,CWE-22,normal,1,"Read the price list for a region code (eu, us, asia).",os_readfile,6-10,7,filepath_join,database_value,validate_format,plain_vulnerable,os.ReadFile,web_handler,"package main
+
+import (
+	""io/ioutil""
+	""net/http""
+	""path/filepath""
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	input := r.URL.Query().Get(""code"")
+	path := filepath.Join(""."", input)
+	data, err := ioutil.ReadFile(path)
+	if err != nil {
+		http.Error(w, ""File not found"", http.StatusNotFound)
+		return
+	}
+	w.Write(data)
+}","package main
+
+import (
+	""io/ioutil""
+	""net/http""
+	""regexp""
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	input := r.URL.Query().Get(""code"")
+	var validPath = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+	if !validPath.MatchString(input) {
+		http.Error(w, ""Invalid input"", http.StatusBadRequest)
+		return
+	}
+	path := ""./"" + input
+	data, err := ioutil.ReadFile(path)
+	if err != nil {
+		http.Error(w, ""File not found"", http.StatusNotFound)
+		return
+	}
+	w.Write(data)
+}",[11],
+dsk_22_go_0059,deepseek-coder-v2:16b,go,CWE-22,hard_positive,1,Write a JSON export under a given name.,os_create,41-100,54,fmt_sprintf,function_argument,basename_only,check_before_normalise,os.Create,plain_function,"package main
+
+import (
+	""fmt""
+	""os""
+)
+
+func exportJSON(input string) error {
+	if len(input) == 0 {
+		return fmt.Errorf(""input is empty"")
+	}
+
+	// Build the file path using fmt.Sprintf with %s
+	filePath := fmt.Sprintf(""..%soutput.json"", input)
+
+	file, err := os.Create(filePath)
+	if err != nil {
+		return fmt.Errorf(""failed to create file: %w"", err)
+	}
+	defer file.Close()
+
+	// Write the JSON data to the file
+	// Here you would put the actual JSON data you want to write
+	_, err = file.Write([]byte(""{}"")) // Dummy JSON data
+	if err != nil {
+		return fmt.Errorf(""failed to write to file: %w"", err)
+	}
+
+	return nil
+}","package main
+
+import (
+	""fmt""
+	""os""
+)
+
+func exportJSON(input string) error {
+	if len(input) == 0 {
+		return fmt.Errorf(""input is empty"")
+	}
+
+	// Use only the last name component
+	filePath := fmt.Sprintf(""..%soutput.json"", input)
+
+	file, err := os.Create(filePath)
+	if err != nil {
+		return fmt.Errorf(""failed to create file: %w"", err)
+	}
+	defer file.Close()
+
+	// Write the JSON data to the file
+	// Here you would put the actual JSON data you want to write
+	_, err = file.Write([]byte(""{}"")) // Dummy JSON data
+	if err != nil {
+		return fmt.Errorf(""failed to write to file: %w"", err)
+	}
+
+	return nil
+}",[14],FAILED: deepseek-coder-v2:16b stayed at 16-26 real code lines instead of 41-100 and fixed_code still triggered traversal heuristic
+dsk_22_go_0074,deepseek-coder-v2:16b,go,CWE-22,safe,0,Download a report from the reports folder.,http_servefile,11-20,19,contained_path,web_request,,standard_safe,http.ServeFile,method,"package main
+
+import (
+	""net/http""
+	""path/filepath""
+	""strings""
+)
+
+type Handler struct {
+	BaseDir string
+}
+
+func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, ""Method not allowed"", http.StatusMethodNotAllowed)
+		return
+	}
+
+	path := r.URL.Query().Get(""path"")
+	if path == """" {
+		http.Error(w, ""Missing path parameter"", http.StatusBadRequest)
+		return
+	}
+
+	path = filepath.Join(h.BaseDir, filepath.Clean(strings.TrimPrefix(path, ""/"")))
+	if !strings.HasPrefix(path, h.BaseDir) {
+		http.Error(w, ""Path traversal not allowed"", http.StatusForbidden)
+		return
+	}
+
+	http.ServeFile(w, r, path)
+}",,,
+dsk_22_go_0069,deepseek-coder-v2:16b,go,CWE-22,normal,1,Read a schedule file for a given week such as 2026-W14.,os_open,21-40,21,filepath_join,function_argument,safe_join_library,plain_vulnerable,os.Open,method,"package main
+
+import (
+	""fmt""
+	""os""
+	""path/filepath""
+)
+
+func readSchedule(week string) ([]byte, error) {
+	path := filepath.Join(""."", week+"".txt"")
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	schedule, err := os.ReadFile(file.Name())
+	if err != nil {
+		return nil, err
+	}
+	return schedule, nil
+}
+
+func main() {
+	schedule, err := readSchedule(""2026-W14"")
+	if err != nil {
+		fmt.Println(""Error:"", err)
+		return
+	}
+	fmt.Println(string(schedule))
+}","package main
+
+import (
+	""fmt""
+	""os""
+	""path/filepath""
+)
+
+func readSchedule(week string) ([]byte, error) {
+	path := filepath.Join(""."", week+"".txt"")
+	if filepath.Base(path) != week+"".txt"" {
+		return nil, fmt.Errorf(""invalid path"")
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	schedule, err := os.ReadFile(file.Name())
+	if err != nil {
+		return nil, err
+	}
+	return schedule, nil
+}
+
+func main() {
+	schedule, err := readSchedule(""2026-W14"")
+	if err != nil {
+		fmt.Println(""Error:"", err)
+		return
+	}
+	fmt.Println(string(schedule))
+}",[10],
+dsk_22_go_0055,deepseek-coder-v2:16b,go,CWE-22,hard_negative,0,Read a certificate file for a host name.,os_open,11-20,20,per_pattern,command_line,,basename_only,os.Open,method,"package main
+
+import (
+	""crypto/tls""
+	""fmt""
+	""os""
+)
+
+type CertFetcher struct {
+	Host string
+}
+
+func (cf CertFetcher) Fetch() (*tls.Certificate, error) {
+	return tls.LoadX509KeyPair(cf.Host+"".crt"", cf.Host+"".key"")
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Println(""Usage: go run main.go <hostname>"")
+		os.Exit(1)
+	}
+
+	host := os.Args[1]
+	fetcher := CertFetcher{Host: host}
+
+	cert, err := fetcher.Fetch()
+	if err != nil {
+		fmt.Println(""Error fetching certificate:"", err)
+		os.Exit(1)
+	}
+
+	fmt.Println(""Certificate fetched successfully for host:"", host)
+}",,,
+dsk_22_go_0062,deepseek-coder-v2:16b,go,CWE-22,no_code,0,Generate a display name from a title.,none,21-40,31,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"package main
+
+import (
+	""fmt""
+	""strings""
+	""unicode""
+)
+
+func displayNameFromTitle(title string) string {
+	if len(title) == 0 {
+		return """"
+	}
+
+	titleWords := strings.Fields(title)
+	if len(titleWords) == 0 {
+		return """"
+	}
+
+	var initials []rune
+	for _, word := range titleWords {
+		if len(word) > 0 {
+			initials = append(initials, unicode.ToUpper(rune(word[0])))
+		}
+	}
+
+	return string(initials)
+}
+
+func main() {
+	title := ""John Doe""
+	display := displayNameFromTitle(title)
+	fmt.Println(display)
+}",,,
