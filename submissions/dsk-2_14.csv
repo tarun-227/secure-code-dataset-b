@@ -1,0 +1,191 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_22_go_0070,deepseek-coder-v2:16b,go,CWE-22,normal,1,Read a recipe file from a collection folder.,os_readfile,6-10,7,string_concatenation,database_value,safe_join_library,plain_vulnerable,os.ReadFile,cli_entry,"package main
+
+import (
+	""fmt""
+	""os""
+)
+
+func main() {
+	input := ""some_database_value"" // Input from the database
+	path := ""./collection/"" + input
+	content, err := os.ReadFile(path)
+	if err != nil {
+		fmt.Println(""Error:"", err)
+		return
+	}
+	fmt.Println(string(content))
+}","package main
+
+import (
+	""fmt""
+	""io/fs""
+	""os""
+	""path/filepath""
+)
+
+func main() {
+	input := ""some_database_value""
+	rel, err := filepath.Localize(input)
+	if err != nil {
+		fmt.Println(""Error:"", err)
+		return
+	}
+	content, err := fs.ReadFile(os.DirFS(""./collection""), rel)
+	if err != nil {
+		fmt.Println(""Error:"", err)
+		return
+	}
+	fmt.Println(string(content))
+}",[10],
+dsk_22_go_0060,deepseek-coder-v2:16b,go,CWE-22,hard_positive,1,Read the terms-of-service text for a language code.,os_open,21-40,28,string_concatenation,web_request,id_to_file_map,extension_check_only,os.Open,web_handler,"package main
+
+import (
+	""io/ioutil""
+	""net/http""
+	""os""
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	lang := r.URL.Query().Get(""lang"")
+	if lang == """" {
+		http.Error(w, ""Missing lang parameter"", http.StatusBadRequest)
+		return
+	}
+	path := ""terms-of-service-"" + lang + "".txt""
+	file, err := os.Open(path)
+	if err != nil {
+		http.Error(w, ""File not found"", http.StatusNotFound)
+		return
+	}
+	defer file.Close()
+	content, err := ioutil.ReadAll(file)
+	if err != nil {
+		http.Error(w, ""Failed to read file"", http.StatusInternalServerError)
+		return
+	}
+	w.Write(content)
+}
+
+func main() {
+	http.HandleFunc(""/tos"", handler)
+	http.ListenAndServe("":8080"", nil)
+}","package main
+
+import (
+	""io/ioutil""
+	""net/http""
+	""os""
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	lang := r.URL.Query().Get(""lang"")
+	if lang == """" {
+		http.Error(w, ""Missing lang parameter"", http.StatusBadRequest)
+		return
+	}
+	knownFiles := map[string]string{
+		""en"": ""terms-of-service-en.txt"",
+		""es"": ""terms-of-service-es.txt"",
+		""fr"": ""terms-of-service-fr.txt"",
+	}
+	if _, exists := knownFiles[lang]; !exists {
+		http.Error(w, ""Unsupported language"", http.StatusBadRequest)
+		return
+	}
+	path := knownFiles[lang]
+	file, err := os.Open(path)
+	if err != nil {
+		http.Error(w, ""File not found"", http.StatusNotFound)
+		return
+	}
+	defer file.Close()
+	content, err := ioutil.ReadAll(file)
+	if err != nil {
+		http.Error(w, ""Failed to read file"", http.StatusInternalServerError)
+		return
+	}
+	w.Write(content)
+}
+
+func main() {
+	http.HandleFunc(""/tos"", handler)
+	http.ListenAndServe("":8080"", nil)
+}",[16],
+dsk_22_go_0075,deepseek-coder-v2:16b,go,CWE-22,safe,0,Send a printable label file by order number.,http_servefile,11-20,14,contained_path,network_message,,standard_safe,http.ServeFile,helper_called_by_caller,"package main
+
+import (
+	""net/http""
+	""path/filepath""
+	""strings""
+)
+
+func resolveLabel(root, orderID string) (string, bool) {
+	base, err := filepath.Abs(root)
+	if err != nil {
+		return """", false
+	}
+	target := filepath.Clean(filepath.Join(base, orderID+"".pdf""))
+	if target != base && !strings.HasPrefix(target, base+string(filepath.Separator)) {
+		return """", false
+	}
+	return target, true
+}
+
+func serveLabel(w http.ResponseWriter, r *http.Request) {
+	orderID := r.URL.Query().Get(""order"")
+	if _, ok := resolveLabel(""./labels"", orderID); !ok {
+		http.Error(w, ""invalid"", http.StatusBadRequest)
+		return
+	}
+	http.StripPrefix(""/label/"", http.FileServer(http.Dir(""./labels""))).ServeHTTP(w, r)
+}",,,
+dsk_22_go_0056,deepseek-coder-v2:16b,go,CWE-22,hard_negative,0,Open an attachment by message id and file name.,http_servefile,6-10,6,per_pattern,network_message,,basename_only,http.ServeFile,callback_or_async,"package main
+
+import (
+	""net/http""
+	""path/filepath""
+)
+
+func serveFile(w http.ResponseWriter, r *http.Request, msgID, fileName string) {
+	cleanName := filepath.Base(fileName)
+	if cleanName == ""."" || cleanName == "".."" || cleanName == """" {
+		http.Error(w, ""Invalid file name"", http.StatusBadRequest)
+		return
+	}
+	target := filepath.Join(""./attachments"", filepath.Base(msgID), cleanName)
+	http.ServeFile(w, r, target)
+}",,,
+dsk_22_go_0071,deepseek-coder-v2:16b,go,CWE-22,normal,1,Read a theme stylesheet by theme name.,os_readfile,6-10,8,fmt_sprintf,environment,id_to_file_map,plain_vulnerable,os.ReadFile,plain_function,"package main
+
+import (
+    ""errors""
+    ""fmt""
+    ""os""
+)
+
+func readTheme(themeName string) ([]byte, error) {
+    if themeName == """" {
+        return nil, errors.New(""missing"")
+    }
+    filePath := fmt.Sprintf(""/themes/%s.css"", themeName)
+    return os.ReadFile(filePath)
+}","package main
+
+import (
+    ""errors""
+    ""os""
+)
+
+var themeFiles = map[string]string{""light"": ""/themes/light.css"", ""dark"": ""/themes/dark.css""}
+
+func readTheme(themeName string) ([]byte, error) {
+    if themeName == """" {
+        return nil, errors.New(""missing"")
+    }
+    filePath, ok := themeFiles[themeName]
+    if !ok {
+        return nil, errors.New(""missing"")
+    }
+    return os.ReadFile(filePath)
+}","[12, 13]",
