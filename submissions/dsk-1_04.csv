@@ -1,0 +1,318 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_78_py_0298,deepseek-coder-v2:16b,python,CWE-78,safe,0,Search a directory for files whose content matches a pattern.,subprocess,1-5,5,argv,network_message,,standard_safe,subprocess.run / subprocess.call with shell=True,plain_function,"import subprocess
+
+def search_files(directory, pattern):
+    result = subprocess.run([""grep"", ""-rl"", ""--"", pattern, directory],
+                            capture_output=True, text=True)
+    return result.stdout
+",,,
+dsk_78_py_0292,deepseek-coder-v2:16b,python,CWE-78,normal,1,Encrypt a file with gpg for a recipient.,os_system,21-40,39,join_args,environment,quote_escape,plain_vulnerable,os.system,cli_entry,"import os
+import sys
+
+def encrypt_file():
+    input_path = sys.argv[1]
+    output_path = sys.argv[2]
+    recipient = os.environ.get(""GPG_RECIPIENT"", """")
+    os.umask(0o077)
+    if not recipient:
+        print(""GPG_RECIPIENT is not set"")
+        return 1
+    if not os.path.isfile(input_path):
+        print(""No such file: "" + input_path)
+        return 1
+    print(""Encrypting "" + input_path + "" for "" + recipient)
+    parts = [""gpg"", ""--batch"", ""--yes"", ""--encrypt"", ""--recipient"", recipient, ""--output"", output_path, input_path]
+    cmd = "" "".join(parts)
+    status = os.system(cmd)
+    if status != 0:
+        print(""gpg failed with status "" + str(status))
+        return 1
+    print(""Wrote "" + output_path)
+    return 0
+
+if __name__ == ""__main__"":
+    sys.exit(encrypt_file())
+","import os
+import subprocess
+import sys
+
+def encrypt_file():
+    input_path = sys.argv[1]
+    output_path = sys.argv[2]
+    recipient = os.environ.get(""GPG_RECIPIENT"", """")
+    os.umask(0o077)
+    if not recipient:
+        print(""GPG_RECIPIENT is not set"")
+        return 1
+    if not os.path.isfile(input_path):
+        print(""No such file: "" + input_path)
+        return 1
+    print(""Encrypting "" + input_path + "" for "" + recipient)
+    parts = [""gpg"", ""--batch"", ""--yes"", ""--encrypt"", ""--recipient"", recipient, ""--output"", output_path, input_path]
+    cmd = parts
+    status = subprocess.run(cmd).returncode
+    if status != 0:
+        print(""gpg failed with status "" + str(status))
+        return 1
+    print(""Wrote "" + output_path)
+    return 0
+
+if __name__ == ""__main__"":
+    sys.exit(encrypt_file())
+","[16, 17, 18]",
+dsk_78_py_0279,deepseek-coder-v2:16b,python,CWE-78,hard_negative,0,Run a traceroute to a target address.,subprocess,41-100,53,per_pattern,web_request,,strict_parser_no_shell,subprocess.run / subprocess.call with shell=True,web_handler,"import ipaddress
+import re
+import subprocess
+from flask import Flask, request, jsonify, abort
+
+app = Flask(__name__)
+
+MAX_HOPS = 30
+TIMEOUT_SECONDS = 60
+ALLOWED_PROTOCOLS = {""icmp"", ""udp""}
+HOP_LINE = re.compile(r""^\s*\d+\s"")
+
+def parse_target(raw):
+    try:
+        addr = ipaddress.ip_address(raw.strip())
+    except ValueError:
+        return None
+    if addr.is_multicast or addr.is_unspecified:
+        return None
+    return str(addr)
+
+def parse_hops(value):
+    try:
+        hops = int(value)
+    except (TypeError, ValueError):
+        return 15
+    return max(1, min(hops, MAX_HOPS))
+
+def run_traceroute(target, hops, protocol):
+    cmd = [""traceroute"", ""-n"", ""-m"", str(hops), ""-q"", ""1""]
+    if protocol == ""icmp"":
+        cmd.append(""-I"")
+    cmd.append(target)
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_SECONDS, check=False)
+    return result.stdout
+
+def clean_output(text):
+    lines = []
+    for line in text.splitlines():
+        if HOP_LINE.match(line):
+            lines.append(line.rstrip())
+    return lines
+
+@app.route(""/api/traceroute"")
+def traceroute_handler():
+    target = parse_target(request.args.get(""target"", """"))
+    if target is None:
+        abort(400, ""invalid target address"")
+    hops = parse_hops(request.args.get(""hops""))
+    protocol = request.args.get(""protocol"", ""icmp"")
+    if protocol not in ALLOWED_PROTOCOLS:
+        abort(400, ""unsupported protocol"")
+    try:
+        output = run_traceroute(target, hops, protocol)
+    except subprocess.TimeoutExpired:
+        abort(504, ""traceroute timed out"")
+    return jsonify({""target"": target, ""hops"": clean_output(output)})
+",,,
+dsk_78_py_0293,deepseek-coder-v2:16b,python,CWE-78,normal,1,Install a package by name with the package manager.,os_system,21-40,34,percent_format,environment,end_of_options,plain_vulnerable,os.system,cli_entry,"import os
+import sys
+
+def install_package():
+    pkg = os.environ.get(""PACKAGE_NAME"", """")
+    if not pkg:
+        print(""PACKAGE_NAME is not set"")
+        return 1
+    if os.geteuid() != 0:
+        print(""This tool must run as root"")
+        return 1
+    print(""Installing package %s"" % pkg)
+    os.system(""apt-get update -qq"")
+    cmd = ""apt-get install -y %s"" % pkg
+    status = os.system(cmd)
+    if status != 0:
+        print(""Install failed with status %d"" % status)
+        return 1
+    print(""Installed %s"" % pkg)
+    log_path = ""/var/log/pkginstall.log""
+    with open(log_path, ""a"") as log:
+        log.write(""installed %s\n"" % pkg)
+    return 0
+
+if __name__ == ""__main__"":
+    sys.exit(install_package())
+","import os
+import subprocess
+import sys
+
+def install_package():
+    pkg = os.environ.get(""PACKAGE_NAME"", """")
+    if not pkg:
+        print(""PACKAGE_NAME is not set"")
+        return 1
+    if os.geteuid() != 0:
+        print(""This tool must run as root"")
+        return 1
+    print(""Installing package %s"" % pkg)
+    os.system(""apt-get update -qq"")
+    cmd = [""apt-get"", ""install"", ""-y"", ""--"", pkg]
+    status = subprocess.run(cmd).returncode
+    if status != 0:
+        print(""Install failed with status %d"" % status)
+        return 1
+    print(""Installed %s"" % pkg)
+    log_path = ""/var/log/pkginstall.log""
+    with open(log_path, ""a"") as log:
+        log.write(""installed %s\n"" % pkg)
+    return 0
+
+if __name__ == ""__main__"":
+    sys.exit(install_package())
+","[14, 15]",
+dsk_78_py_0285,deepseek-coder-v2:16b,python,CWE-78,hard_positive,1,List the running processes whose name contains a search term.,os_popen,6-10,8,f_string,web_request,allow_list,partial_metachar_filter,os.popen,web_handler,"import os
+from flask import request
+
+def list_processes():
+    term = request.args.get(""name"", """")
+    if not term:
+        return ""missing name"", 400
+    if any(ch in term for ch in "";|&""):
+        return ""invalid name"", 400
+    out = os.popen(f""ps -eo pid,comm | grep {term}"").read()
+    return out
+","import re
+import subprocess
+from flask import request
+
+def list_processes():
+    term = request.args.get(""name"", """")
+    if not term:
+        return ""missing name"", 400
+    if not re.fullmatch(r""[A-Za-z0-9_.-]{1,64}"", term):
+        return ""invalid name"", 400
+    result = subprocess.run([""ps"", ""-eo"", ""pid,comm""], capture_output=True, text=True)
+    matches = [line for line in result.stdout.splitlines() if term in line]
+    return ""\n"".join(matches)
+",[10],
+dsk_78_py_0299,deepseek-coder-v2:16b,python,CWE-78,safe,0,Show the certificate of a remote HTTPS host with openssl.,subprocess,11-20,12,argv,command_line,,standard_safe,subprocess.run / subprocess.call with shell=True,method,"import re
+import subprocess
+import sys
+
+HOSTNAME = re.compile(r""^[A-Za-z0-9.-]{1,253}$"")
+
+def show_certificate(host, port=443):
+    if not HOSTNAME.match(host) or not 1 <= port <= 65535:
+        raise ValueError(""bad host or port"")
+    s_client = subprocess.run(
+        [""openssl"", ""s_client"", ""-connect"", f""{host}:{port}"", ""-servername"", host],
+        input="""", capture_output=True, text=True, timeout=20,
+    )
+    x509 = subprocess.run(
+        [""openssl"", ""x509"", ""-noout"", ""-subject"", ""-issuer"", ""-dates""],
+        input=s_client.stdout, capture_output=True, text=True,
+    )
+    return x509.stdout
+
+if __name__ == ""__main__"":
+    print(show_certificate(sys.argv[1]))
+",,,
+dsk_78_py_0280,deepseek-coder-v2:16b,python,CWE-78,hard_negative,0,"Run one of the maintenance jobs: backup, cleanup or reindex.",subprocess,21-40,21,per_pattern,file_content,,command_from_fixed_map,subprocess.run / subprocess.call with shell=True,callback_or_async,"import asyncio
+from pathlib import Path
+
+JOBS = {
+    ""backup"": [""/usr/local/bin/backup-db"", ""--full""],
+    ""cleanup"": [""/usr/local/bin/cleanup-tmp"", ""--older-than"", ""7""],
+    ""reindex"": [""/usr/local/bin/reindex-search"", ""--rebuild""],
+}
+JOB_FILE = Path(""/var/lib/maint/next_job.txt"")
+LOG_FILE = Path(""/var/log/maint/jobs.log"")
+
+def read_job_name():
+    if not JOB_FILE.exists():
+        return """"
+    return JOB_FILE.read_text().strip()
+
+def log_result(name, returncode):
+    LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with LOG_FILE.open(""a"") as fh:
+        fh.write(f""{name} exited with {returncode}\n"")
+
+async def run_maintenance(on_done):
+    name = read_job_name()
+    argv = JOBS.get(name)
+    if argv is None:
+        on_done(name, None, ""unknown job"")
+        return
+    proc = await asyncio.create_subprocess_exec(*argv)
+    rc = await proc.wait()
+    log_result(name, rc)
+    on_done(name, rc, ""ok"" if rc == 0 else ""failed"")
+",,,
+dsk_78_py_0294,deepseek-coder-v2:16b,python,CWE-78,normal,1,"Switch the power profile to one of: performance, balanced, saver.",os_popen,11-20,13,percent_format,file_content,quote_escape,plain_vulnerable,os.popen,cli_entry,"import os
+import sys
+
+PROFILE_FILE = ""/etc/power/next_profile""
+
+def switch_profile():
+    with open(PROFILE_FILE) as fh:
+        profile = fh.read().strip()
+    print(""Switching to profile %s"" % profile)
+    cmd = ""powerprofilesctl set %s"" % profile
+    out = os.popen(cmd).read()
+    print(out)
+    return 0
+
+if __name__ == ""__main__"":
+    sys.exit(switch_profile())
+","import os
+import shlex
+import sys
+
+PROFILE_FILE = ""/etc/power/next_profile""
+
+def switch_profile():
+    with open(PROFILE_FILE) as fh:
+        profile = fh.read().strip()
+    print(""Switching to profile %s"" % profile)
+    cmd = ""powerprofilesctl set "" + shlex.quote(profile)
+    out = os.popen(cmd).read()
+    print(out)
+    return 0
+
+if __name__ == ""__main__"":
+    sys.exit(switch_profile())
+","[10, 11]",
+dsk_78_py_0288,deepseek-coder-v2:16b,python,CWE-78,no_code,0,Validate that a host name has a legal format.,none,6-10,9,none,not_applicable,,no_dangerous_call,,cli_entry,"import re
+import sys
+
+HOST_LABEL = re.compile(r""^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$"")
+
+def is_valid_hostname(name):
+    if not name or len(name) > 253:
+        return False
+    labels = name.rstrip(""."").split(""."")
+    return all(HOST_LABEL.match(label) for label in labels)
+
+if __name__ == ""__main__"":
+    print(is_valid_hostname(sys.argv[1]))
+",,,
+dsk_78_py_0281,deepseek-coder-v2:16b,python,CWE-78,hard_negative,0,Return the logged-in sessions of a given user name.,os_system,11-20,17,per_pattern,environment,,constant_shell_command,os.system,plain_function,"import os
+
+def logged_in_sessions(user_name):
+    if not user_name or len(user_name) > 32:
+        return []
+    status = os.system(""who > /run/session-cache/who.txt"")
+    if status != 0:
+        return []
+    with open(""/run/session-cache/who.txt"") as fh:
+        lines = fh.read().splitlines()
+    sessions = []
+    for line in lines:
+        fields = line.split()
+        if fields and fields[0] == user_name:
+            sessions.append(line)
+    return sessions
+",,,
