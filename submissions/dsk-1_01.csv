@@ -81,16 +81,18 @@ if __name__ == '__main__':
 dsk_89_py_0377,deepseek-coder-v2:16b,python,CWE-89,hard_negative,0,Return the leaderboard for a game mode name.,sqlite3,6-10,6,per_pattern,command_line,,query_builder_bound,cursor.execute (sqlite3),helper_called_by_caller,"import sqlite3
 import sys
 
-def build_query(values):
-    query = ""SELECT * FROM leaderboard WHERE game_mode = ?""
-    cursor.execute(query, (values,))
+
+def build_query(cursor, game_mode):
+    where_parts = ['game_mode = ?']
+    values = [game_mode]
+    query = 'SELECT * FROM leaderboard WHERE ' + ' AND '.join(where_parts)
+    cursor.execute(query, values)
     return cursor.fetchall()
 
-conn = sqlite3.connect('database.db')
-cursor = conn.cursor()
-game_mode = sys.argv[1]
-result = build_query(game_mode)
-print(result)",,,
+
+def main():
+    cursor = sqlite3.connect('database.db').cursor()
+    print(build_query(cursor, sys.argv[1]))",,,
 dsk_89_py_0384,deepseek-coder-v2:16b,python,CWE-89,hard_positive,1,Count the rows of a lookup table chosen by name.,mysql_connector,41-100,61,f_string,database_value,allow_list,identifier_from_input,cursor.execute (mysql.connector),web_handler,"import logging
 import mysql.connector
 from flask import Flask, jsonify, request
@@ -224,7 +226,8 @@ dsk_89_py_0397,deepseek-coder-v2:16b,python,CWE-89,safe,0,Return the inventory r
 def get_inventory_rows(conn, warehouse_code):
     query = text(""SELECT * FROM inventory WHERE warehouse_code = :warehouse_code"")
     return conn.execute(query, {""warehouse_code"": warehouse_code})",,,
-dsk_89_py_0391,deepseek-coder-v2:16b,python,CWE-89,normal,1,"Update a user's email address, given the username.",mysql_connector,21-40,38,f_string,file_content,parameterised_query,plain_vulnerable,cursor.execute (mysql.connector),method,"import logging
+dsk_89_py_0391,deepseek-coder-v2:16b,python,CWE-89,normal,1,"Update a user's email address, given the username.",mysql_connector,21-40,38,f_string,file_content,parameterised_query,plain_vulnerable,cursor.execute (mysql.connector),method,"import csv
+import logging
 import mysql.connector
 
 logger = logging.getLogger(__name__)
@@ -245,7 +248,9 @@ class UserStore:
         cursor.close()
         return found
 
-    def update_email(self, username, new_email):
+    def update_email(self, csv_path):
+        with open(csv_path, newline='') as handle:
+            username, new_email = next(csv.reader(handle))
         if not username or not new_email:
             raise ValueError('username and email are required')
         cursor = self._cursor()
@@ -255,7 +260,8 @@ class UserStore:
         logger.info('Updated email for %s', username)
         rows = cursor.rowcount
         cursor.close()
-        return rows","import logging
+        return rows","import csv
+import logging
 import mysql.connector
 
 logger = logging.getLogger(__name__)
@@ -276,7 +282,9 @@ class UserStore:
         cursor.close()
         return found
 
-    def update_email(self, username, new_email):
+    def update_email(self, csv_path):
+        with open(csv_path, newline='') as handle:
+            username, new_email = next(csv.reader(handle))
         if not username or not new_email:
             raise ValueError('username and email are required')
         cursor = self._cursor()
@@ -288,70 +296,99 @@ class UserStore:
         logger.info('Updated email for %s', username)
         rows = cursor.rowcount
         cursor.close()
-        return rows","[26, 27]",
+        return rows","[29, 30]",
 dsk_89_py_0378,deepseek-coder-v2:16b,python,CWE-89,hard_negative,0,Return the values of one statistics column chosen by the caller.,mysql_connector,6-10,8,per_pattern,web_request,,allow_listed_identifier,cursor.execute (mysql.connector),plain_function,"import mysql.connector
 
-def get_statistic(conn, table_name, column_name, condition=None):
+ALLOWED_COLUMNS = {'page_views', 'signups', 'purchases'}
+
+
+def get_statistic(conn, column_name):
+    if column_name not in ALLOWED_COLUMNS:
+        raise ValueError('unknown statistics column')
     cursor = conn.cursor()
-    query = f""SELECT {column_name} FROM {table_name}""
-    if condition:
-        query += f"" WHERE {condition}""
+    query = 'SELECT ' + column_name + ' FROM daily_statistics'
     cursor.execute(query)
-    result = cursor.fetchall()
-    return [row[0] for row in result]",,,
-dsk_89_py_0392,deepseek-coder-v2:16b,python,CWE-89,normal,1,Search apartments by an optional city and an optional maximum rent.,sqlalchemy_text,11-20,16,percent_format,command_line,query_builder_orm,plain_vulnerable,session.execute(text(...)),cli_entry,"from sqlalchemy import create_engine, text
+    return [row[0] for row in cursor.fetchall()]",,,
+dsk_89_py_0392,deepseek-coder-v2:16b,python,CWE-89,normal,1,Search apartments by an optional city and an optional maximum rent.,sqlalchemy_text,11-20,16,percent_format,command_line,query_builder_orm,plain_vulnerable,session.execute(text(...)),cli_entry,"import sys
+
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
-import sys
 
-engine = create_engine('sqlite:///:memory:')  # Example in-memory SQLite database
-Session = sessionmaker(bind=engine)
-session = Session()
 
-query = ""SELECT * FROM apartments""
-city = sys.argv[1] if len(sys.argv) > 1 else None
-max_rent = sys.argv[2] if len(sys.argv) > 2 else None
+def search_apartments(session, city, max_rent):
+    query = 'SELECT * FROM apartments WHERE 1=1'
+    if city:
+        query += ' AND city = \'%s\'' % city
+    if max_rent:
+        query += ' AND rent <= %s' % max_rent
+    return session.execute(text(query))
 
-if city:
-    query += "" WHERE city = '%s'"" % city
-if max_rent:
-    query += "" AND rent <= %s"" % max_rent
 
-result = session.execute(text(query))
-for row in result:
-    print(row)","from sqlalchemy import create_engine, text
+def main():
+    engine = create_engine('sqlite:///:memory:')
+    Session = sessionmaker(bind=engine)
+    session = Session()
+    city = sys.argv[1] if len(sys.argv) > 1 else None
+    max_rent = sys.argv[2] if len(sys.argv) > 2 else None
+    for row in search_apartments(session, city, max_rent):
+        print(row)
+
+
+if __name__ == '__main__':
+    main()","import sys
+
+from sqlalchemy import create_engine, column, select, table
 from sqlalchemy.orm import sessionmaker
-import sys
 
-engine = create_engine('sqlite:///:memory:')  # Example in-memory SQLite database
-Session = sessionmaker(bind=engine)
-session = Session()
+apartments = table('apartments', column('city'), column('rent'))
 
-query = ""SELECT * FROM apartments""
-city = sys.argv[1] if len(sys.argv) > 1 else None
-max_rent = sys.argv[2] if len(sys.argv) > 2 else None
 
-if city:
-    query += "" WHERE city = :city""
-if max_rent:
-    query += "" AND rent <= :max_rent""
+def search_apartments(session, city, max_rent):
+    stmt = select(apartments)
+    if city:
+        stmt = stmt.where(apartments.c.city == city)
+    if max_rent:
+        stmt = stmt.where(apartments.c.rent <= max_rent)
+    return session.execute(stmt)
 
-result = session.execute(text(query), {""city"": city, ""max_rent"": max_rent})
-for row in result:
-    print(row)","[14, 16, 18]",
-dsk_89_py_0379,deepseek-coder-v2:16b,python,CWE-89,hard_negative,0,Fetch a patient's appointments by patient number.,django_raw,11-20,19,per_pattern,database_value,,integer_forced,Model.objects.raw / connection.cursor().execute,web_handler,"import psycopg2
 
-def fetch_appointments(cursor, patient_number):
+def main():
+    engine = create_engine('sqlite:///:memory:')
+    Session = sessionmaker(bind=engine)
+    session = Session()
+    city = sys.argv[1] if len(sys.argv) > 1 else None
+    max_rent = sys.argv[2] if len(sys.argv) > 2 else None
+    for row in search_apartments(session, city, max_rent):
+        print(row)
+
+
+if __name__ == '__main__':
+    main()","[10, 12, 13]",
+dsk_89_py_0379,deepseek-coder-v2:16b,python,CWE-89,hard_negative,0,Fetch a patient's appointments by patient number.,django_raw,11-20,19,per_pattern,database_value,,integer_forced,Model.objects.raw / connection.cursor().execute,web_handler,"import logging
+from django.db import connection
+from django.http import JsonResponse
+
+logger = logging.getLogger(__name__)
+
+
+def fetch_appointments(request):
     try:
-        patient_number = int(patient_number)
-        query = ""SELECT * FROM appointments WHERE patient_number = %s""
-        cursor.execute(query, (patient_number,))
-        results = cursor.fetchall()
-        return results
+        patient_number = int(request.GET.get('patient_number', ''))
     except ValueError:
-        return []
-    except psycopg2.Error as e:
-        print(f""Database error: {e}"")
-        return []",,,
+        return JsonResponse({'error': 'patient_number must be an integer'}, status=400)
+    sql = (
+        'SELECT id, starts_at, doctor_name FROM clinic_appointment '
+        f'WHERE patient_number = {patient_number} ORDER BY starts_at'
+    )
+    logger.info('Fetching appointments for patient %s', patient_number)
+    with connection.cursor() as cursor:
+        cursor.execute(sql)
+        rows = cursor.fetchall()
+    appointments = [
+        {'id': row[0], 'starts_at': str(row[1]), 'doctor_name': row[2]}
+        for row in rows
+    ]
+    return JsonResponse({'appointments': appointments})",,,
 dsk_89_py_0393,deepseek-coder-v2:16b,python,CWE-89,normal,1,Find customers whose phone number starts with a prefix.,django_raw,21-40,32,f_string,web_request,parameterised_query,plain_vulnerable,Model.objects.raw / connection.cursor().execute,method,"import logging
 from django.db import connection
 
