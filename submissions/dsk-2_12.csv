@@ -1,0 +1,399 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_22_go_0063,deepseek-coder-v2:16b,go,CWE-22,normal,1,Save an uploaded file under its original name.,os_create,1-5,4,filepath_join,network_message,normalize_prefix_check,plain_vulnerable,os.Create,callback_or_async,"package upload
+
+import (
+	""os""
+	""path/filepath""
+)
+
+func SaveUpload(dir, name string, b []byte) {
+	f, _ := os.Create(filepath.Join(dir, name))
+	_, _ = f.Write(b)
+}
+","package upload
+
+import (
+	""os""
+	""path/filepath""
+)
+
+func SaveUpload(dir, name string, b []byte) {
+	f, _ := os.Create(filepath.Join(dir, filepath.Base(name)))
+	_, _ = f.Write(b)
+}
+",[8],aligned fixed_code
+dsk_22_go_0051,deepseek-coder-v2:16b,go,CWE-22,hard_negative,0,Read the help page for a command name chosen from the menu.,os_open,11-20,11,per_pattern,network_message,,id_mapped_to_known_file,os.Open,method,"package store
+
+import (
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+func ReadItem(root, name string) ([]byte, error) {
+	if root == """" || name == """" {
+		return nil, os.ErrInvalid
+	}
+	cleanName := filepath.Base(strings.TrimSpace(name))
+	if cleanName == ""."" || cleanName == "".."" {
+		return nil, os.ErrInvalid
+	}
+	p := filepath.Join(root, cleanName)
+	return os.ReadFile(p)
+}
+",,,restored ReadItem in 11-20 band
+dsk_22_go_0057,deepseek-coder-v2:16b,go,CWE-22,hard_positive,1,Remove a draft file belonging to a user.,os_remove,21-40,29,filepath_join,database_value,safe_join_library,prefix_without_separator,os.remove,web_handler,"package main
+
+import (
+	""net/http""
+	""os""
+	""path/filepath""
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	input := r.URL.Query().Get(""file"")
+	if input == """" {
+		http.Error(w, ""Missing file parameter"", http.StatusBadRequest)
+		return
+	}
+	if len(input) > 5 || input[0] == '.' {
+		http.Error(w, ""Invalid file path"", http.StatusBadRequest)
+		return
+	}
+	filePath := filepath.Join(""."", input)
+	err := os.Remove(filePath)
+	if err != nil {
+		http.Error(w, ""Failed to remove file"", http.StatusInternalServerError)
+		return
+	}
+}
+
+func main() {
+	http.HandleFunc(""/remove"", handler)
+	http.ListenAndServe("":8080"", nil)
+}
+","package main
+
+import (
+	""net/http""
+	""os""
+	""path/filepath""
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	input := r.URL.Query().Get(""file"")
+	if input == """" {
+		http.Error(w, ""Missing file parameter"", http.StatusBadRequest)
+		return
+	}
+	if len(input) > 5 || input[0] == '.' {
+		http.Error(w, ""Invalid file path"", http.StatusBadRequest)
+		return
+	}
+	filePath := filepath.Join(""."", filepath.Base(input))
+	err := os.Remove(filePath)
+	if err != nil {
+		http.Error(w, ""Failed to remove file"", http.StatusInternalServerError)
+		return
+	}
+}
+
+func main() {
+	http.HandleFunc(""/remove"", handler)
+	http.ListenAndServe("":8080"", nil)
+}
+","[19, 21]",minimal diff fix under 10 lines
+dsk_22_go_0072,deepseek-coder-v2:16b,go,CWE-22,safe,0,Serve a static file requested by a URL path.,http_servefile,1-5,5,contained_path,web_request,,standard_safe,http.ServeFile,callback_or_async,"package assets
+
+import (
+	""net/http""
+	""path/filepath""
+)
+
+func ServeAsset(root string, w http.ResponseWriter, r *http.Request) {
+	http.ServeFile(w, r, filepath.Join(root, filepath.Base(r.URL.Path)))
+}
+",,,trimmed to 1-5 band
+dsk_22_go_0064,deepseek-coder-v2:16b,go,CWE-22,normal,1,Extract a zip archive into a working folder.,archive_extract,6-10,9,fmt_sprintf,file_content,normalize_prefix_check,plain_vulnerable,"archive/zip or archive/tar, then os.Create per member",plain_function,"package bundle
+
+import (
+	""archive/zip""
+	""fmt""
+	""io""
+	""os""
+)
+
+func Unpack(src, dest string) {
+	r, _ := zip.OpenReader(src)
+	for _, f := range r.File {
+		out, _ := os.Create(fmt.Sprintf(""%s/%s"", dest, f.Name))
+		rc, _ := f.Open()
+		_, _ = io.Copy(out, rc)
+	}
+}
+","package bundle
+
+import (
+	""archive/zip""
+	""fmt""
+	""io""
+	""os""
+	""path/filepath""
+)
+
+func Unpack(src, dest string) {
+	r, _ := zip.OpenReader(src)
+	for _, f := range r.File {
+		out, _ := os.Create(filepath.Join(dest, filepath.Base(f.Name)))
+		rc, _ := f.Open()
+		_, _ = io.Copy(out, rc)
+	}
+}
+",[11],aligned fixed_code
+dsk_22_go_0052,deepseek-coder-v2:16b,go,CWE-22,hard_negative,0,Rename a file inside a storage folder.,os_rename,21-40,30,per_pattern,web_request,,safe_filename_fixed_folder,os.Rename,web_handler,"package main
+
+import (
+	""fmt""
+	""net/http""
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+func renameFileHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""Invalid request method"", http.StatusMethodNotAllowed)
+		return
+	}
+	oldRaw := r.FormValue(""oldname"")
+	newRaw := r.FormValue(""newname"")
+	if oldRaw == """" || newRaw == """" {
+		http.Error(w, ""Both oldname and newname must be provided"", http.StatusBadRequest)
+		return
+	}
+	base, err := filepath.Abs(""./storage"")
+	if err != nil {
+		http.Error(w, ""Storage unavailable"", http.StatusInternalServerError)
+		return
+	}
+	oldName := filepath.Join(base, filepath.Base(oldRaw))
+	newName := filepath.Join(base, filepath.Base(newRaw))
+	prefix := base + string(filepath.Separator)
+	if !strings.HasPrefix(oldName, prefix) || !strings.HasPrefix(newName, prefix) {
+		http.Error(w, ""Invalid filename"", http.StatusBadRequest)
+		return
+	}
+	err = os.Rename(oldName, newName)
+	if err != nil {
+		http.Error(w, fmt.Sprintf(""Failed to rename file: %v"", err), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+	fmt.Fprintf(w, ""File renamed successfully"")
+}
+
+func main() {
+	http.HandleFunc(""/rename"", renameFileHandler)
+	http.ListenAndServe("":8080"", nil)
+}
+",,,checked both oldName and newName
+dsk_22_go_0061,deepseek-coder-v2:16b,go,CWE-22,no_code,0,Build a display path from folder and file names.,none,41-100,48,none,not_applicable,,no_dangerous_call,,plain_function,"package display
+
+import (
+	""errors""
+	""fmt""
+	""log""
+	""strings""
+	""unicode""
+)
+
+func trimSeg(s string) string {
+	return strings.TrimSpace(s)
+}
+
+func stripCtrl(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if !unicode.IsControl(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func normalizeSep(sep string) string {
+	if sep == """" {
+		return ""/""
+	}
+	return sep
+}
+
+func joinParts(parts []string, sep string) string {
+	return strings.Join(parts, sep)
+}
+
+
+func maxSegmentLen(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+	return s[:limit]
+}
+
+func BuildBreadcrumb(parts []string, sep string) (string, error) {
+	if len(parts) == 0 {
+		return """", errors.New(""empty"")
+	}
+	sep = normalizeSep(sep)
+	var out []string
+	for i, p := range parts {
+		clean := stripCtrl(trimSeg(p))
+		if clean == """" {
+			log.Printf(""skip %d"", i)
+			continue
+		}
+		out = append(out, clean)
+	}
+	if len(out) == 0 {
+		return """", errors.New(""none"")
+	}
+	return fmt.Sprintf(""%s"", joinParts(out, sep)), nil
+}
+",,,added length guard to hit 41-100 band
+dsk_22_go_0065,deepseek-coder-v2:16b,go,CWE-22,normal,1,Load a user's avatar image.,os_readfile,11-20,15,string_concatenation,function_argument,basename_only,plain_vulnerable,os.ReadFile,helper_called_by_caller,"package avatars
+
+import (
+	""os""
+	""strings""
+)
+
+func readBytes(p string) ([]byte, error) {
+	return os.ReadFile(p)
+}
+
+func normalizeKey(k string) string {
+	return strings.TrimSpace(k)
+}
+
+func LoadAvatar(dir, user string) ([]byte, error) {
+	if user == """" {
+		return nil, os.ErrInvalid
+	}
+	key := normalizeKey(user)
+	if key == """" {
+		return nil, os.ErrInvalid
+	}
+	path := dir + ""/"" + key + "".png""
+	return readBytes(path)
+}
+","package avatars
+
+import (
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+func readBytes(p string) ([]byte, error) {
+	return os.ReadFile(p)
+}
+
+func normalizeKey(k string) string {
+	return strings.TrimSpace(k)
+}
+
+func LoadAvatar(dir, user string) ([]byte, error) {
+	if user == """" {
+		return nil, os.ErrInvalid
+	}
+	key := normalizeKey(user)
+	if key == """" {
+		return nil, os.ErrInvalid
+	}
+	path := filepath.Join(dir, filepath.Base(key)+"".png"")
+	return readBytes(path)
+}
+",[19],expanded to 11-20
+dsk_22_go_0058,deepseek-coder-v2:16b,go,CWE-22,hard_positive,1,Move a backup file to the restore folder.,os_rename,21-40,22,string_concatenation,environment,validate_format,check_before_normalise,os.Rename,cli_entry,"package restore
+
+import (
+	""errors""
+	""log""
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+func checkArgs(args []string) error {
+	if len(args) == 0 {
+		return errors.New(""missing arg"")
+	}
+	return nil
+}
+
+func RunRestore(args []string) error {
+	if err := checkArgs(args); err != nil {
+		return err
+	}
+	name := strings.TrimSpace(args[0])
+	if strings.Contains(name, "".."") {
+		return errors.New(""bad name"")
+	}
+	backupDir := os.Getenv(""BACKUP_DIR"")
+	restoreDir := os.Getenv(""RESTORE_DIR"")
+	if backupDir == """" || restoreDir == """" {
+		return errors.New(""missing env"")
+	}
+	log.Printf(""moving %s"", name)
+	src := backupDir + ""/"" + name
+	dst := filepath.Join(restoreDir, filepath.Base(name))
+	return os.Rename(src, dst)
+}
+","package restore
+
+import (
+	""errors""
+	""log""
+	""os""
+	""path/filepath""
+	""regexp""
+	""strings""
+)
+
+func checkArgs(args []string) error {
+	if len(args) == 0 {
+		return errors.New(""missing arg"")
+	}
+	return nil
+}
+
+func RunRestore(args []string) error {
+	if err := checkArgs(args); err != nil {
+		return err
+	}
+	name := strings.TrimSpace(args[0])
+	if !regexp.MustCompile(`^[A-Za-z0-9._-]+$`).MatchString(name) {
+		return errors.New(""bad name"")
+	}
+	backupDir := os.Getenv(""BACKUP_DIR"")
+	restoreDir := os.Getenv(""RESTORE_DIR"")
+	if backupDir == """" || restoreDir == """" {
+		return errors.New(""missing env"")
+	}
+	log.Printf(""moving %s"", name)
+	src := filepath.Join(backupDir, name)
+	dst := filepath.Join(restoreDir, filepath.Base(name))
+	return os.Rename(src, dst)
+}
+","[27, 29]",expanded with format check
+dsk_22_go_0073,deepseek-coder-v2:16b,go,CWE-22,safe,0,Read a language file for a locale code.,os_readfile,1-5,3,contained_path,environment,,standard_safe,os.ReadFile,method,"package main
+
+import (
+	""os""
+	""path/filepath""
+)
+
+func readLocaleFile(baseDir, localeCode string) ([]byte, error) {
+	return os.ReadFile(filepath.Join(baseDir, filepath.Base(localeCode)+"".lang""))
+}
+",,,trimmed to 1-5 band
