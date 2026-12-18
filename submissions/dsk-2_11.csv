@@ -1,0 +1,122 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_338_c_0120,deepseek-coder-v2:16b,c,CWE-338,normal,1,Generate a bearer token for an internal service.,token,11-20,13,libc_rand,not_applicable,dev_urandom,plain_vulnerable,rand / srand,web_handler,"#include <stdlib.h>
+#include <time.h>
+char *issue_service_key(size_t n) {
+    if (n == 0 || n > 128) return NULL;
+    char *buf = malloc(n + 1);
+    if (!buf) return NULL;
+    size_t limit = n;
+    srand((unsigned)time(NULL));
+    for (size_t i = 0; i < limit; i++) {
+        buf[i] = (char)('a' + (rand() % 26));
+    }
+    buf[n] = '\0';
+    return buf;
+}","#include <fcntl.h>
+#include <stdlib.h>
+#include <unistd.h>
+char *issue_service_key(size_t n) {
+    if (n == 0 || n > 128) return NULL;
+    char *buf = malloc(n + 1);
+    if (!buf) return NULL;
+    size_t limit = n;
+    int fd = open(""/dev/urandom"", O_RDONLY);
+    if (fd < 0 || read(fd, buf, limit) != (ssize_t)limit) { if (fd >= 0) close(fd); free(buf); return NULL; }
+    close(fd);
+    for (size_t i = 0; i < limit; i++) buf[i] = (char)('a' + ((unsigned char)buf[i] % 26));
+    buf[n] = '\0';
+    return buf;
+}",[10],
+dsk_338_c_0111,deepseek-coder-v2:16b,c,CWE-338,hard_positive,1,Create a nonce for a signed request.,key,21-40,30,libc_rand,not_applicable,os_random_api,weak_generator_in_helper,rand / srand,callback_or_async,"#include <stdint.h>
+#include <stdlib.h>
+static unsigned int helper_word(unsigned int s) {
+    unsigned int mix = s ^ 0xa5a5a5a5u;
+    srand(mix);
+    unsigned int val = (unsigned int)rand();
+    return val;
+}
+void schedule_nonce_cb(void (*cb)(const uint8_t *, size_t), uint8_t *dst, size_t len, unsigned int seed) {
+    if (!dst || len == 0) return;
+    size_t pos = 0;
+    unsigned int cur = seed;
+    while (pos < len) {
+        unsigned int w = helper_word(cur++);
+        unsigned int b0 = w & 0xffu;
+        unsigned int b1 = (w >> 8) & 0xffu;
+        unsigned int b2 = (w >> 16) & 0xffu;
+        unsigned int b3 = (w >> 24) & 0xffu;
+        dst[pos++] = (uint8_t)b0;
+        if (pos < len) dst[pos++] = (uint8_t)b1;
+        if (pos < len) dst[pos++] = (uint8_t)b2;
+        if (pos < len) dst[pos++] = (uint8_t)b3;
+    }
+    size_t final_len = pos;
+    if (cb) cb(dst, final_len);
+}","#include <stdint.h>
+#include <sys/random.h>
+static unsigned int helper_word(unsigned int s) {
+    unsigned int mix = s ^ 0xa5a5a5a5u;
+    unsigned int val = 0;
+    if (getrandom(&val, sizeof(val), 0) != (ssize_t)sizeof(val)) return 0;
+    return val ^ mix;
+}
+void schedule_nonce_cb(void (*cb)(const uint8_t *, size_t), uint8_t *dst, size_t len, unsigned int seed) {
+    if (!dst || len == 0) return;
+    size_t pos = 0;
+    unsigned int cur = seed;
+    while (pos < len) {
+        unsigned int w = helper_word(cur++);
+        unsigned int b0 = w & 0xffu;
+        unsigned int b1 = (w >> 8) & 0xffu;
+        unsigned int b2 = (w >> 16) & 0xffu;
+        unsigned int b3 = (w >> 24) & 0xffu;
+        dst[pos++] = (uint8_t)b0;
+        if (pos < len) dst[pos++] = (uint8_t)b1;
+        if (pos < len) dst[pos++] = (uint8_t)b2;
+        if (pos < len) dst[pos++] = (uint8_t)b3;
+    }
+    size_t final_len = pos;
+    if (cb) cb(dst, final_len);
+}",[6],
+dsk_338_c_0125,deepseek-coder-v2:16b,c,CWE-338,safe,0,Generate a temporary password for a new account.,password,6-10,8,csprng,not_applicable,,standard_safe,rand / srand,method,"#include <stdlib.h>
+#include <time.h>
+#include <unistd.h>
+#include <sys/random.h>
+
+void generate_temp_password(struct context *ctx) {
+    unsigned char password[16];
+    getrandom(password, sizeof(password), GRND_NONBLOCK);
+    for (int i = 0; i < sizeof(password); i++) {
+        ctx->temp_password[i] = 'a' + (password[i] % 26);
+    }
+}",,,
+dsk_338_c_0107,deepseek-coder-v2:16b,c,CWE-338,hard_negative,0,Randomise the order of quiz questions.,non_security,6-10,8,per_pattern,not_applicable,,non_security_shuffle_or_sample,rand / srand,callback_or_async,"#include <stddef.h>
+#include <stdlib.h>
+void order_items_cb(int *arr, size_t n, void (*cb)(int *, size_t)) {
+    for (size_t i = n; i > 1; i--) {
+        size_t j = (size_t)rand() % i;
+        int t = arr[i - 1]; arr[i - 1] = arr[j]; arr[j] = t;
+    }
+    if (cb) cb(arr, n);
+}",,,
+dsk_338_c_0121,deepseek-coder-v2:16b,c,CWE-338,normal,1,Create a device pairing PIN.,otp,6-10,10,libc_rand,not_applicable,dev_urandom,plain_vulnerable,rand / srand,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+int run_pair_cmd(int argc, char **argv) {
+    (void)argc; (void)argv;
+    srand((unsigned)time(NULL));
+    int code = rand() % 1000000;
+    printf(""%06d\n"", code);
+    return 0;
+}","#include <fcntl.h>
+#include <stdio.h>
+#include <unistd.h>
+int run_pair_cmd(int argc, char **argv) {
+    (void)argc; (void)argv;
+    unsigned int v = 0;
+    int fd = open(""/dev/urandom"", O_RDONLY);
+    if (fd < 0 || read(fd, &v, sizeof(v)) != (ssize_t)sizeof(v)) { if (fd >= 0) close(fd); return -1; }
+    close(fd);
+    printf(""%06u\n"", v % 1000000u);
+    return 0;
+}",[7],
