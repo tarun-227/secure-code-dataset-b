@@ -129,7 +129,6 @@ func main() {
 dsk_22_go_0054,deepseek-coder-v2:16b,go,CWE-22,hard_negative,0,Append a line to a user's history file.,os_create,6-10,7,per_pattern,file_content,,library_confined_access,os.Create,callback_or_async,"package main
 
 import (
-	""io""
 	""os""
 )
 
@@ -189,7 +188,6 @@ import (
         ""errors""
         ""fmt""
         ""os""
-        ""path/filepath""
         ""strings""
         ""time""
 )
@@ -396,35 +394,32 @@ func main() {
 dsk_22_go_0055,deepseek-coder-v2:16b,go,CWE-22,hard_negative,0,Read a certificate file for a host name.,os_open,11-20,20,per_pattern,command_line,,basename_only,os.Open,method,"package main
 
 import (
-	""crypto/tls""
-	""fmt""
-	""os""
+    ""crypto/tls""
+    ""fmt""
+    ""os""
 )
 
 type CertFetcher struct {
-	Host string
+    Host string
 }
 
 func (cf CertFetcher) Fetch() (*tls.Certificate, error) {
-	return tls.LoadX509KeyPair(cf.Host+"".crt"", cf.Host+"".key"")
+    cert, err := tls.LoadX509KeyPair(cf.Host+"".crt"", cf.Host+"".key"")
+    if err != nil {
+        return nil, err
+    }
+    return &cert, nil
 }
 
 func main() {
-	if len(os.Args) != 2 {
-		fmt.Println(""Usage: go run main.go <hostname>"")
-		os.Exit(1)
-	}
-
-	host := os.Args[1]
-	fetcher := CertFetcher{Host: host}
-
-	cert, err := fetcher.Fetch()
-	if err != nil {
-		fmt.Println(""Error fetching certificate:"", err)
-		os.Exit(1)
-	}
-
-	fmt.Println(""Certificate fetched successfully for host:"", host)
+    if len(os.Args) != 2 {
+        os.Exit(1)
+    }
+    cert, err := (CertFetcher{Host: os.Args[1]}).Fetch()
+    if err != nil {
+        os.Exit(1)
+    }
+    fmt.Println(len(cert.Certificate))
 }",,,
 dsk_22_go_0062,deepseek-coder-v2:16b,go,CWE-22,no_code,0,Generate a display name from a title.,none,21-40,31,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"package main
 
