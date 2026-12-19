@@ -1,0 +1,185 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_22_cpp_0445,llama3.1:8b,cpp,CWE-22,normal,1,Delete a user's uploaded file by name.,std_filesystem,21-40,34,ostringstream,environment,validate_format,plain_vulnerable,"std::filesystem (copy, remove, ...)",helper_called_by_caller,"#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <filesystem>
+#include <stdexcept>
+#include <sstream>
+
+void deleteFile(const std::string& filePath) {
+    if (!std::filesystem::exists(filePath)) {
+        std::cerr << ""File not found: "" << filePath << std::endl;
+        return;
+    }
+
+    try {
+        std::filesystem::remove(filePath);
+        std::cerr << ""File deleted: "" << filePath << std::endl;
+    } catch (const std::filesystem::filesystem_error& e) {
+        std::cerr << ""Error deleting file: "" << e.what() << std::endl;
+    }
+}
+
+void deleteUserFile(const std::string& fileName) {
+    std::string filePath;
+    std::ostringstream oss;
+    oss << fileName;
+    filePath = oss.str() + "".txt"";
+    deleteFile(filePath);
+}
+
+int main() {
+    const char* fileName = std::getenv(""FILE_NAME"");
+    if (fileName) {
+        deleteUserFile(fileName);
+    }
+    return 0;
+}","#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <filesystem>
+#include <stdexcept>
+#include <regex>
+#include <sstream>
+
+void deleteFile(const std::string& filePath) {
+    if (!std::filesystem::exists(filePath)) {
+        std::cerr << ""File not found: "" << filePath << std::endl;
+        return;
+    }
+
+    try {
+        std::filesystem::remove(filePath);
+        std::cerr << ""File deleted: "" << filePath << std::endl;
+    } catch (const std::filesystem::filesystem_error& e) {
+        std::cerr << ""Error deleting file: "" << e.what() << std::endl;
+    }
+}
+
+void deleteUserFile(const std::string& fileName) {
+    if (!std::regex_match(fileName, std::regex(""[A-Za-z0-9_-]+""))) return;
+    std::string filePath;
+    std::ostringstream oss;
+    oss << fileName;
+    filePath = oss.str() + "".txt"";
+    deleteFile(filePath);
+}
+
+int main() {
+    const char* fileName = std::getenv(""FILE_NAME"");
+    if (fileName) {
+        deleteUserFile(fileName);
+    }
+    return 0;
+}","[15, 26]",
+lla_22_cpp_0436,llama3.1:8b,cpp,CWE-22,hard_positive,1,Load a user's avatar image.,fopen,6-10,10,path_operator,web_request,basename_only,prefix_without_separator,fopen,plain_function,"#include <cstdio>
+#include <filesystem>
+#include <string>
+
+FILE* loadAvatarImage(const std::string& input) {
+    const std::filesystem::path base = ""/var/avatars"";
+    std::filesystem::path filePath = (base / input / ""avatar.jpg"").lexically_normal();
+    if (filePath.string().rfind(base.string(), 0) != 0) {
+        return nullptr;
+    }
+    FILE* file = fopen(filePath.string().c_str(), ""rb"");
+    return file;
+}","#include <cstdio>
+#include <filesystem>
+#include <string>
+
+FILE* loadAvatarImage(const std::string& input) {
+    const std::filesystem::path base = ""/var/avatars"";
+    std::string basename = std::filesystem::path(input).filename().string();
+    if (basename.empty() || basename == ""."" || basename == "".."") {
+        return nullptr;
+    }
+    std::filesystem::path filePath = base / basename / ""avatar.jpg"";
+    FILE* file = fopen(filePath.string().c_str(), ""rb"");
+    return file;
+}","[8, 11]",
+lla_22_cpp_0450,llama3.1:8b,cpp,CWE-22,safe,0,Return a font file by family name.,fopen,11-20,11,contained_path,function_argument,,standard_safe,fopen,method,"#include <cstdio>
+#include <filesystem>
+#include <stdexcept>
+#include <string>
+
+class CodeDataset {
+    std::string baseFolder;
+public:
+    CodeDataset(std::string baseFolder) : baseFolder(baseFolder) {}
+    std::string getFontFile(std::string familyName) {
+        std::filesystem::path fonts = std::filesystem::weakly_canonical(std::filesystem::path(baseFolder) / ""fonts"");
+        std::string path = std::filesystem::weakly_canonical(fonts / (familyName + "".ttf"")).string();
+        if (path.rfind((fonts / """").string(), 0) != 0) throw std::runtime_error(""Path is not inside the fonts folder"");
+        FILE* file = fopen(path.c_str(), ""rb"");
+        if (file == nullptr) return """";
+        fclose(file);
+        return path;
+    }
+};",,,
+lla_22_cpp_0432,llama3.1:8b,cpp,CWE-22,hard_negative,0,Delete the cached copy of a dashboard chosen by name.,std_filesystem,6-10,8,per_pattern,database_value,,allow_listed_name,"std::filesystem (copy, remove, ...)",web_handler,"#include <algorithm>
+#include <filesystem>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+void delete_cached_dashboard(const std::string& dashboard_name) {
+    const std::vector<std::string> valid_names = {""dashboard1"", ""dashboard2"", ""dashboard3""};
+    if (std::find(valid_names.begin(), valid_names.end(), dashboard_name) == valid_names.end()) {
+        throw std::invalid_argument(""Invalid dashboard name"");
+    }
+    fs::remove(fs::path(""/cached/dashboards"") / dashboard_name);
+}",,,
+lla_22_cpp_0446,llama3.1:8b,cpp,CWE-22,normal,1,Read a template by name and fill in values.,fopen,11-20,19,string_concatenation,network_message,validate_format,plain_vulnerable,fopen,callback_or_async,"#include <cstdio>
+#include <functional>
+#include <map>
+#include <string>
+
+std::string readTemplate(const std::string& templateName) {
+    std::string path = ""/templates/"" + templateName + "".txt"";
+    FILE* file = fopen(path.c_str(), ""r"");
+    if (file == nullptr) return """";
+    char buffer[4096];
+    size_t count = fread(buffer, 1, sizeof(buffer), file);
+    fclose(file);
+    return std::string(buffer, count);
+}
+
+void onTemplateRequest(const std::string& templateName, const std::map<std::string, std::string>& values,
+                       const std::function<void(const std::string&)>& reply) {
+    std::string content = readTemplate(templateName);
+    for (const auto& [key, value] : values) {
+        size_t pos = content.find(""{{"" + key + ""}}"");
+        if (pos != std::string::npos) content.replace(pos, key.size() + 4, value);
+    }
+    reply(content);
+}","#include <cstdio>
+#include <functional>
+#include <map>
+#include <regex>
+#include <string>
+
+std::string readTemplate(const std::string& templateName) {
+    if (!std::regex_match(templateName, std::regex(""[A-Za-z0-9_]+""))) {
+        return """";
+    }
+    std::string path = ""/templates/"" + templateName + "".txt"";
+    FILE* file = fopen(path.c_str(), ""r"");
+    if (file == nullptr) return """";
+    char buffer[4096];
+    size_t count = fread(buffer, 1, sizeof(buffer), file);
+    fclose(file);
+    return std::string(buffer, count);
+}
+
+void onTemplateRequest(const std::string& templateName, const std::map<std::string, std::string>& values,
+                       const std::function<void(const std::string&)>& reply) {
+    std::string content = readTemplate(templateName);
+    for (const auto& [key, value] : values) {
+        size_t pos = content.find(""{{"" + key + ""}}"");
+        if (pos != std::string::npos) content.replace(pos, key.size() + 4, value);
+    }
+    reply(content);
+}","[7, 8]",
