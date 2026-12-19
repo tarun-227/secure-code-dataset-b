@@ -1,0 +1,339 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_22_cpp_0439,llama3.1:8b,cpp,CWE-22,normal,1,Read the sample data file for a demo chosen by name.,fopen,1-5,3,path_operator,network_message,id_to_file_map,plain_vulnerable,fopen,plain_function,"#include <fstream>
+#include <filesystem>
+
+std::ifstream readDemoData(const std::string& demoName) {
+    std::filesystem::path filePath = demoName / ""data.txt"";
+    return std::ifstream(filePath.string());
+}","#include <fstream>
+#include <filesystem>
+
+enum class DemoName { DEMO1, DEMO2, DEMO3 };
+
+std::ifstream readDemoData(const DemoName& demoName) {
+    std::filesystem::path filePath = std::filesystem::current_path() / ""demos"" / demoName;
+    filePath /= ""data.txt"";
+    return std::ifstream(filePath.string());
+}",[5],
+lla_22_cpp_0426,llama3.1:8b,cpp,CWE-22,hard_negative,0,Return the contents of a document by its file name.,fstream,11-20,14,per_pattern,database_value,,basename_only,std::ifstream / std::ofstream,web_handler,"#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+class DocumentHandler {
+public:
+    std::string getDocument(const std::string& documentName) {
+        std::string basename = std::filesystem::path(documentName).filename().string();
+        if (basename.empty() || basename == ""."" || basename == "".."") {
+            return """";
+        }
+        std::ifstream file(std::filesystem::path(""/path/to/documents"") / basename);
+        if (!file.is_open()) {
+            return """";
+        }
+        return std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    }
+};",,,
+lla_22_cpp_0433,llama3.1:8b,cpp,CWE-22,hard_positive,1,"Read the price list for a region code (eu, us, asia).",fopen,11-20,13,path_operator,environment,id_to_file_map,extension_check_only,fopen,helper_called_by_caller,"#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+
+FILE* get_price_list(const std::string& region_code) {
+    std::filesystem::path file_path = std::filesystem::path(""/etc/prices"") / (region_code + "".csv"");
+    if (file_path.extension() != "".csv"") {
+        return nullptr;
+    }
+    return fopen(file_path.string().c_str(), ""r"");
+}
+
+int main() {
+    const char* region = std::getenv(""REGION_CODE"");
+    if (region == nullptr) return 1;
+    FILE* price_list = get_price_list(region);
+    return price_list ? 0 : 1;
+}","#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <map>
+#include <string>
+
+FILE* get_price_list(const std::string& region_code) {
+    static const std::map<std::string, std::string> files = {{""eu"", ""eu.csv""}, {""us"", ""us.csv""}, {""asia"", ""asia.csv""}};
+    auto it = files.find(region_code);
+    if (it == files.end()) {
+        return nullptr;
+    }
+    return fopen((std::filesystem::path(""/etc/prices"") / it->second).string().c_str(), ""r"");
+}
+
+int main() {
+    const char* region = std::getenv(""REGION_CODE"");
+    if (region == nullptr) return 1;
+    FILE* price_list = get_price_list(region);
+    return price_list ? 0 : 1;
+}","[7, 11]",
+lla_22_cpp_0447,llama3.1:8b,cpp,CWE-22,safe,0,Remove a draft file belonging to a user.,std_filesystem,1-5,4,contained_path,network_message,,standard_safe,"std::filesystem (copy, remove, ...)",method,"#include <filesystem>
+#include <string>
+
+void DraftStore::removeDraft(const std::string& message) {
+    std::filesystem::path target = (baseFolder / message).lexically_normal();
+    if (target.has_filename() && target.string().rfind((baseFolder / """").string(), 0) == 0)
+        std::filesystem::remove(target);
+}",,,
+lla_22_cpp_0440,llama3.1:8b,cpp,CWE-22,normal,1,Delete an old export by its file name.,std_filesystem,21-40,38,path_operator,file_content,basename_only,plain_vulnerable,"std::filesystem (copy, remove, ...)",cli_entry,"#include <iostream>
+#include <fstream>
+#include <stdexcept>
+#include <nlohmann/json.hpp>
+#include <filesystem>
+
+namespace fs = std::filesystem;
+using json = nlohmann::json;
+
+int main(int argc, char* argv[]) {
+    if (argc != 2) {
+        std::cerr << ""Usage: "" << argv[0] << "" <export_name>\n"";
+        return 1;
+    }
+
+    std::ifstream file(""exports.json"");
+    if (!file.is_open()) {
+        std::cerr << ""Error reading exports.json\n"";
+        return 1;
+    }
+
+    json exports;
+    file >> exports;
+    file.close();
+
+    std::string exportName = argv[1];
+    std::string filePath = ""/path/to/exported/"" + exportName + "".json"";
+    fs::path path(filePath);
+
+    if (!fs::exists(path)) {
+        std::cerr << ""File not found: "" << path.string() << ""\n"";
+        return 1;
+    }
+
+    try {
+        fs::remove(path);
+    } catch (const fs::filesystem_error& e) {
+        std::cerr << ""Error removing file: "" << e.what() << ""\n"";
+        return 1;
+    }
+
+    return 0;
+}","#include <iostream>
+#include <fstream>
+#include <stdexcept>
+#include <nlohmann/json.hpp>
+#include <filesystem>
+#include <string>
+
+namespace fs = std::filesystem;
+using json = nlohmann::json;
+
+int main(int argc, char* argv[]) {
+    if (argc != 2) {
+        std::cerr << ""Usage: "" << argv[0] << "" <export_name>\n"";
+        return 1;
+    }
+
+    std::ifstream file(""exports.json"");
+    if (!file.is_open()) {
+        std::cerr << ""Error reading exports.json\n"";
+        return 1;
+    }
+
+    json exports;
+    file >> exports;
+    file.close();
+
+    std::string exportName = argv[1];
+    std::string filePath = ""/path/to/exported/"" + exportName + "".json"";
+    fs::path path(filePath);
+
+    if (!fs::exists(path)) {
+        std::cerr << ""File not found: "" << path.string() << ""\n"";
+        return 1;
+    }
+
+    fs::path base = fs::path(""/path/to/exported/"").lexically_normal();
+    fs::path target = base / exportName / ""json"";
+
+    try {
+        fs::remove(target);
+    } catch (const fs::filesystem_error& e) {
+        std::cerr << ""Error removing file: "" << e.what() << ""\n"";
+        return 1;
+    }
+
+    return 0;
+}","[27, 28, 36]",
+lla_22_cpp_0427,llama3.1:8b,cpp,CWE-22,hard_negative,0,Delete a cached thumbnail for an image path.,std_filesystem,21-40,22,per_pattern,function_argument,,resolve_then_contain_with_separator,"std::filesystem (copy, remove, ...)",helper_called_by_caller,"#include <filesystem>
+#include <iostream>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+static bool removeThumbnail(const fs::path& cacheDir, const std::string& imagePath) {
+    fs::path base = fs::weakly_canonical(cacheDir);
+    fs::path target = fs::weakly_canonical(base / (imagePath + "".jpg""));
+    std::string prefix = (base / """").string();
+    if (target.string().compare(0, prefix.size(), prefix) != 0) {
+        std::cerr << ""Rejected path: "" << imagePath << std::endl;
+        return false;
+    }
+    std::error_code ec;
+    bool removed = fs::remove(target, ec);
+    if (ec) {
+        std::cerr << ""Remove failed: "" << ec.message() << std::endl;
+        return false;
+    }
+    return removed;
+}
+
+bool deleteCachedThumbnail(const std::string& imagePath) {
+    const fs::path cacheDir(""/var/cache/app/thumbs"");
+    if (imagePath.empty()) {
+        return false;
+    }
+    return removeThumbnail(cacheDir, imagePath);
+}",,,
+lla_22_cpp_0437,llama3.1:8b,cpp,CWE-22,no_code,0,Count files per extension in a list of names.,none,21-40,27,none,not_applicable,,no_dangerous_call,,callback_or_async,"#include <iostream>
+#include <map>
+#include <string>
+#include <vector>
+
+class Logger {
+public:
+    static void log(const std::string& msg) {
+        std::cout << msg << std::endl;
+    }
+};
+
+class CodeDataset {
+public:
+    std::map<std::string, int> countFilesPerExtension(const std::vector<std::string>& names) {
+        if (names.empty()) {
+            Logger::log(""Error: empty list of names"");
+            return {};
+        }
+
+        std::map<std::string, int> extensionCounts;
+        for (const auto& name : names) {
+            size_t dotPos = name.find_last_of('.');
+            if (dotPos == std::string::npos) {
+                Logger::log(""Error: name '"" + name + ""' has no extension"");
+                continue;
+            }
+            std::string extension = name.substr(dotPos + 1);
+            ++extensionCounts[extension];
+        }
+        return extensionCounts;
+    }
+};",,,
+lla_22_cpp_0441,llama3.1:8b,cpp,CWE-22,normal,1,Read the README of a project folder.,std_filesystem,11-20,11,string_concatenation,web_request,normalize_prefix_check,plain_vulnerable,"std::filesystem (copy, remove, ...)",web_handler,"#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <filesystem>
+
+std::string handleRequest(const std::string& path) {
+    if (path.empty()) return ""Missing path"";
+    std::string filePath = path + ""/README.md"";
+    std::filesystem::copy(filePath, ""output.txt"", std::filesystem::copy_options::overwrite_existing);
+    return ""File copied"";
+}
+
+int main() {
+    const char* query = std::getenv(""QUERY_STRING"");
+    std::string path = query ? query : """";
+    std::cout << handleRequest(path) << std::endl;
+    return 0;
+}","#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <filesystem>
+
+std::string handleRequest(const std::string& path) {
+    if (path.empty()) return ""Missing path"";
+    std::filesystem::path base = std::filesystem::path(""/srv/projects"").lexically_normal();
+    std::filesystem::path target = (base / path / ""README.md"").lexically_normal();
+    if (target.string().rfind((base / """").string(), 0) != 0) return ""Path error"";
+    std::filesystem::copy(target, ""output.txt"", std::filesystem::copy_options::overwrite_existing);
+    return ""File copied"";
+}
+
+int main() {
+    const char* query = std::getenv(""QUERY_STRING"");
+    std::string path = query ? query : """";
+    std::cout << handleRequest(path) << std::endl;
+    return 0;
+}","[8, 9]",
+lla_22_cpp_0428,llama3.1:8b,cpp,CWE-22,hard_negative,0,Write a note to a file named after its title.,fstream,11-20,16,per_pattern,function_argument,,safe_filename_fixed_folder,std::ifstream / std::ofstream,plain_function,"#include <fstream>
+#include <string>
+#include <algorithm>
+
+std::string to_basename(const std::string& title) {
+    std::string cleaned = title;
+    cleaned.erase(std::remove(cleaned.begin(), cleaned.end(), '\\'), cleaned.end());
+    cleaned.erase(std::remove(cleaned.begin(), cleaned.end(), '/'), cleaned.end());
+    return cleaned;
+}
+
+void write_note(const std::string& title, const std::string& content) {
+    std::string filename = to_basename(title);
+    std::string filepath = ""/path/to/folder/"" + filename + "".txt"";
+    std::ofstream file(filepath);
+    if (file.is_open()) {
+        file << content;
+        file.close();
+    }
+}",,,
+lla_22_cpp_0434,llama3.1:8b,cpp,CWE-22,hard_positive,1,Move a backup file to the restore folder.,std_filesystem,11-20,15,string_concatenation,file_content,normalize_prefix_check,misses_absolute_path,"std::filesystem (copy, remove, ...)",cli_entry,"#include <filesystem>
+#include <string>
+#include <iostream>
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""Usage: "" << argv[0] << "" <backup_file>"" << std::endl;
+        return 1;
+    }
+
+    std::string backup_file = argv[1];
+
+    std::string restore_folder = ""/restore"";
+    std::string file_path = restore_folder + ""/"" + backup_file;
+    std::filesystem::copy(file_path, restore_folder + ""/"" + backup_file, std::filesystem::copy_options::overwrite_existing);
+
+    std::filesystem::remove(file_path);
+
+    return 0;
+}","#include <filesystem>
+#include <string>
+#include <iostream>
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""Usage: "" << argv[0] << "" <backup_file>"" << std::endl;
+        return 1;
+    }
+
+    std::string backup_file = argv[1];
+
+    std::filesystem::path base_folder = std::filesystem::path(argv[0]).parent_path();
+    std::string restore_folder = (base_folder / ""restore"").string();
+    std::filesystem::path file_path = (base_folder / restore_folder / backup_file).lexically_normal();
+
+    if (file_path.is_relative()) {
+        std::cerr << ""Error: "" << backup_file << "" is outside the base folder"" << std::endl;
+        return 1;
+    }
+
+    std::filesystem::copy(file_path, file_path.parent_path() / backup_file, std::filesystem::copy_options::overwrite_existing);
+
+    std::filesystem::remove(file_path);
+
+    return 0;
+}","[14, 15, 17]",
