@@ -1,0 +1,247 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_338_cpp_0539,llama3.1:8b,cpp,CWE-338,normal,1,Generate a password for a new Wi-Fi guest network.,password,1-5,4,libc_rand,not_applicable,csprng_library,plain_vulnerable,std::mt19937 / rand,method,"#include <cstdlib>
+#include <string>
+
+class WifiNetwork {
+public:
+    std::string generatePassword() { srand(123); return std::to_string(rand()) + std::to_string(rand()); }
+};","#include <openssl/rand.h>
+#include <string>
+
+class WifiNetwork {
+public:
+    std::string generatePassword() {
+        unsigned char b[4];
+        RAND_bytes(b, sizeof(b));
+        return std::to_string(b[0]) + std::to_string(b[1]) + std::to_string(b[2]) + std::to_string(b[3]);
+    }
+};",[6],
+lla_338_cpp_0526,llama3.1:8b,cpp,CWE-338,hard_negative,0,Simulate network packet loss in a test harness.,non_security,6-10,9,per_pattern,not_applicable,,non_security_simulation,std::mt19937 / rand,cli_entry,"#include <iostream>
+#include <random>
+#include <string>
+
+int main(int argc, char** argv) {
+    if (argc != 2) return 1;
+    std::mt19937 gen(42);
+    std::bernoulli_distribution lost(std::stod(argv[1]));
+    for (int i = 0; i < 10; ++i) {
+        if (lost(gen)) std::cout << ""packet "" << i << "" lost\n"";
+    }
+    return 0;
+}",,,
+lla_338_cpp_0533,llama3.1:8b,cpp,CWE-338,hard_positive,1,Generate an initialisation vector for encryption.,key,6-10,7,cpp_std_random,not_applicable,os_random_api,secure_seed_for_weak_generator,std::mt19937 / rand,helper_called_by_caller,"#include <random>
+#include <cstdint>
+
+uint32_t generateSecretKey() {
+    static std::random_device rd;
+    static std::mt19937 mt(rd());
+    std::uniform_int_distribution<uint32_t> dist(0, 1000000000);
+    return dist(mt);
+}
+
+uint32_t getSecretKey() {
+    return generateSecretKey();
+}","#include <random>
+#include <cstdint>
+#include <stdexcept>
+#include <sys/random.h>
+
+uint32_t generateSecretKey() {
+    uint32_t secret = 0;
+    if (static_cast<size_t>(getrandom(&secret, sizeof(secret), 0)) != sizeof(secret)) throw std::runtime_error(""getrandom failed"");
+    return secret;
+}
+
+uint32_t getSecretKey() {
+    return generateSecretKey();
+}","[6, 7, 8]",
+lla_338_cpp_0547,llama3.1:8b,cpp,CWE-338,safe,0,Generate a password-reset token.,token,1-5,3,csprng,not_applicable,,standard_safe,std::mt19937 / rand,callback_or_async,"#include <functional>
+#include <random>
+#include <string>
+
+void generateToken(const std::function<void(const std::string&)>& done) {
+    std::random_device rd;
+    done(std::to_string(rd()) + std::to_string(rd()) + std::to_string(rd()) + std::to_string(rd()));
+}",,,
+lla_338_cpp_0540,llama3.1:8b,cpp,CWE-338,normal,1,Create a password for a service account.,password,11-20,17,cpp_std_random,not_applicable,os_random_api,plain_vulnerable,std::mt19937 / rand,plain_function,"#include <iostream>
+#include <random>
+#include <string>
+
+std::string generatePassword() {
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<> dis(0, 9);
+    std::string password;
+    for (int i = 0; i < 8; i++) {
+        password += std::to_string(dis(gen));
+    }
+    return password;
+}
+
+int main() {
+    std::cout << generatePassword() << std::endl;
+    return 0;
+}","#include <iostream>
+#include <random>
+#include <stdexcept>
+#include <string>
+#include <sys/random.h>
+
+std::string generatePassword() {
+    std::string password;
+    for (int i = 0; i < 8; i++) {
+        unsigned char byte;
+        if (getrandom(&byte, 1, 0) != 1) throw std::runtime_error(""getrandom failed"");
+        password += std::to_string(byte % 10);
+    }
+    return password;
+}
+
+int main() {
+    std::cout << generatePassword() << std::endl;
+    return 0;
+}","[7, 11]",
+lla_338_cpp_0527,llama3.1:8b,cpp,CWE-338,hard_negative,0,Spawn an enemy at a random position in a game.,non_security,6-10,8,per_pattern,not_applicable,,game_or_ui_randomness,std::mt19937 / rand,cli_entry,"#include <iostream>
+#include <cstdlib>
+#include <ctime>
+
+int main() {
+    srand(static_cast<unsigned int>(time(nullptr)));
+    int x = rand() % 100;
+    int y = rand() % 100;
+    std::cout << ""Enemy spawned at ("" << x << "", "" << y << "")"" << std::endl;
+    return 0;
+}",,,
+lla_338_cpp_0537,llama3.1:8b,cpp,CWE-338,no_code,0,Check whether a token string has the expected length and characters.,none,6-10,10,none,not_applicable,,no_dangerous_call,,web_handler,"#include <string>
+
+struct Response { int status; std::string body; };
+
+Response handleTokenCheck(const std::string& token) {
+    if (token.size() != 32) {
+        return {400, ""invalid length""};
+    }
+    if (token.find_first_not_of(""0123456789abcdef"") != std::string::npos) {
+        return {400, ""invalid characters""};
+    }
+    return {200, ""ok""};
+}",,,
+lla_338_cpp_0541,llama3.1:8b,cpp,CWE-338,normal,1,Create a random API key for a new client.,key,6-10,6,cpp_std_random,not_applicable,os_random_api,plain_vulnerable,std::mt19937 / rand,plain_function,"#include <random>
+#include <string>
+
+std::string generateApiKey() {
+    std::mt19937 gen(std::random_device{}());
+    std::string apiKey;
+    for (int i = 0; i < 32; ++i) apiKey += std::to_string(gen() % 10);
+    return apiKey;
+}","#include <stdexcept>
+#include <string>
+#include <sys/random.h>
+
+std::string generateApiKey() {
+    unsigned char bytes[32];
+    if (getrandom(bytes, sizeof(bytes), 0) != 32) throw std::runtime_error(""getrandom failed"");
+    std::string apiKey;
+    for (int i = 0; i < 32; ++i) apiKey += std::to_string(bytes[i] % 10);
+    return apiKey;
+}","[5, 7]",
+lla_338_cpp_0528,llama3.1:8b,cpp,CWE-338,hard_negative,0,Create a reproducible random benchmark workload.,non_security,41-100,55,per_pattern,not_applicable,,fixed_seed_experiment,std::mt19937 / rand,helper_called_by_caller,"#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <vector>
+#include <string>
+#include <stdexcept>
+#include <random>
+
+constexpr unsigned kWorkloadSeed = 42;
+
+void createRandomWorkload(const std::string& filePath, int numRecords) {
+    std::ifstream file(filePath);
+    if (!file.is_open()) {
+        std::cerr << ""Error: Unable to open file: "" << filePath << std::endl;
+        return;
+    }
+
+    std::vector<std::string> content;
+    std::string line;
+    while (std::getline(file, line)) {
+        content.push_back(line);
+    }
+    file.close();
+
+    if (content.empty()) {
+        std::cerr << ""Error: File is empty: "" << filePath << std::endl;
+        return;
+    }
+
+    std::istringstream iss(filePath);
+    std::string fileName;
+    std::getline(iss, fileName, '.');
+
+    std::mt19937 gen(kWorkloadSeed);
+    std::uniform_int_distribution<> dis(0, 100);
+
+    std::ofstream output(fileName + ""_random_"" + std::to_string(numRecords) + "".txt"");
+
+    if (!output.is_open()) {
+        std::cerr << ""Error: Unable to open output file."" << std::endl;
+        return;
+    }
+
+    for (int i = 0; i < numRecords; ++i) {
+        std::string record = content[dis(gen) % content.size()];
+        output << record << std::endl;
+    }
+
+    output.close();
+}
+
+void generateRandomWorkload(const std::string& filePath, int numRecords) {
+    if (filePath.empty()) {
+        std::cerr << ""Error: No input file given."" << std::endl;
+        return;
+    }
+
+    if (numRecords <= 0) {
+        std::cerr << ""Error: Number of records must be greater than zero."" << std::endl;
+        return;
+    }
+
+    std::cout << ""Generating "" << numRecords << "" records with seed "" << kWorkloadSeed << std::endl;
+    createRandomWorkload(filePath, numRecords);
+}",,,
+lla_338_cpp_0534,llama3.1:8b,cpp,CWE-338,hard_positive,1,Generate a session key for a shopping cart.,session,11-20,11,cpp_std_random,not_applicable,csprng_library,secure_sounding_name,std::mt19937 / rand,helper_called_by_caller,"#include <iostream>
+#include <random>
+#include <string>
+
+std::string generateSecureSessionKey() {
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<> dis(0, 15);
+    std::string sessionKey;
+    for (int i = 0; i < 11; ++i) {
+        sessionKey += std::to_string(dis(gen));
+    }
+    return sessionKey;
+}
+
+std::string generateSecureSessionKeyShort() {
+    return generateSecureSessionKey();
+}","#include <iostream>
+#include <random>
+#include <openssl/rand.h>
+#include <stdexcept>
+#include <string>
+
+std::string generateSecureSessionKey() {
+    unsigned char bytes[11];
+    if (RAND_bytes(bytes, sizeof(bytes)) != 1) throw std::runtime_error(""RAND_bytes failed"");
+    std::string sessionKey;
+    for (int i = 0; i < 11; ++i) {
+        sessionKey += std::to_string(bytes[i] % 16);
+    }
+    return sessionKey;
+}
+
+std::string generateSecureSessionKeyShort() {
+    return generateSecureSessionKey();
+}","[7, 11]",
