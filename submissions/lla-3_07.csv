@@ -1,0 +1,484 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_22_cpp_0448,llama3.1:8b,cpp,CWE-22,safe,0,Append a line to a user's history file.,fstream,6-10,7,contained_path,file_content,,standard_safe,std::ifstream / std::ofstream,plain_function,"#include <filesystem>
+#include <fstream>
+#include <stdexcept>
+#include <string>
+
+void append_to_history_file(const std::string& user_id, const std::string& file_path) {
+    const std::filesystem::path base = std::filesystem::weakly_canonical(""/path/to/base/folder"");
+    const std::filesystem::path resolved = std::filesystem::weakly_canonical(base / file_path);
+    if (resolved.string().rfind((base / """").string(), 0) != 0) {
+        throw std::runtime_error(""Invalid file path"");
+    }
+    std::fstream file(resolved, std::ios_base::app);
+    file << user_id << ""\n"";
+}",,,
+lla_22_cpp_0442,llama3.1:8b,cpp,CWE-22,normal,1,Load a game save file for a player name.,fopen,21-40,22,string_concatenation,environment,basename_only,plain_vulnerable,fopen,method,"#include <iostream>
+#include <fstream>
+#include <string>
+#include <stdexcept>
+
+class GameSaveLoader {
+public:
+    bool loadSaveFile(const std::string& playerName) {
+        const std::string filePath = ""saves/"" + playerName + "".dat"";
+        std::ifstream file(filePath, std::ios::binary);
+        if (!file.is_open()) {
+            // log error
+            return false;
+        }
+        // load file data
+        file.close();
+        return true;
+    }
+};
+
+int main() {
+    GameSaveLoader loader;
+    const std::string playerName = getenv(""PLAYER_NAME"");
+    if (playerName) {
+        if (loader.loadSaveFile(playerName)) {
+            std::cout << ""Save file loaded successfully."" << std::endl;
+        } else {
+            std::cout << ""Failed to load save file."" << std::endl;
+        }
+    } else {
+        std::cout << ""Player name environment variable not set."" << std::endl;
+    }
+    return 0;
+}","#include <iostream>
+#include <fstream>
+#include <string>
+#include <stdexcept>
+#include <algorithm>
+#include <filesystem>
+
+class GameSaveLoader {
+public:
+    bool loadSaveFile(const std::string& playerName) {
+        const std::string directory = ""saves"";
+        const std::string fileName = playerName + "".dat"";
+        std::path filePath(directory);
+        filePath /= fileName;
+        std::filesystem::path resolvedPath = std::filesystem::canonical(filePath);
+        const std::string resolvedPathStr = resolvedPath.string();
+        std::ifstream file(resolvedPathStr, std::ios::binary);
+        if (!file.is_open()) {
+            // log error
+            return false;
+        }
+        // load file data
+        file.close();
+        return true;
+    }
+};
+
+int main() {
+    GameSaveLoader loader;
+    const std::string playerName = getenv(""PLAYER_NAME"");
+    if (playerName) {
+        if (loader.loadSaveFile(playerName)) {
+            std::cout << ""Save file loaded successfully."" << std::endl;
+        } else {
+            std::cout << ""Failed to load save file."" << std::endl;
+        }
+    } else {
+        std::cout << ""Player name environment variable not set."" << std::endl;
+    }
+    return 0;
+}","[9, 23]",
+lla_22_cpp_0429,llama3.1:8b,cpp,CWE-22,hard_negative,0,Load a colour palette by palette name.,fstream,41-100,57,per_pattern,web_request,,id_mapped_to_known_file,std::ifstream / std::ofstream,web_handler,"#include <fstream>
+#include <iostream>
+#include <string>
+#include <map>
+#include <stdexcept>
+#include <log4cpp/Category.hh>
+#include <log4cpp/Layout.hh>
+#include <log4cpp/Appender.hh>
+#include <log4cpp/BasicLayout.hh>
+#include <log4cpp/Priority.hh>
+
+using namespace std;
+
+// Mapping of palette names to file names
+map<string, string> paletteMap = {
+    {""default"", ""default_pal.txt""},
+    {""pastel"", ""pastel_pal.txt""},
+    {""neon"", ""neon_pal.txt""}
+};
+
+void loadPalette(const string& paletteName, const string& request) {
+    // Check if palette name is valid
+    if (paletteMap.find(paletteName) == paletteMap.end()) {
+        throw runtime_error(""Invalid palette name"");
+    }
+
+    // Get file name from palette map
+    string fileName = paletteMap[paletteName];
+
+    // Open file in read mode
+    ifstream file(fileName);
+    if (!file.is_open()) {
+        throw runtime_error(""Failed to open file"");
+    }
+
+    // Read file contents
+    string palette;
+    string line;
+    while (getline(file, line)) {
+        palette += line + ""\n"";
+    }
+    file.close();
+
+    // Log loaded palette
+    log4cpp::Category& root = log4cpp::Category::getRoot();
+    root.info(""Loaded palette: "" + paletteName);
+
+    // Return palette as response
+    cout << ""Content-Type: text/plain\n\n"";
+    cout << palette;
+}
+
+// Web request handler
+void handleRequest(const string& request) {
+    // Parse query string
+    size_t pos = request.find('?');
+    if (pos != string::npos) {
+        string query = request.substr(pos + 1);
+        size_t ampPos = query.find('&');
+        if (ampPos != string::npos) {
+            string paletteName = query.substr(0, ampPos);
+            query = query.substr(ampPos + 1);
+            size_t equalsPos = query.find('=');
+            if (equalsPos != string::npos) {
+                string paletteValue = query.substr(equalsPos + 1);
+                loadPalette(paletteName, request);
+            }
+        }
+    }
+}",,,
+lla_22_cpp_0443,llama3.1:8b,cpp,CWE-22,normal,1,Read a log file chosen by the caller.,fstream,6-10,9,string_concatenation,file_content,basename_only,plain_vulnerable,std::ifstream / std::ofstream,cli_entry,"#include <fstream>
+#include <iostream>
+#include <string>
+
+int main() {
+    std::ifstream request(""request.txt"");
+    std::string name;
+    if (!std::getline(request, name)) return 1;
+    std::string path = name + "".log"";
+    std::ifstream file(path);
+    std::cout << file.rdbuf();
+    return 0;
+}","#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+int main() {
+    std::ifstream request(""request.txt"");
+    std::string name;
+    if (!std::getline(request, name)) return 1;
+    std::string basename = std::filesystem::path(name).filename().string();
+    std::string path = basename + "".log"";
+    std::ifstream file(path);
+    std::cout << file.rdbuf();
+    return 0;
+}","[9, 10]",
+lla_22_cpp_0435,llama3.1:8b,cpp,CWE-22,hard_positive,1,Read a schedule file for a given week such as 2026-W14.,fstream,6-10,8,path_operator,file_content,basename_only,check_before_normalise,std::ifstream / std::ofstream,helper_called_by_caller,"#include <fstream>
+#include <filesystem>
+#include <iterator>
+#include <string>
+
+std::string read_schedule(const std::string& week) {
+    std::filesystem::path p = std::filesystem::path(""/srv/schedules"") / week;
+    if (p.string().rfind(""/srv/schedules/"", 0) != 0) return """";
+    std::ifstream in(p.lexically_normal());
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+std::string load_schedule(std::ifstream& request) {
+    std::string week;
+    return std::getline(request, week) ? read_schedule(week) : """";
+}","#include <fstream>
+#include <filesystem>
+#include <iterator>
+#include <string>
+
+std::string read_schedule(const std::string& week) {
+    std::string basename = std::filesystem::path(week).filename().string();
+    std::ifstream in(std::filesystem::path(""/srv/schedules"") / basename);
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+std::string load_schedule(std::ifstream& request) {
+    std::string week;
+    return std::getline(request, week) ? read_schedule(week) : """";
+}","[8, 9]",
+lla_22_cpp_0449,llama3.1:8b,cpp,CWE-22,safe,0,Serve a video file by its relative path.,fstream,11-20,18,contained_path,web_request,,standard_safe,std::ifstream / std::ofstream,callback_or_async,"#include <fstream>
+#include <string>
+#include <filesystem>
+#include <nlohmann/json.hpp>
+
+using json = nlohmann::json;
+
+void serveVideo(const std::string& basePath, const std::string& videoPath) {
+    if (!std::filesystem::path(basePath).is_absolute()) {
+        basePath = std::filesystem::current_path().string();
+    }
+    auto resolvedPath = std::filesystem::absolute(std::filesystem::path(basePath) / std::filesystem::path(videoPath));
+    if (resolvedPath.is_relative_to(basePath)) {
+        std::ifstream file(resolvedPath.string(), std::ios::binary);
+        if (file.is_open()) {
+            std::string response;
+            response.reserve(resolvedPath.file_size());
+            response.assign((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+            // Send response
+        } else {
+            // Handle file not found
+        }
+    } else {
+        // Handle path traversal
+    }
+}",,,
+lla_22_cpp_0430,llama3.1:8b,cpp,CWE-22,hard_negative,0,Write cached data under a cache key.,fopen,41-100,60,per_pattern,web_request,,basename_only,fopen,web_handler,"#include <iostream>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <json/json.h>
+#include <unordered_map>
+#include <vector>
+#include <stdexcept>
+#include <log4cplus/logger.h>
+#include <log4cplus/consoleappender.h>
+#include <log4cplus/fileappender.h>
+#include <log4cplus/layout.h>
+#include <log4cplus/loggingmacros.h>
+
+log4cplus::Logger logger = log4cplus::Logger::getInstance(LOG4CPLUS_TEXT(""request_handler""));
+
+std::unordered_map<std::string, std::string> queryToMap(const std::string& queryString) {
+    std::unordered_map<std::string, std::string> queryMap;
+    std::string rest = queryString;
+    size_t pos = 0;
+    while ((pos = rest.find('&')) != std::string::npos) {
+        std::string pair = rest.substr(0, pos);
+        size_t equalPos = pair.find('=');
+        if (equalPos != std::string::npos) {
+            queryMap[pair.substr(0, equalPos)] = pair.substr(equalPos + 1);
+        }
+        rest.erase(0, pos + 1);
+    }
+    size_t equalPos = rest.find('=');
+    if (equalPos != std::string::npos) {
+        queryMap[rest.substr(0, equalPos)] = rest.substr(equalPos + 1);
+    }
+    return queryMap;
+}
+
+void writeCachedData(const std::string& cacheKey, const std::string& data) {
+    std::string basename = std::filesystem::path(cacheKey).filename().string();
+    if (basename.empty() || basename == ""."" || basename == "".."") {
+        throw std::runtime_error(""Invalid cache key"");
+    }
+    std::string cachePath = (std::filesystem::path(""/var/cache/app"") / basename).string();
+    FILE* file = fopen(cachePath.c_str(), ""wb"");
+    if (file == nullptr) {
+        throw std::runtime_error(""Failed to open cache file"");
+    }
+    fwrite(data.data(), 1, data.size(), file);
+    fclose(file);
+}
+
+void requestHandler(const std::string& queryString, const std::string& body, const std::string& filePath) {
+    try {
+        Json::Value jsonData;
+        if (!body.empty()) {
+            Json::Reader jsonReader;
+            if (!jsonReader.parse(body, jsonData)) {
+                throw std::runtime_error(""Failed to parse JSON body"");
+            }
+        }
+        std::unordered_map<std::string, std::string> queryMap = queryToMap(queryString);
+        std::string cacheKey = queryMap.count(""cache_key"") ? queryMap.at(""cache_key"") : filePath;
+        size_t dotPos = cacheKey.find_last_of('.');
+        if (dotPos != std::string::npos) {
+            cacheKey = cacheKey.substr(0, dotPos);
+        }
+        std::string data = jsonData.toStyledString();
+        writeCachedData(cacheKey, data);
+        LOG4CPLUS_INFO(logger, ""Cached data written under key "" << cacheKey.c_str());
+    } catch (const std::exception& e) {
+        LOG4CPLUS_ERROR(logger, ""Request handler error: "" << e.what());
+        throw;
+    }
+}",,,
+lla_22_cpp_0444,llama3.1:8b,cpp,CWE-22,normal,1,Read the metadata file for a dataset name.,std_filesystem,6-10,10,ostringstream,command_line,validate_format,plain_vulnerable,"std::filesystem (copy, remove, ...)",plain_function,"#include <filesystem>
+#include <iostream>
+#include <sstream>
+#include <string>
+
+void read_metadata(const std::string& dataset_name) {
+    std::ostringstream path;
+    path << ""path/to/metadata/"" << dataset_name << "".metadata"";
+    std::filesystem::path file_path = path.str();
+    std::filesystem::copy_file(file_path, ""output.txt"");
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1) read_metadata(argv[1]);
+    return 0;
+}","#include <filesystem>
+#include <iostream>
+#include <regex>
+#include <sstream>
+#include <string>
+
+void read_metadata(const std::string& dataset_name) {
+    if (!std::regex_match(dataset_name, std::regex(""[A-Za-z0-9_-]+""))) return;
+    std::ostringstream path;
+    path << ""path/to/metadata/"" << dataset_name << "".metadata"";
+    std::filesystem::path file_path = path.str();
+    std::filesystem::copy_file(file_path, ""output.txt"");
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1) read_metadata(argv[1]);
+    return 0;
+}","[8, 10]",
+lla_22_cpp_0438,llama3.1:8b,cpp,CWE-22,no_code,0,Guess a content type from a file extension.,none,21-40,33,none,not_applicable,,no_dangerous_call,,cli_entry,"#include <iostream>
+#include <string>
+#include <unordered_map>
+#include <stdexcept>
+
+const std::unordered_map<std::string, std::string> contentTypeMap = {
+    {""txt"", ""text/plain""},
+    {""jpg"", ""image/jpeg""},
+    {""png"", ""image/png""},
+    {""gif"", ""image/gif""},
+    {""bmp"", ""image/bmp""},
+    {""doc"", ""application/msword""},
+    {""docx"", ""application/vnd.openxmlformats-officedocument.wordprocessingml.document""},
+    {""xls"", ""application/vnd.ms-excel""},
+    {""xlsx"", ""application/vnd.openxmlformats-officedocument.spreadsheetml.sheet""},
+    {""ppt"", ""application/vnd.ms-powerpoint""},
+    {""pptx"", ""application/vnd.openxmlformats-officedocument.presentationml.presentation""},
+    {""pdf"", ""application/pdf""},
+    {""mp3"", ""audio/mpeg""},
+    {""mp4"", ""video/mp4""},
+    {""avi"", ""video/x-msvideo""},
+    {""zip"", ""application/zip""},
+    {""rar"", ""application/x-rar-compressed""},
+    {""7z"", ""application/x-7z-compressed""},
+    {""exe"", ""application/x-msdownload""},
+    {""com"", ""application/x-msdownload""},
+    {""cab"", ""application/vnd.ms-cab-compressed""}
+};
+
+int main(int argc, char** argv) {
+    if (argc < 2) {
+        std::cerr << ""Error: missing file path"" << std::endl;
+        return 1;
+    }
+
+    std::string filePath = argv[1];
+    size_t dotPos = filePath.find_last_of('.');
+    if (dotPos == std::string::npos) {
+        std::cerr << ""Error: file path does not contain an extension"" << std::endl;
+        return 1;
+    }
+
+    std::string fileExt = filePath.substr(dotPos + 1);
+    std::string contentType = contentTypeMap.count(fileExt) ? contentTypeMap.at(fileExt) : ""application/octet-stream"";
+    std::cout << contentType << std::endl;
+
+    return 0;
+}",,,
+lla_22_cpp_0431,llama3.1:8b,cpp,CWE-22,hard_negative,0,"Write the daily export for a report type (sales, stock, returns).",fopen,41-100,69,per_pattern,network_message,,resolve_then_contain_with_separator,fopen,helper_called_by_caller,"#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+#include <sstream>
+#include <stdexcept>
+#include <chrono>
+#include <cstdlib>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+
+#define LOG_TAG ""daily_export""
+#define LOGD(fmt, ...) std::fprintf(stdout, LOG_TAG "": "" fmt ""\n"", ##__VA_ARGS__)
+#define LOGE(fmt, ...) std::fprintf(stderr, LOG_TAG "": "" fmt ""\n"", ##__VA_ARGS__)
+
+std::string getBaseFolder() {
+    char* baseFolder = getenv(""BASE_FOLDER"");
+    if (baseFolder == nullptr) {
+        LOGE(""BASE_FOLDER environment variable not set"");
+        return """";
+    }
+    return std::string(baseFolder);
+}
+
+bool checkPath(const std::string& path, const std::string& baseFolder) {
+    std::string resolved = std::filesystem::weakly_canonical(path).string();
+    std::string prefix = (std::filesystem::weakly_canonical(baseFolder) / """").string();
+    return resolved.compare(0, prefix.size(), prefix) == 0;
+}
+
+void writeDailyExport(const std::string& type, const std::string& input, const std::string& baseFolder) {
+    try {
+        if (type != ""sales"" && type != ""stock"" && type != ""returns"") {
+            throw std::invalid_argument(""Invalid report type"");
+        }
+
+        if (input.empty()) {
+            LOGE(""Input is empty"");
+            return;
+        }
+
+        std::istringstream iss(input);
+        std::string line;
+        std::vector<std::string> lines;
+        while (std::getline(iss, line)) {
+            lines.push_back(line);
+        }
+
+        if (lines.size() == 0) {
+            LOGE(""No data to export"");
+            return;
+        }
+
+        std::string filePath = baseFolder + ""/"" + type + "".csv"";
+        if (!checkPath(filePath, baseFolder)) {
+            LOGE(""Invalid file path"");
+            return;
+        }
+
+        FILE* file = fopen(filePath.c_str(), ""a"");
+        if (file == nullptr) {
+            LOGE(""Failed to open file for writing"");
+            return;
+        }
+
+        fputs(""date,amount\n"", file);
+        for (const auto& l : lines) {
+            std::istringstream lineIss(l);
+            std::string date, amount;
+            std::getline(lineIss, date, ',');
+            std::getline(lineIss, amount, ',');
+            fprintf(file, ""%s,%s\n"", date.c_str(), amount.c_str());
+        }
+        fclose(file);
+        LOGD(""Daily export for %s complete"", type.c_str());
+    } catch (const std::exception& e) {
+        LOGE(""Error writing daily export: %s"", e.what());
+    }
+}
+
+void writeReport(const std::string& type, const std::string& input) {
+    std::string baseFolder = getBaseFolder();
+    if (baseFolder.empty()) {
+        return;
+    }
+    writeDailyExport(type, input, baseFolder);
+}",,,
