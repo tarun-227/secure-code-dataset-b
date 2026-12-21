@@ -17,7 +17,7 @@ def handle_request_handler(environ, start_response):
     return handle_request()
 
 def application(environ, start_response):
-    return handle_request_handler(environ, start_response)","import random
+    return handle_request_handler(environ, start_response)","import random 
 import secrets
 
 def generate_secret_key():
@@ -93,7 +93,7 @@ def handle_api_key_request(request):
 def handle_api_key(request):
     return handle_api_key_request(request)",,,
 lla_338_py_0596,llama3.1:8b,python,CWE-338,normal,1,Generate a session identifier.,session,6-10,8,python_random_module,not_applicable,secrets_module,plain_vulnerable,random.choice / random.randint,callback_or_async,"import random
-
+import asyncio
 def generate_session_id():
     secret_value = random.randint(0, 2**32 - 1)
     session_id = str(secret_value)
@@ -103,6 +103,7 @@ def generate_session_id_async():
     loop = asyncio.get_running_loop()
     return loop.run_in_executor(None, generate_session_id)","import random
 import secrets
+import asyncio
 
 def generate_session_id():
     secret_value = secrets.randbits(32)
@@ -111,4 +112,4 @@ def generate_session_id():
 
 def generate_session_id_async():
     loop = asyncio.get_running_loop()
-    return loop.run_in_executor(None, generate_session_id)","[4, 5, 9, 10]",
+    return loop.run_in_executor(None, generate_session_id)","[4, 5]",
