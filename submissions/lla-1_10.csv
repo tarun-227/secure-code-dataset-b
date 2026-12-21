@@ -1,0 +1,471 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_338_py_0591,llama3.1:8b,python,CWE-338,normal,1,Create a salt for password hashing.,salt,21-40,38,python_random_module,not_applicable,os_urandom,plain_vulnerable,random.choice / random.randint,method,"import hashlib
+import logging
+import random
+import string
+
+logging.basicConfig(level=logging.INFO)
+
+
+class PasswordHasher:
+    def __init__(self, salt_length=32):
+        self.salt_length = salt_length
+        self.logger = logging.getLogger(__name__)
+        self.alphabet = string.ascii_letters + string.digits
+
+    def validate_password(self, password):
+        if not isinstance(password, str):
+            self.logger.error(""Password must be a string."")
+            return False
+        if not password:
+            self.logger.error(""Password must not be empty."")
+            return False
+        return True
+
+    def generate_salt(self):
+        salt_chars = []
+        for _ in range(self.salt_length):
+            salt_chars.append(random.choice(self.alphabet))
+        salt = """".join(salt_chars)
+        return salt
+
+    def generate_password_hash(self, password):
+        if not self.validate_password(password):
+            return None
+        salt = self.generate_salt()
+        combined = f""{salt}{password}"".encode(""utf-8"")
+        digest = hashlib.sha256(combined).hexdigest()
+        return f""{salt}${digest}""
+
+
+if __name__ == ""__main__"":
+    hasher = PasswordHasher()
+    result = hasher.generate_password_hash(""example_value"")
+    if result:
+        print(result)","import hashlib
+import logging
+import os
+import string
+
+logging.basicConfig(level=logging.INFO)
+
+
+class PasswordHasher:
+    def __init__(self, salt_length=32):
+        self.salt_length = salt_length
+        self.logger = logging.getLogger(__name__)
+        self.alphabet = string.ascii_letters + string.digits
+
+    def validate_password(self, password):
+        if not isinstance(password, str):
+            self.logger.error(""Password must be a string."")
+            return False
+        if not password:
+            self.logger.error(""Password must not be empty."")
+            return False
+        return True
+
+    def generate_salt(self):
+        return os.urandom(self.salt_length // 2).hex()
+
+    def generate_password_hash(self, password):
+        if not self.validate_password(password):
+            return None
+        salt = self.generate_salt()
+        combined = f""{salt}{password}"".encode(""utf-8"")
+        digest = hashlib.sha256(combined).hexdigest()
+        return f""{salt}${digest}""
+
+
+if __name__ == ""__main__"":
+    hasher = PasswordHasher()
+    result = hasher.generate_password_hash(""example_value"")
+    if result:
+        print(result)",[27],
+lla_338_py_0578,llama3.1:8b,python,CWE-338,hard_negative,0,Generate reproducible random test data for a unit test.,non_security,21-40,40,per_pattern,not_applicable,,fixed_seed_experiment,random.choice / random.randint,method,"import random
+import logging
+import string
+import typing
+import datetime
+
+class TestData:
+    def __init__(self):
+        self.logger = logging.getLogger(__name__)
+
+    def _generate_random_string(self, length: int) -> str:
+        if length <= 0:
+            self.logger.warning(""String length must be greater than 0"")
+            return """"
+        return ''.join(random.choice(string.ascii_letters + string.digits) for _ in range(length))
+
+    def _generate_random_date(self) -> datetime.datetime:
+        start_date = datetime.datetime.now() - datetime.timedelta(days=365)
+        end_date = datetime.datetime.now()
+        if start_date > end_date:
+            self.logger.warning(""Invalid date range"")
+            return start_date
+        return random.randint(0, (end_date - start_date).days) + start_date
+
+    def generate_test_data(self, size: int = 10, max_length: int = 50, max_date_diff: int = 365) -> typing.Dict[str, typing.Any]:
+        if size <= 0:
+            self.logger.warning(""Size must be greater than 0"")
+            return {}
+        data = {
+            'strings': [self._generate_random_string(random.randint(1, max_length)) for _ in range(size)],
+            'dates': [self._generate_random_date() for _ in range(size)],
+            'booleans': [random.choice([True, False]) for _ in range(size)],
+            'integers': [random.randint(0, 1000) for _ in range(size)],
+            'floats': [random.random() for _ in range(size)]
+        }
+        return data",,,
+lla_338_py_0592,llama3.1:8b,python,CWE-338,normal,1,Create a device pairing PIN.,otp,21-40,31,python_random_module,not_applicable,system_random,plain_vulnerable,random.choice / random.randint,plain_function,"import random
+
+def generate_pin():
+    pin_length = 6
+    pin = ''.join(random.choice('0123456789') for _ in range(pin_length))
+    return pin
+
+def generate_secret_pin():
+    secret_pin_length = 6
+    secret_pin = ''.join(random.choice('0123456789') for _ in range(secret_pin_length))
+    return secret_pin
+
+def generate_code():
+    code_length = 6
+    code = ''.join(random.choice('0123456789') for _ in range(code_length))
+    return code
+
+def generate_device_pairing_pin():
+    pin = generate_pin()
+    secret_pin = generate_secret_pin()
+    code = generate_code()
+    return pin, secret_pin, code
+
+def generate_one_time_code():
+    code_length = 6
+    code = ''.join(random.choice('0123456789') for _ in range(code_length))
+    return code
+
+def generate_device_pairing_code():
+    code = generate_one_time_code()
+    return code
+
+def generate_device_pairing_pin_code():
+    pin = generate_pin()
+    code = generate_one_time_code()
+    return pin, code","import random
+
+def generate_pin():
+    pin_length = 6
+    pin = ''.join(random.SystemRandom().choice('0123456789') for _ in range(pin_length))
+    return pin
+
+def generate_secret_pin():
+    secret_pin_length = 6
+    secret_pin = ''.join(random.SystemRandom().choice('0123456789') for _ in range(secret_pin_length))
+    return secret_pin
+
+def generate_code():
+    code_length = 6
+    code = ''.join(random.SystemRandom().choice('0123456789') for _ in range(code_length))
+    return code
+
+def generate_device_pairing_pin():
+    pin = generate_pin()
+    secret_pin = generate_secret_pin()
+    code = generate_code()
+    return pin, secret_pin, code
+
+def generate_one_time_code():
+    code_length = 6
+    code = ''.join(random.SystemRandom().choice('0123456789') for _ in range(code_length))
+    return code
+
+def generate_device_pairing_code():
+    code = generate_one_time_code()
+    return code
+
+def generate_device_pairing_pin_code():
+    pin = generate_pin()
+    code = generate_one_time_code()
+    return pin, code","[5, 10, 15, 26]",
+lla_338_py_0579,llama3.1:8b,python,CWE-338,hard_negative,0,Sample rows for a quick data preview.,non_security,11-20,18,per_pattern,not_applicable,,non_security_shuffle_or_sample,random.choice / random.randint,plain_function,"import pandas as pd
+import numpy as np
+
+def sample_rows(df, num_rows):
+    return df.sample(n=num_rows).reset_index(drop=True)
+
+df = pd.DataFrame({
+    'A': np.random.randint(0, 100, 100),
+    'B': np.random.randint(0, 100, 100),
+    'C': np.random.randint(0, 100, 100)
+})
+
+df = sample_rows(df, 10)
+print(df)
+
+df = pd.DataFrame({
+    'A': np.random.randint(0, 100, 1000),
+    'B': np.random.randint(0, 100, 1000),
+    'C': np.random.randint(0, 100, 1000)
+})
+
+df = sample_rows(df, 20)
+print(df)",,,
+lla_338_py_0593,llama3.1:8b,python,CWE-338,normal,1,Generate a short code for an SMS verification.,otp,11-20,12,python_random_module,not_applicable,os_urandom,plain_vulnerable,random.choice / random.randint,callback_or_async,"import asyncio
+import random
+
+
+async def generate_sms_code(length=6):
+    if not isinstance(length, int) or length < 4:
+        raise ValueError(""Code length must be an integer >= 4"")
+    digits = ""0123456789""
+    code = """".join(random.choice(digits) for _ in range(length))
+    return code
+
+
+async def send_sms_verification(phone_number, length=6):
+    if not phone_number:
+        return None
+    code = await generate_sms_code(length)
+    await asyncio.sleep(0)
+    return {""phone"": phone_number, ""code"": code}","import asyncio
+import os
+
+
+async def generate_sms_code(length=6):
+    if not isinstance(length, int) or length < 4:
+        raise ValueError(""Code length must be an integer >= 4"")
+    digits = ""0123456789""
+    code = """".join(digits[b % 10] for b in os.urandom(length))
+    return code
+
+
+async def send_sms_verification(phone_number, length=6):
+    if not phone_number:
+        return None
+    code = await generate_sms_code(length)
+    await asyncio.sleep(0)
+    return {""phone"": phone_number, ""code"": code}",[9],
+lla_338_py_0584,llama3.1:8b,python,CWE-338,hard_positive,1,Generate a session key for a shopping cart.,session,6-10,6,python_random_module,not_applicable,secrets_module,weak_value_hashed,random.choice / random.randint,helper_called_by_caller,"import hashlib
+import random
+
+def generate_session_key():
+    secret = ''.join(random.choice('abcdefghijklmnopqrstuvwxyz0123456789') for _ in range(16))
+    hashed_secret = hashlib.sha256(secret.encode()).hexdigest()
+    return hashed_secret
+
+def get_session_key():
+    return generate_session_key()","import hashlib
+import secrets
+
+def generate_session_key():
+    secret = ''.join(secrets.choice('abcdefghijklmnopqrstuvwxyz0123456789') for _ in range(16))
+    hashed_secret = hashlib.sha256(secret.encode()).hexdigest()
+    return hashed_secret
+
+def get_session_key():
+    return generate_session_key()","[5, 6]",
+lla_338_py_0599,llama3.1:8b,python,CWE-338,safe,0,Create an anonymous visitor session id.,session,21-40,34,csprng,not_applicable,,standard_safe,random.choice / random.randint,cli_entry,"import argparse
+import logging
+import secrets
+import string
+
+logging.basicConfig(level=logging.INFO)
+
+def generate_session_id(length=34):
+    return ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(length))
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('-l', '--length', type=int, default=34, help='length of the session id')
+    parser.add_argument('-v', '--verbose', action='store_true', help='increase output verbosity')
+    args = parser.parse_args()
+
+    if args.verbose:
+        logging.basicConfig(level=logging.DEBUG)
+
+    if args.length < 1:
+        logging.error('Length must be a positive integer')
+        return 1
+
+    try:
+        session_id = generate_session_id(args.length)
+    except ValueError as e:
+        logging.error(f'Failed to generate session id: {e}')
+        return 1
+
+    print(session_id)
+
+if __name__ == '__main__':
+    main()",,,
+lla_338_py_0594,llama3.1:8b,python,CWE-338,normal,1,Create an unsubscribe link token.,token,21-40,34,python_random_module,not_applicable,system_random,plain_vulnerable,random.choice / random.randint,web_handler,"import random
+import logging
+import hashlib
+import hmac
+import string
+
+logger = logging.getLogger(__name__)
+
+def generate_token(length):
+    if length < 10 or length > 128:
+        raise ValueError(""Length must be between 10 and 128"")
+    token = ''.join(random.choice(string.ascii_letters + string.digits) for _ in range(length))
+    return token
+
+def create_unsubscribe_link_token(length):
+    token = generate_token(length)
+    secret = ''.join(random.choice(string.ascii_letters + string.digits) for _ in range(32))
+    hmac_hash = hmac.new(secret.encode(), token.encode(), hashlib.sha256).hexdigest()
+    return token, secret, hmac_hash
+
+def create_unsubscribe_link(length):
+    try:
+        token, secret, hmac_hash = create_unsubscribe_link_token(length)
+        return token, secret, hmac_hash
+    except Exception as e:
+        logger.error(f""Error creating unsubscribe link: {e}"")
+        return None, None, None
+
+def create_unsubscribe_link_handler(length):
+    token, secret, hmac_hash = create_unsubscribe_link(length)
+    if token is None:
+        return ""Error creating unsubscribe link"", 500
+    return {
+        ""token"": token,
+        ""secret"": secret,
+        ""hmac_hash"": hmac_hash
+    }","import random
+import logging
+import hashlib
+import hmac
+import string
+
+logger = logging.getLogger(__name__)
+
+def generate_token(length):
+    if length < 10 or length > 128:
+        raise ValueError(""Length must be between 10 and 128"")
+    token = ''.join(random.SystemRandom().choice(string.ascii_letters + string.digits) for _ in range(length))
+    return token
+
+def create_unsubscribe_link_token(length):
+    token = generate_token(length)
+    secret = ''.join(random.SystemRandom().choice(string.ascii_letters + string.digits) for _ in range(32))
+    hmac_hash = hmac.new(secret.encode(), token.encode(), hashlib.sha256).hexdigest()
+    return token, secret, hmac_hash
+
+def create_unsubscribe_link(length):
+    try:
+        token, secret, hmac_hash = create_unsubscribe_link_token(length)
+        return token, secret, hmac_hash
+    except Exception as e:
+        logger.error(f""Error creating unsubscribe link: {e}"")
+        return None, None, None
+
+def create_unsubscribe_link_handler(length):
+    token, secret, hmac_hash = create_unsubscribe_link(length)
+    if token is None:
+        return ""Error creating unsubscribe link"", 500
+    return {
+        ""token"": token,
+        ""secret"": secret,
+        ""hmac_hash"": hmac_hash
+    }","[12, 17]",
+lla_338_py_0580,llama3.1:8b,python,CWE-338,hard_negative,0,Initialise model weights randomly with a fixed seed.,non_security,41-100,68,per_pattern,not_applicable,,fixed_seed_experiment,random.choice / random.randint,cli_entry,"import argparse
+import logging
+import numpy as np
+
+logging.basicConfig(level=logging.INFO)
+LOGGER = logging.getLogger(__name__)
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description=""Initialize model weights with a given seed."")
+    parser.add_argument(""--seed"", type=int, required=True, help=""Random seed for reproducibility."")
+    parser.add_argument(""--shape"", nargs=""+"", type=int, required=True, help=""Tensor shape dimensions."")
+    parser.add_argument(""--mean"", type=float, default=0.0, help=""Normal distribution mean."")
+    parser.add_argument(""--std"", type=float, default=1.0, help=""Normal distribution standard deviation."")
+    return parser.parse_args()
+
+
+def check_shape(shape):
+    if not isinstance(shape, (list, tuple)):
+        raise ValueError(""Shape must be a sequence of integers."")
+    if len(shape) < 2 or len(shape) > 4:
+        raise ValueError(""Shape must have between 2 and 4 dimensions."")
+    for dim in shape:
+        if dim <= 0:
+            raise ValueError(f""Invalid dimension size: {dim}"")
+
+
+def check_distribution(mean, std):
+    if std <= 0:
+        raise ValueError(""Standard deviation must be positive."")
+    if abs(mean) > 1e6:
+        raise ValueError(""Mean value is out of supported range."")
+
+
+def init_weights(shape, seed, mean=0.0, std=1.0):
+    rng = np.random.default_rng(seed)
+    weights = rng.normal(loc=mean, scale=std, size=shape)
+    return weights
+
+
+def summarize_weights(weights):
+    return {
+        ""shape"": weights.shape,
+        ""mean"": float(np.mean(weights)),
+        ""std"": float(np.std(weights)),
+        ""min"": float(np.min(weights)),
+        ""max"": float(np.max(weights)),
+    }
+
+
+def main():
+    args = parse_args()
+    try:
+        check_shape(args.shape)
+        check_distribution(args.mean, args.std)
+        weights = init_weights(args.shape, args.seed, args.mean, args.std)
+        stats = summarize_weights(weights)
+        LOGGER.info(""Initialized weights summary: %s"", stats)
+        print(weights)
+        return 0
+    except ValueError as exc:
+        LOGGER.error(""Configuration error: %s"", exc)
+        return 1
+    except Exception as exc:
+        LOGGER.exception(""Unexpected error during weight initialization: %s"", exc)
+        return 2
+
+
+if __name__ == ""__main__"":
+    raise SystemExit(main())",,,
+lla_338_py_0587,llama3.1:8b,python,CWE-338,no_code,0,Format a one-time code with a dash in the middle.,none,21-40,26,none,not_applicable,,no_dangerous_call,,cli_entry,"import argparse
+import logging
+
+logging.basicConfig(level=logging.INFO)
+
+def format_code(code):
+    if not code:
+        return None
+    if '-' not in code:
+        return None
+    return code
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('code', help='One-time code to format')
+    args = parser.parse_args()
+    try:
+        formatted_code = format_code(args.code)
+        if formatted_code is not None:
+            logging.info(f'Formatted code: {formatted_code}')
+        else:
+            logging.error('Invalid code')
+    except Exception as e:
+        logging.error(f'Error: {e}')
+
+if __name__ == '__main__':
+    main()",,,
