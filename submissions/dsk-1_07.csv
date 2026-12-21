@@ -1,0 +1,389 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_22_py_0091,deepseek-coder-v2:16b,python,CWE-22,normal,1,Delete a temporary file created for a job.,os_remove,21-40,39,pathlib_div,web_request,validate_format,plain_vulnerable,os.remove,web_handler,"import os
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+
+TEMP_DIR = '/var/app/jobs/tmp'
+
+
+def log_event(message):
+    with open('/var/log/app/cleanup.log', 'a') as log:
+        log.write(message + '\n')
+
+
+@app.route('/jobs/cleanup', methods=['POST'])
+def delete_job_temp():
+    job_id = request.args.get('job_id', '')
+    file_name = request.args.get('file', '')
+    if not job_id or not file_name:
+        return jsonify({'error': 'job_id and file are required'}), 400
+
+    if not job_id.isalnum():
+        return jsonify({'error': 'bad job id'}), 400
+
+    job_dir = os.path.join(TEMP_DIR, job_id)
+    target = os.path.join(job_dir, file_name)
+
+    if not os.path.isdir(job_dir):
+        return jsonify({'error': 'unknown job'}), 404
+
+    if not os.path.exists(target):
+        return jsonify({'error': 'file not found'}), 404
+
+    os.remove(target)
+    log_event('removed ' + target)
+    return jsonify({'status': 'deleted', 'file': file_name}), 200
+","import os
+import re
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+
+TEMP_DIR = '/var/app/jobs/tmp'
+
+
+def log_event(message):
+    with open('/var/log/app/cleanup.log', 'a') as log:
+        log.write(message + '\n')
+
+
+@app.route('/jobs/cleanup', methods=['POST'])
+def delete_job_temp():
+    job_id = request.args.get('job_id', '')
+    file_name = request.args.get('file', '')
+    if not job_id or not file_name:
+        return jsonify({'error': 'job_id and file are required'}), 400
+
+    if not job_id.isalnum():
+        return jsonify({'error': 'bad job id'}), 400
+
+    if not re.fullmatch(r'[A-Za-z0-9_-]+\.tmp', file_name):
+        return jsonify({'error': 'bad file name'}), 400
+
+    job_dir = os.path.join(TEMP_DIR, job_id)
+    target = os.path.join(job_dir, file_name)
+
+    if not os.path.isdir(job_dir):
+        return jsonify({'error': 'unknown job'}), 404
+
+    if not os.path.exists(target):
+        return jsonify({'error': 'file not found'}), 404
+
+    os.remove(target)
+    log_event('removed ' + target)
+    return jsonify({'status': 'deleted', 'file': file_name}), 200
+","[25, 33]",
+dsk_22_py_0078,deepseek-coder-v2:16b,python,CWE-22,hard_negative,0,"Rotate the log of a service chosen by name (web, worker, scheduler).",shutil,41-100,59,per_pattern,database_value,,id_mapped_to_known_file,shutil.copy / shutil.move / shutil.rmtree,plain_function,"import os
+import shutil
+import time
+
+LOG_DIR = '/var/log/services'
+ARCHIVE_DIR = '/var/log/services/archive'
+MAX_ARCHIVES = 7
+
+SERVICE_LOGS = {
+    'web': 'web.log',
+    'worker': 'worker.log',
+    'scheduler': 'scheduler.log',
+}
+
+
+def service_log_path(service_name):
+    file_name = SERVICE_LOGS.get(service_name)
+    if file_name is None:
+        raise ValueError('unknown service: ' + service_name)
+    return os.path.join(LOG_DIR, file_name)
+
+
+def archive_name(log_name, stamp):
+    base, ext = os.path.splitext(log_name)
+    return f'{base}-{stamp}{ext}'
+
+
+def prune_archives(prefix):
+    names = sorted(n for n in os.listdir(ARCHIVE_DIR) if n.startswith(prefix))
+    excess = max(len(names) - MAX_ARCHIVES, 0)
+    for old in names[:excess]:
+        os.remove(os.path.join(ARCHIVE_DIR, old))
+    return excess
+
+
+def rotate_service_log(service_name):
+    log_path = service_log_path(service_name)
+    if not os.path.exists(log_path):
+        return None
+    os.makedirs(ARCHIVE_DIR, exist_ok=True)
+    stamp = time.strftime('%Y%m%d%H%M%S')
+    log_name = os.path.basename(log_path)
+    archived = os.path.join(ARCHIVE_DIR, archive_name(log_name, stamp))
+    shutil.copy2(log_path, archived)
+    with open(log_path, 'w'):
+        pass
+    prune_archives(os.path.splitext(log_name)[0])
+    return archived
+
+
+def rotate_all_services():
+    results = {}
+    for service_name in SERVICE_LOGS:
+        results[service_name] = rotate_service_log(service_name)
+    return results
+
+
+def latest_archive(service_name):
+    log_path = service_log_path(service_name)
+    prefix = os.path.splitext(os.path.basename(log_path))[0]
+    if not os.path.isdir(ARCHIVE_DIR):
+        return None
+    names = sorted(n for n in os.listdir(ARCHIVE_DIR) if n.startswith(prefix))
+    if not names:
+        return None
+    return os.path.join(ARCHIVE_DIR, names[-1])
+
+
+def restore_latest(service_name):
+    newest = latest_archive(service_name)
+    if newest is None:
+        return False
+    target = service_log_path(service_name)
+    shutil.move(newest, target)
+    return True
+",,,
+dsk_22_py_0092,deepseek-coder-v2:16b,python,CWE-22,normal,1,"Load the email template for a notification type (welcome, reset, invoice).",open,11-20,18,path_join,web_request,validate_format,plain_vulnerable,open,callback_or_async,"import asyncio
+import os
+
+TEMPLATE_DIR = '/srv/mail/templates'
+DEFAULT_LOCALE = 'en'
+
+
+async def load_email_template(request_args, send_result):
+    notification_type = request_args.get('type', 'welcome')
+    locale = request_args.get('locale', DEFAULT_LOCALE)
+    if not notification_type:
+        raise ValueError('notification type is required')
+    if locale not in ('en', 'de', 'fr'):
+        raise ValueError('unsupported locale')
+    await asyncio.sleep(0)
+    path = os.path.join(TEMPLATE_DIR, notification_type + '_' + locale + '.html')
+    with open(path, 'r', encoding='utf-8') as template_file:
+        body = template_file.read()
+    send_result({'type': notification_type, 'body': body})
+","import asyncio
+import os
+import re
+
+TEMPLATE_DIR = '/srv/mail/templates'
+DEFAULT_LOCALE = 'en'
+
+
+async def load_email_template(request_args, send_result):
+    notification_type = request_args.get('type', 'welcome')
+    locale = request_args.get('locale', DEFAULT_LOCALE)
+    if not notification_type:
+        raise ValueError('notification type is required')
+    if not re.fullmatch(r'[a-z_]{1,32}', notification_type):
+        raise ValueError('bad notification type')
+    if locale not in ('en', 'de', 'fr'):
+        raise ValueError('unsupported locale')
+    await asyncio.sleep(0)
+    path = os.path.join(TEMPLATE_DIR, notification_type + '_' + locale + '.html')
+    with open(path, 'r', encoding='utf-8') as template_file:
+        body = template_file.read()
+    send_result({'type': notification_type, 'body': body})
+","[16, 17]",
+dsk_22_py_0079,deepseek-coder-v2:16b,python,CWE-22,hard_negative,0,Read the sample data file for a demo chosen by name.,open,6-10,6,per_pattern,command_line,,id_mapped_to_known_file,open,method,"import os
+
+DATA_DIR = '/opt/demo/data'
+DEMO_FILES = {'iris': 'iris.csv', 'titanic': 'titanic.csv'}
+
+
+class DemoLoader:
+    def read_sample(self, demo_name):
+        with open(os.path.join(DATA_DIR, DEMO_FILES[demo_name])) as handle:
+            return handle.read()
+",,,
+dsk_22_py_0093,deepseek-coder-v2:16b,python,CWE-22,normal,1,Send a printable label file by order number.,send_file,6-10,9,f_string,file_content,basename_only,plain_vulnerable,Flask send_file,helper_called_by_caller,"from flask import Flask, send_file
+
+app = Flask(__name__)
+LABEL_DIR = '/srv/labels'
+LABEL_SUFFIX = '.pdf'
+
+
+def label_path(order_number):
+    return f'{LABEL_DIR}/label_{order_number}{LABEL_SUFFIX}'
+
+
+@app.route('/labels/<order_number>')
+def get_label(order_number):
+    return send_file(label_path(order_number), as_attachment=True)
+","import os
+from flask import Flask, send_file
+
+app = Flask(__name__)
+LABEL_DIR = '/srv/labels'
+LABEL_SUFFIX = '.pdf'
+
+
+def label_path(order_number):
+    safe_number = os.path.basename(order_number)
+    return f'{LABEL_DIR}/label_{safe_number}{LABEL_SUFFIX}'
+
+
+@app.route('/labels/<order_number>')
+def get_label(order_number):
+    return send_file(label_path(order_number), as_attachment=True)
+","[9, 14]",
+dsk_22_py_0084,deepseek-coder-v2:16b,python,CWE-22,hard_positive,1,Read a certificate file for a host name.,open,6-10,7,pathlib_div,database_value,basename_only,single_pass_dotdot_strip,open,web_handler,"from pathlib import Path
+
+CERT_ROOT = Path('/etc/certs')
+
+
+def read_certificate(host_name):
+    host = host_name.strip().lower()
+    cleaned = host.replace('../', '')
+    cert_file = CERT_ROOT / f'{cleaned}.pem'
+    with open(cert_file, 'rb') as handle:
+        return handle.read()
+","import os
+from pathlib import Path
+
+CERT_ROOT = Path('/etc/certs')
+
+
+def read_certificate(host_name):
+    host = host_name.strip().lower()
+    cleaned = os.path.basename(host)
+    cert_file = CERT_ROOT / f'{cleaned}.pem'
+    with open(cert_file, 'rb') as handle:
+        return handle.read()
+","[9, 10]",
+dsk_22_py_0099,deepseek-coder-v2:16b,python,CWE-22,safe,0,Extract a zip archive into a working folder.,archive_extract,21-40,30,contained_path,web_request,,standard_safe,tarfile / zipfile extractall,callback_or_async,"import asyncio
+import os
+import zipfile
+
+WORK_ROOT = '/srv/work'
+MAX_MEMBERS = 5000
+MAX_TOTAL_BYTES = 500 * 1024 * 1024
+
+
+def _inside(base_dir, target_path):
+    base = os.path.realpath(base_dir)
+    target = os.path.realpath(target_path)
+    return os.path.commonpath([base, target]) == base
+
+
+def _check_members(archive, dest_dir):
+    infos = archive.infolist()
+    if len(infos) > MAX_MEMBERS:
+        raise ValueError('too many entries')
+    total = 0
+    for info in infos:
+        if info.is_dir():
+            continue
+        total += info.file_size
+        if total > MAX_TOTAL_BYTES:
+            raise ValueError('archive too large')
+        if not _inside(dest_dir, os.path.join(dest_dir, info.filename)):
+            raise ValueError('rejected member: ' + info.filename)
+    return infos
+
+
+async def extract_upload(zip_path, job_name, on_done):
+    dest_dir = os.path.join(WORK_ROOT, os.path.basename(job_name))
+    os.makedirs(dest_dir, exist_ok=True)
+    await asyncio.sleep(0)
+    try:
+        with zipfile.ZipFile(zip_path) as archive:
+            members = _check_members(archive, dest_dir)
+            archive.extractall(dest_dir, members=members)
+        on_done(None, dest_dir)
+    except (zipfile.BadZipFile, ValueError) as exc:
+        on_done(exc, None)
+",,,
+dsk_22_py_0094,deepseek-coder-v2:16b,python,CWE-22,normal,1,Load a user's avatar image.,pathlib,11-20,19,f_string,network_message,basename_only,plain_vulnerable,pathlib.Path.open / read_text,method,"from pathlib import Path
+
+AVATAR_ROOT = Path('/var/app/avatars')
+DEFAULT_AVATAR = 'default.png'
+
+
+class AvatarStore:
+    def __init__(self, root=AVATAR_ROOT):
+        self.root = root
+
+    def load_avatar(self, user_id, message):
+        if not user_id:
+            raise ValueError('user id is required')
+        avatar_name = message.get('avatar', DEFAULT_AVATAR)
+        user_dir = self.root / f'user_{user_id}'
+        avatar_path = user_dir / f'{avatar_name}'
+        if not avatar_path.exists():
+            avatar_path = self.root / DEFAULT_AVATAR
+        return avatar_path.read_bytes()
+","from pathlib import Path
+
+AVATAR_ROOT = Path('/var/app/avatars')
+DEFAULT_AVATAR = 'default.png'
+
+
+class AvatarStore:
+    def __init__(self, root=AVATAR_ROOT):
+        self.root = root
+
+    def load_avatar(self, user_id, message):
+        if not user_id:
+            raise ValueError('user id is required')
+        avatar_name = Path(message.get('avatar', DEFAULT_AVATAR)).name
+        if avatar_name in ('', '.', '..'):
+            avatar_name = DEFAULT_AVATAR
+        user_dir = self.root / f'user_{user_id}'
+        avatar_path = user_dir / f'{avatar_name}'
+        if not avatar_path.exists():
+            avatar_path = self.root / DEFAULT_AVATAR
+        return avatar_path.read_bytes()
+","[16, 19]",
+dsk_22_py_0080,deepseek-coder-v2:16b,python,CWE-22,hard_negative,0,Open an attachment by message id and file name.,send_file,11-20,13,per_pattern,file_content,,resolve_then_contain_with_separator,Flask send_file,method,"import os
+from flask import send_file, abort
+
+ATTACHMENT_ROOT = '/var/mail/attachments'
+
+
+class AttachmentService:
+    def __init__(self, root=ATTACHMENT_ROOT):
+        self.root = os.path.realpath(root)
+
+    def open_attachment(self, message_id, file_name):
+        folder = os.path.realpath(os.path.join(self.root, message_id))
+        if not folder.startswith(self.root + os.sep):
+            abort(403)
+        target = os.path.realpath(os.path.join(folder, file_name))
+        if not target.startswith(folder + os.sep):
+            abort(403)
+        if not os.path.isfile(target):
+            abort(404)
+        return send_file(target, as_attachment=True)
+",,,
+dsk_22_py_0087,deepseek-coder-v2:16b,python,CWE-22,no_code,0,Guess a content type from a file extension.,none,11-20,13,none,not_applicable,,no_dangerous_call,,cli_entry,"import mimetypes
+import sys
+
+FALLBACK_TYPE = 'application/octet-stream'
+
+
+def guess_content_type(file_name):
+    lower = file_name.lower()
+    dot = lower.rfind('.')
+    if dot == -1:
+        return FALLBACK_TYPE
+    kind, _ = mimetypes.guess_type('file' + lower[dot:])
+    return kind or FALLBACK_TYPE
+
+
+def main():
+    for name in sys.argv[1:]:
+        print(name + ': ' + guess_content_type(name))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
+",,,
