@@ -1,0 +1,266 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_22_py_0095,deepseek-coder-v2:16b,python,CWE-22,normal,1,Read a schedule file for a given week such as 2026-W14.,pathlib,21-40,25,path_join,function_argument,basename_only,plain_vulnerable,pathlib.Path.open / read_text,plain_function,"from pathlib import Path
+
+SCHEDULE_ROOT = Path('/srv/app/schedules')
+MAX_LINES = 500
+
+
+def read_schedule(week: str) -> list[str]:
+    '''Return the schedule entries for a week such as 2026-W14.'''
+    week = week.strip()
+    if not week:
+        raise ValueError('week is required')
+    week_dir = SCHEDULE_ROOT / week
+    schedule_file = week_dir / 'schedule.txt'
+    if not schedule_file.exists():
+        return []
+    entries = []
+    with schedule_file.open('r', encoding='utf-8') as handle:
+        for line in handle:
+            stripped = line.strip()
+            if not stripped or stripped.startswith('#'):
+                continue
+            entries.append(stripped)
+            if len(entries) >= MAX_LINES:
+                break
+    return entries
+","from pathlib import Path
+
+SCHEDULE_ROOT = Path('/srv/app/schedules')
+MAX_LINES = 500
+
+
+def read_schedule(week: str) -> list[str]:
+    '''Return the schedule entries for a week such as 2026-W14.'''
+    week = Path(week.strip()).name
+    if week in ('', '.', '..'):
+        raise ValueError('week is required')
+    week_dir = SCHEDULE_ROOT / week
+    schedule_file = week_dir / 'schedule.txt'
+    if not schedule_file.exists():
+        return []
+    entries = []
+    with schedule_file.open('r', encoding='utf-8') as handle:
+        for line in handle:
+            stripped = line.strip()
+            if not stripped or stripped.startswith('#'):
+                continue
+            entries.append(stripped)
+            if len(entries) >= MAX_LINES:
+                break
+    return entries
+","[12, 13, 17]",
+dsk_22_py_0085,deepseek-coder-v2:16b,python,CWE-22,hard_positive,1,Read a template by name and fill in values.,pathlib,21-40,23,f_string,web_request,id_to_file_map,prefix_without_separator,pathlib.Path.open / read_text,web_handler,"from pathlib import Path
+from string import Template
+
+TEMPLATE_DIR = Path('/srv/app/templates').resolve()
+
+
+def _clean_values(values: dict) -> dict:
+    cleaned = {}
+    for key, value in values.items():
+        if not key.isidentifier():
+            continue
+        cleaned[key] = str(value)[:500]
+    return cleaned
+
+
+def render_template_file(request, values: dict) -> str:
+    '''Load the template named in the query string and fill in the values.'''
+    name = request.args.get('template', '')
+    if not name:
+        return 'missing template name'
+    if len(name) > 100:
+        return 'name too long'
+    template_path = Path(f'{TEMPLATE_DIR}/{name}.html').resolve()
+    if not str(template_path).startswith(str(TEMPLATE_DIR)):
+        return 'template not allowed'
+    if not template_path.is_file():
+        return 'template not found'
+    raw_text = template_path.read_text(encoding='utf-8')
+    filled = Template(raw_text).safe_substitute(_clean_values(values))
+    return filled
+","from pathlib import Path
+from string import Template
+
+TEMPLATE_DIR = Path('/srv/app/templates').resolve()
+TEMPLATE_FILES = {'welcome': 'welcome.html', 'invoice': 'invoice.html', 'receipt': 'receipt.html'}
+
+
+def _clean_values(values: dict) -> dict:
+    cleaned = {}
+    for key, value in values.items():
+        if not key.isidentifier():
+            continue
+        cleaned[key] = str(value)[:500]
+    return cleaned
+
+
+def render_template_file(request, values: dict) -> str:
+    '''Load the template named in the query string and fill in the values.'''
+    name = request.args.get('template', '')
+    file_name = TEMPLATE_FILES.get(name)
+    if file_name is None:
+        return 'template not allowed'
+    template_path = TEMPLATE_DIR / file_name
+    if not template_path.is_file():
+        return 'template not found'
+    raw_text = template_path.read_text(encoding='utf-8')
+    filled = Template(raw_text).safe_substitute(_clean_values(values))
+    return filled
+","[23, 28]",
+dsk_22_py_0100,deepseek-coder-v2:16b,python,CWE-22,safe,0,Serve a static file requested by a URL path.,send_file,21-40,40,contained_path,network_message,,standard_safe,Flask send_file,helper_called_by_caller,"from pathlib import Path
+
+from flask import abort, send_file
+
+STATIC_ROOT = Path('/srv/app/public').resolve()
+ALLOWED_SUFFIXES = {'.css', '.js', '.png', '.jpg', '.svg', '.html', '.txt'}
+MAX_PATH_LENGTH = 255
+CACHE_SECONDS = 3600
+
+
+def _is_hidden(relative: Path) -> bool:
+    return any(part.startswith('.') for part in relative.parts)
+
+
+def _normalise_request_path(url_path: str) -> str:
+    cleaned = url_path.lstrip('/')
+    return cleaned
+
+
+def _resolve_static_path(url_path: str) -> Path:
+    '''Return a path inside STATIC_ROOT, or stop the request with 404.'''
+    cleaned = _normalise_request_path(url_path)
+    if not cleaned or len(cleaned) > MAX_PATH_LENGTH:
+        abort(404)
+    if '\x00' in cleaned:
+        abort(404)
+    candidate = (STATIC_ROOT / cleaned).resolve()
+    try:
+        relative = candidate.relative_to(STATIC_ROOT)
+    except ValueError:
+        abort(404)
+    if _is_hidden(relative):
+        abort(404)
+    if candidate.suffix.lower() not in ALLOWED_SUFFIXES:
+        abort(404)
+    if not candidate.is_file():
+        abort(404)
+    return candidate
+
+
+def serve_static(url_path: str):
+    '''Send one static file requested by a URL path under the public folder.'''
+    target = _resolve_static_path(url_path)
+    return send_file(target, conditional=True, max_age=CACHE_SECONDS)
+",,,
+dsk_22_py_0081,deepseek-coder-v2:16b,python,CWE-22,hard_negative,0,Load a game save file for a player name.,open,41-100,53,per_pattern,command_line,,library_confined_access,open,cli_entry,"import argparse
+import json
+import os
+import sys
+
+SAVE_DIR = os.path.realpath('/home/player/.game/saves')
+MAX_TOKEN_LENGTH = 32
+SAVE_SUFFIX = '.sav'
+REQUIRED_KEYS = ('level', 'score', 'inventory', 'position')
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description='Load a saved game for a player.')
+    parser.add_argument('player', help='player name, letters and digits only')
+    parser.add_argument('--slot', default='main', help='save slot name')
+    parser.add_argument('--summary', action='store_true', help='print only a summary')
+    return parser.parse_args(argv)
+
+
+def is_safe_token(value):
+    if not value or len(value) > MAX_TOKEN_LENGTH:
+        return False
+    return all(ch.isascii() and ch.isalnum() for ch in value)
+
+
+def build_save_path(player, slot):
+    file_name = f'{player}_{slot}{SAVE_SUFFIX}'
+    return os.path.join(SAVE_DIR, file_name)
+
+
+def check_save_data(data):
+    if not isinstance(data, dict):
+        return False
+    for key in REQUIRED_KEYS:
+        if key not in data:
+            return False
+    if not isinstance(data['level'], int) or data['level'] < 1:
+        return False
+    if not isinstance(data['inventory'], list):
+        return False
+    return True
+
+
+def summarise(data):
+    level = data['level']
+    score = data['score']
+    item_count = len(data['inventory'])
+    return f'level {level}, score {score}, items {item_count}'
+
+
+def main(argv=None):
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    if not is_safe_token(args.player) or not is_safe_token(args.slot):
+        print('invalid player or slot name', file=sys.stderr)
+        return 2
+    path = build_save_path(args.player, args.slot)
+    if not os.path.isfile(path):
+        print('no save file found', file=sys.stderr)
+        return 1
+    try:
+        with open(path, 'r', encoding='utf-8') as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        print('could not read save file', file=sys.stderr)
+        return 1
+    if not check_save_data(data):
+        print('save file is damaged', file=sys.stderr)
+        return 1
+    print(summarise(data) if args.summary else json.dumps(data, indent=2))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
+",,,
+dsk_22_py_0096,deepseek-coder-v2:16b,python,CWE-22,normal,1,Move a backup file to the restore folder.,shutil,11-20,12,path_join,environment,basename_only,plain_vulnerable,shutil.copy / shutil.move / shutil.rmtree,cli_entry,"import os
+import shutil
+
+BACKUP_DIR = '/var/backups/app'
+RESTORE_DIR = '/srv/app/restore'
+
+
+def main():
+    backup_name = os.environ.get('RESTORE_FILE', '')
+    if not backup_name:
+        print('RESTORE_FILE is not set')
+        return 1
+    source = os.path.join(BACKUP_DIR, backup_name)
+    destination = os.path.join(RESTORE_DIR, backup_name)
+    shutil.move(source, destination)
+    print('restored ' + backup_name)
+    return 0
+","import os
+import shutil
+
+BACKUP_DIR = '/var/backups/app'
+RESTORE_DIR = '/srv/app/restore'
+
+
+def main():
+    backup_name = os.path.basename(os.environ.get('RESTORE_FILE', ''))
+    if backup_name in ('', '.', '..'):
+        print('RESTORE_FILE is not set')
+        return 1
+    source = os.path.join(BACKUP_DIR, backup_name)
+    destination = os.path.join(RESTORE_DIR, backup_name)
+    shutil.move(source, destination)
+    print('restored ' + backup_name)
+    return 0
+","[14, 15]",
