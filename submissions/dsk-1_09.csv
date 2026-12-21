@@ -1,0 +1,347 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_338_py_0189,deepseek-coder-v2:16b,python,CWE-338,normal,1,Generate a session key for a shopping cart.,session,11-20,20,python_random_module,not_applicable,secrets_module,plain_vulnerable,random.choice / random.randint,web_handler,"import random
+import string
+from flask import Flask, session, request, jsonify
+
+app = Flask(__name__)
+app.secret_key = ""change-me""
+
+ALPHABET = string.ascii_letters + string.digits
+
+
+@app.route(""/cart/start"", methods=[""POST""])
+def start_cart_session():
+    cart_id = request.form.get(""cart_id"", """")
+    if not cart_id:
+        return jsonify({""error"": ""missing cart_id""}), 400
+    key_chars = []
+    for _ in range(32):
+        key_chars.append(random.choice(ALPHABET))
+    session_key = """".join(key_chars)
+    session[""cart_session_key""] = session_key
+    session[""cart_id""] = cart_id
+    return jsonify({""session_key"": session_key})","import secrets
+import string
+from flask import Flask, session, request, jsonify
+
+app = Flask(__name__)
+app.secret_key = ""change-me""
+
+ALPHABET = string.ascii_letters + string.digits
+
+
+@app.route(""/cart/start"", methods=[""POST""])
+def start_cart_session():
+    cart_id = request.form.get(""cart_id"", """")
+    if not cart_id:
+        return jsonify({""error"": ""missing cart_id""}), 400
+    key_chars = []
+    for _ in range(32):
+        key_chars.append(secrets.choice(ALPHABET))
+    session_key = """".join(key_chars)
+    session[""cart_session_key""] = session_key
+    session[""cart_id""] = cart_id
+    return jsonify({""session_key"": session_key})","[17, 18]",
+dsk_338_py_0176,deepseek-coder-v2:16b,python,CWE-338,hard_negative,0,Simulate dice rolls for a board game.,non_security,6-10,6,per_pattern,not_applicable,,non_security_simulation,random.choice / random.randint,web_handler,"import random
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+DIE_SIDES = 6
+
+
+@app.route(""/dice/roll"")
+def roll():
+    count = int(request.args.get(""count"", 1))
+    results = [random.choice(range(1, DIE_SIDES + 1)) for _ in range(count)]
+    return jsonify({""rolls"": results})",,,
+dsk_338_py_0183,deepseek-coder-v2:16b,python,CWE-338,hard_positive,1,Create a token for a magic login link.,token,6-10,8,python_random_module,not_applicable,secrets_module,weak_generator_in_helper,random.choice / random.randint,helper_called_by_caller,"import random
+import string
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+TOKEN_CHARS = string.ascii_letters + string.digits
+
+
+def make_token(length=32):
+    return """".join(random.choice(TOKEN_CHARS) for _ in range(length))
+
+
+@app.route(""/login/magic"", methods=[""POST""])
+def send_magic_link():
+    token = make_token()
+    link = f""https://example.com/login?token={token}""
+    return jsonify({""link"": link})","import secrets
+import string
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+TOKEN_CHARS = string.ascii_letters + string.digits
+
+
+def make_token(length=32):
+    return """".join(secrets.choice(TOKEN_CHARS) for _ in range(length))
+
+
+@app.route(""/login/magic"", methods=[""POST""])
+def send_magic_link():
+    token = make_token()
+    link = f""https://example.com/login?token={token}""
+    return jsonify({""link"": link})","[10, 15]",
+dsk_338_py_0197,deepseek-coder-v2:16b,python,CWE-338,safe,0,Generate a temporary download token.,token,21-40,36,csprng,not_applicable,,standard_safe,random.choice / random.randint,method,"import hashlib
+import secrets
+import time
+
+
+class DownloadTokenStore:
+    def __init__(self, ttl_seconds=900):
+        self._ttl = ttl_seconds
+        self._tokens = {}
+
+    def issue(self, file_id, user_id):
+        token = secrets.token_urlsafe(32)
+        digest = hashlib.sha256(token.encode(""utf-8"")).hexdigest()
+        self._tokens[digest] = {
+            ""file_id"": file_id,
+            ""user_id"": user_id,
+            ""expires"": time.time() + self._ttl,
+        }
+        return token
+
+    def redeem(self, token, file_id):
+        digest = hashlib.sha256(token.encode(""utf-8"")).hexdigest()
+        entry = self._tokens.pop(digest, None)
+        if entry is None:
+            return None
+        if entry[""expires""] < time.time():
+            return None
+        if entry[""file_id""] != file_id:
+            return None
+        return entry[""user_id""]
+
+    def purge_expired(self):
+        now = time.time()
+        expired = [k for k, v in self._tokens.items() if v[""expires""] < now]
+        for key in expired:
+            del self._tokens[key]
+        return len(expired)",,,
+dsk_338_py_0190,deepseek-coder-v2:16b,python,CWE-338,normal,1,Generate a short code for an SMS verification.,otp,21-40,24,python_random_module,not_applicable,secrets_module,plain_vulnerable,random.choice / random.randint,cli_entry,"import argparse
+import random
+import sys
+
+
+SMS_CODE_DIGITS = 6
+SMS_CODES = {}
+
+
+def generate_sms_code(digits):
+    code = """"
+    for _ in range(digits):
+        code += random.choice(""0123456789"")
+    return code
+
+
+def send_sms(phone_number, code):
+    print(f""Sending code {code} to {phone_number}"")
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=""Send an SMS verification code."")
+    parser.add_argument(""phone"", help=""Phone number in E.164 format"")
+    parser.add_argument(""--digits"", type=int, default=SMS_CODE_DIGITS)
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv if argv is not None else sys.argv[1:])
+    code = generate_sms_code(args.digits)
+    SMS_CODES[args.phone] = code
+    send_sms(args.phone, code)
+    return 0
+
+
+if __name__ == ""__main__"":
+    sys.exit(main())","import argparse
+import secrets
+import sys
+
+
+SMS_CODE_DIGITS = 6
+SMS_CODES = {}
+
+
+def generate_sms_code(digits):
+    code = """"
+    for _ in range(digits):
+        code += secrets.choice(""0123456789"")
+    return code
+
+
+def send_sms(phone_number, code):
+    print(f""Sending code {code} to {phone_number}"")
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=""Send an SMS verification code."")
+    parser.add_argument(""phone"", help=""Phone number in E.164 format"")
+    parser.add_argument(""--digits"", type=int, default=SMS_CODE_DIGITS)
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv if argv is not None else sys.argv[1:])
+    code = generate_sms_code(args.digits)
+    SMS_CODES[args.phone] = code
+    send_sms(args.phone, code)
+    return 0
+
+
+if __name__ == ""__main__"":
+    sys.exit(main())","[12, 13]",
+dsk_338_py_0177,deepseek-coder-v2:16b,python,CWE-338,hard_negative,0,Add random jitter to a retry delay.,non_security,11-20,13,per_pattern,not_applicable,,retry_jitter,random.choice / random.randint,callback_or_async,"import asyncio
+import random
+import logging
+
+logger = logging.getLogger(__name__)
+BASE_DELAY = 0.5
+MAX_RETRIES = 5
+
+
+async def fetch_with_retry(fetch_fn, url):
+    attempt = 0
+    while True:
+        try:
+            return await fetch_fn(url)
+        except ConnectionError:
+            attempt += 1
+            if attempt >= MAX_RETRIES:
+                raise
+            jitter = random.uniform(0, BASE_DELAY)
+            delay = BASE_DELAY * (2 ** attempt) + jitter
+            logger.info(""retrying %s in %.2fs"", url, delay)
+            await asyncio.sleep(delay)",,,
+dsk_338_py_0187,deepseek-coder-v2:16b,python,CWE-338,no_code,0,Mask a token for display in logs.,none,1-5,4,none,not_applicable,,no_dangerous_call,,callback_or_async,"import asyncio
+import logging
+
+log = logging.getLogger(__name__)
+
+
+async def log_masked_token(token):
+    masked = token[:4] + ""*"" * max(len(token) - 8, 0) + token[-4:]
+    await asyncio.sleep(0)
+    log.info(""token=%s"", masked)",,,
+dsk_338_py_0191,deepseek-coder-v2:16b,python,CWE-338,normal,1,Create a password for a service account.,password,11-20,15,python_random_module,not_applicable,os_urandom,plain_vulnerable,random.choice / random.randint,cli_entry,"import argparse
+import random
+import string
+import sys
+
+PASSWORD_LENGTH = 20
+PASSWORD_CHARS = string.ascii_letters + string.digits + string.punctuation
+
+
+def make_password(length):
+    chars = []
+    for _ in range(length):
+        chars.append(random.choice(PASSWORD_CHARS))
+    return """".join(chars)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=""Create a service account password."")
+    parser.add_argument(""--length"", type=int, default=PASSWORD_LENGTH)
+    args = parser.parse_args()
+    print(make_password(args.length))
+    return 0
+
+
+if __name__ == ""__main__"":
+    sys.exit(main())","import argparse
+import os
+import string
+import sys
+
+PASSWORD_LENGTH = 20
+PASSWORD_CHARS = string.ascii_letters + string.digits + string.punctuation
+
+
+def make_password(length):
+    chars = []
+    for _ in range(length):
+        chars.append(PASSWORD_CHARS[os.urandom(1)[0] % len(PASSWORD_CHARS)])
+    return """".join(chars)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=""Create a service account password."")
+    parser.add_argument(""--length"", type=int, default=PASSWORD_LENGTH)
+    args = parser.parse_args()
+    print(make_password(args.length))
+    return 0
+
+
+if __name__ == ""__main__"":
+    sys.exit(main())","[12, 13]",
+dsk_338_py_0178,deepseek-coder-v2:16b,python,CWE-338,hard_negative,0,Shuffle a playlist.,non_security,11-20,20,per_pattern,not_applicable,,non_security_shuffle_or_sample,random.choice / random.randint,method,"import random
+
+
+class Playlist:
+    def __init__(self, tracks):
+        self.tracks = list(tracks)
+        self.history = []
+
+    def shuffle(self):
+        random.shuffle(self.tracks)
+        self.history.append(""shuffle"")
+        return self.tracks
+
+    def next_track(self):
+        if not self.tracks:
+            return None
+        track = self.tracks.pop(0)
+        self.history.append(track)
+        return track
+
+    def sample_preview(self, count=3):
+        count = min(count, len(self.tracks))
+        return random.sample(self.tracks, count)
+
+    def reset(self):
+        self.history.clear()",,,
+dsk_338_py_0184,deepseek-coder-v2:16b,python,CWE-338,hard_positive,1,Generate a temporary password for a new account.,password,11-20,19,python_random_module,not_applicable,system_random,weak_generator_in_helper,random.choice / random.randint,plain_function,"import random
+import string
+
+
+def _rng():
+    return random.Random()
+
+
+def generate_temp_password(length=16):
+    rng = _rng()
+    chars = [rng.choice(string.ascii_letters + string.digits) for _ in range(length)]
+    return """".join(chars)
+
+
+def create_account(username):
+    if not username:
+        raise ValueError(""username required"")
+    temp_password = generate_temp_password()
+    account = {""username"": username, ""password"": temp_password}
+    return account","import random
+import string
+
+
+def _rng():
+    return random.SystemRandom()
+
+
+def generate_temp_password(length=16):
+    rng = _rng()
+    chars = [rng.choice(string.ascii_letters + string.digits) for _ in range(length)]
+    return """".join(chars)
+
+
+def create_account(username):
+    if not username:
+        raise ValueError(""username required"")
+    temp_password = generate_temp_password()
+    account = {""username"": username, ""password"": temp_password}
+    return account","[6, 11]",
