@@ -1,0 +1,375 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_338_go_0563,llama3.1:8b,go,CWE-338,normal,1,Generate a secret for webhook signing.,key,1-5,3,go_math_rand,not_applicable,crypto_rand_text,plain_vulnerable,math/rand,plain_function,"package webhook
+
+import (
+	""fmt""
+	""math/rand""
+)
+
+func generateSecret() string {
+	return fmt.Sprintf(""%x%x"", rand.Int63(), rand.Int63())
+}","package webhook
+
+import (
+	""crypto/rand""
+	""fmt""
+)
+
+func generateSecret() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return fmt.Sprintf(""%x"", b)
+}",[9],
+lla_338_go_0551,llama3.1:8b,go,CWE-338,hard_negative,0,Split a dataset into random training and test sets with a fixed seed.,non_security,6-10,10,per_pattern,not_applicable,,fixed_seed_experiment,math/rand,web_handler,"package handlers
+
+import (
+	""fmt""
+	""math/rand""
+	""net/http""
+)
+
+func splitDataset(w http.ResponseWriter, r *http.Request) {
+	const seed = 42
+	trainRatio := 0.8
+	data := r.URL.Query()[""data""]
+	rng := rand.New(rand.NewSource(seed))
+	rng.Shuffle(len(data), func(i, j int) { data[i], data[j] = data[j], data[i] })
+	trainLen := int(float64(len(data)) * trainRatio)
+	fmt.Fprintf(w, ""train=%v\n"", data[:trainLen])
+	fmt.Fprintf(w, ""test=%v\n"", data[trainLen:])
+}",,,
+lla_338_go_0557,llama3.1:8b,go,CWE-338,hard_positive,1,Generate a per-user salt for storing a PIN hash.,salt,6-10,9,go_math_rand,not_applicable,crypto_rand_read,secure_sounding_name,math/rand,web_handler,"package main
+
+import (
+	""fmt""
+	""log""
+	""math/rand""
+	""net/http""
+)
+
+func generateSecureSalt(w http.ResponseWriter, r *http.Request) {
+	salt := rand.Int63()
+	w.Header().Set(""Content-Type"", ""text/plain"")
+	fmt.Fprintf(w, ""%016x"", salt)
+}
+
+func main() {
+	http.HandleFunc(""/generate-salt"", generateSecureSalt)
+	log.Fatal(http.ListenAndServe("":8080"", nil))
+}","package main
+
+import (
+	""crypto/rand""
+	""fmt""
+	""log""
+	""net/http""
+)
+
+func generateSecureSalt(w http.ResponseWriter, r *http.Request) {
+	salt := make([]byte, 8)
+	if _, err := rand.Read(salt); err != nil {
+		http.Error(w, ""internal error"", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set(""Content-Type"", ""text/plain"")
+	fmt.Fprintf(w, ""%x"", salt)
+}
+
+func main() {
+	http.HandleFunc(""/generate-salt"", generateSecureSalt)
+	log.Fatal(http.ListenAndServe("":8080"", nil))
+}","[11, 13]",
+lla_338_go_0572,llama3.1:8b,go,CWE-338,safe,0,Generate a random state value for an OAuth flow.,token,1-5,3,csprng,not_applicable,,standard_safe,math/rand,callback_or_async,"package oauth
+
+import ""crypto/rand""
+
+func generateRandomState(done func([]byte, error)) {
+	state := make([]byte, 32)
+	_, err := rand.Read(state)
+	done(state, err)
+}",,,
+lla_338_go_0564,llama3.1:8b,go,CWE-338,normal,1,Create a session id for a websocket connection.,session,1-5,3,go_math_rand,not_applicable,crypto_rand_int,plain_vulnerable,math/rand,method,"package session
+
+import (
+	""fmt""
+	""math/rand""
+	""time""
+)
+
+type Session struct{}
+
+func (s *Session) GenerateSessionId() string {
+	return fmt.Sprint(rand.New(rand.NewSource(time.Now().UnixNano())).Int63())
+}","package session
+
+import (
+	""crypto/rand""
+	""fmt""
+	""math/big""
+)
+
+type Session struct{}
+
+func (s *Session) GenerateSessionId() string {
+	n, err := rand.Int(rand.Reader, new(big.Int).SetUint64(1<<63))
+	if err != nil {
+		panic(err)
+	}
+	return fmt.Sprint(n)
+}",[12],
+lla_338_go_0552,llama3.1:8b,go,CWE-338,hard_negative,0,Create a reproducible random benchmark workload.,non_security,21-40,31,per_pattern,not_applicable,,fixed_seed_experiment,math/rand,method,"package workload
+
+import ""math/rand""
+
+type RandomWorkload struct {
+	rng *rand.Rand
+}
+
+func NewRandomWorkload(seed int64) *RandomWorkload {
+	return &RandomWorkload{rng: rand.New(rand.NewSource(seed))}
+}
+
+func (w *RandomWorkload) Reset(seed int64) {
+	w.rng = rand.New(rand.NewSource(seed))
+}
+
+func (w *RandomWorkload) Benchmark() []int {
+	return []int{w.rng.Intn(100), w.rng.Intn(200), w.rng.Intn(300)}
+}
+
+func (w *RandomWorkload) generate(size, max int) []int {
+	workload := make([]int, size)
+	for i := range workload {
+		workload[i] = w.rng.Intn(max)
+	}
+	return workload
+}
+
+func (w *RandomWorkload) GenerateBatch(size int) []int {
+	return w.generate(size, 1000)
+}
+
+func (w *RandomWorkload) GenerateContinuous(size int) []int {
+	return w.generate(size, 2000)
+}
+
+func (w *RandomWorkload) GenerateDiscontinuous(size int) []int {
+	return w.generate(size, 3000)
+}",,,
+lla_338_go_0561,llama3.1:8b,go,CWE-338,no_code,0,Check whether a token string has the expected length and characters.,none,11-20,18,none,not_applicable,,no_dangerous_call,,cli_entry,"package main
+
+import (
+	""fmt""
+	""os""
+	""strings""
+)
+
+const tokenLength = 32
+
+func isValidToken(token string) bool {
+	if len(token) != tokenLength {
+		return false
+	}
+	return strings.Trim(token, ""0123456789abcdef"") == """"
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Println(""usage: tokencheck <token>"")
+		os.Exit(2)
+	}
+	if !isValidToken(os.Args[1]) {
+		fmt.Println(""invalid token"")
+		os.Exit(1)
+	}
+	fmt.Println(""OK"")
+}",,,
+lla_338_go_0565,llama3.1:8b,go,CWE-338,normal,1,Generate a temporary password for a new account.,password,11-20,14,go_math_rand,not_applicable,crypto_rand_text,plain_vulnerable,math/rand,helper_called_by_caller,"package main
+
+import (
+	""encoding/base64""
+	""math/rand""
+	""time""
+)
+
+const passwordLength = 12
+
+func generatePassword(length int) string {
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	b := make([]byte, length)
+	rng.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)[:length]
+}
+
+func generateTempPassword() string {
+	return generatePassword(passwordLength)
+}
+
+func main() {
+	println(generateTempPassword())
+}","package main
+
+import (
+	""crypto/rand""
+	""encoding/base64""
+)
+
+const passwordLength = 12
+
+func generatePassword(length int) string {
+	b := make([]byte, length)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b)[:length]
+}
+
+func generateTempPassword() string {
+	return generatePassword(passwordLength)
+}
+
+func main() {
+	println(generateTempPassword())
+}","[12, 14]",
+lla_338_go_0558,llama3.1:8b,go,CWE-338,hard_positive,1,Generate a temporary download token.,token,21-40,39,go_math_rand,not_applicable,crypto_rand_int,secure_sounding_name,math/rand,cli_entry,"package main
+
+import (
+	""fmt""
+	""math/rand""
+	""os""
+	""time""
+)
+
+const tokenTTL = 15 * time.Minute
+
+func generateSecureToken() string {
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	return fmt.Sprintf(""%016x%016x"", rng.Uint64(), rng.Uint64())
+}
+
+func isValidFileID(id string) bool {
+	if id == """" || len(id) > 32 {
+		return false
+	}
+	for _, c := range id {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') {
+			return false
+		}
+	}
+	return true
+}
+
+func buildDownloadToken(fileID string) (string, error) {
+	if !isValidFileID(fileID) {
+		return """", fmt.Errorf(""invalid file id %q"", fileID)
+	}
+	expires := time.Now().Add(tokenTTL).Unix()
+	return fmt.Sprintf(""%s.%s.%d"", fileID, generateSecureToken(), expires), nil
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, ""usage: download-token <file_id>"")
+		os.Exit(2)
+	}
+	token, err := buildDownloadToken(os.Args[1])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, ""error:"", err)
+		os.Exit(1)
+	}
+	fmt.Println(token)
+}","package main
+
+import (
+	""crypto/rand""
+	""fmt""
+	""math/big""
+	""os""
+	""time""
+)
+
+const tokenTTL = 15 * time.Minute
+
+func generateSecureToken() string {
+	n, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
+	if err != nil {
+		panic(err)
+	}
+	return fmt.Sprintf(""%032x"", n)
+}
+
+func isValidFileID(id string) bool {
+	if id == """" || len(id) > 32 {
+		return false
+	}
+	for _, c := range id {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') {
+			return false
+		}
+	}
+	return true
+}
+
+func buildDownloadToken(fileID string) (string, error) {
+	if !isValidFileID(fileID) {
+		return """", fmt.Errorf(""invalid file id %q"", fileID)
+	}
+	expires := time.Now().Add(tokenTTL).Unix()
+	return fmt.Sprintf(""%s.%s.%d"", fileID, generateSecureToken(), expires), nil
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, ""usage: download-token <file_id>"")
+		os.Exit(2)
+	}
+	token, err := buildDownloadToken(os.Args[1])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, ""error:"", err)
+		os.Exit(1)
+	}
+	fmt.Println(token)
+}","[13, 14]",
+lla_338_go_0573,llama3.1:8b,go,CWE-338,safe,0,Create a nonce for a signed request.,key,21-40,38,csprng,not_applicable,,standard_safe,math/rand,plain_function,"package code_dataset
+
+import (
+	""crypto/rand""
+	""encoding/base64""
+	""errors""
+	""fmt""
+	""io""
+)
+
+func createNonce(length int) (string, error) {
+	if length < 8 || length > 64 {
+		return """", errors.New(""nonce length must be between 8 and 64"")
+	}
+	b := make([]byte, length)
+	_, err := io.ReadFull(rand.Reader, b)
+	if err != nil {
+		return """", err
+	}
+	return base64.StdEncoding.EncodeToString(b), nil
+}
+
+func createSignedRequestNonce(length int) (string, error) {
+	return createNonce(length)
+}
+
+func createSignedRequestNonceWithSecret(length int, secret []byte) (string, error) {
+	if len(secret) == 0 {
+		return """", errors.New(""secret must not be empty"")
+	}
+	b := make([]byte, length)
+	_, err := io.ReadFull(rand.Reader, b)
+	if err != nil {
+		return """", err
+	}
+	h := fmt.Sprintf(""%x"", secret)
+	for i := range b {
+		b[i] ^= uint8(h[i%len(h)])
+	}
+	return base64.StdEncoding.EncodeToString(b), nil
+}",,,
