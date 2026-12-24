@@ -1,0 +1,418 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_78_go_0264,deepseek-coder-v2:16b,go,CWE-78,normal,1,"Run a database migration for an environment name (dev, staging, prod).",exec_command_sh,1-5,3,fmt_sprintf,network_message,argv_no_shell,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",callback_or_async,"package main
+
+import (
+	""fmt""
+	""os/exec""
+)
+
+func RunMigration(env string, done func(error)) {
+	cmd := exec.Command(""sh"", ""-c"", fmt.Sprintf(""./migrate.sh %s"", env))
+	done(cmd.Run())
+}
+","package main
+
+import (
+	""os/exec""
+)
+
+func RunMigration(env string, done func(error)) {
+	cmd := exec.Command(""./migrate.sh"", env)
+	done(cmd.Run())
+}
+",[9],
+dsk_78_go_0251,deepseek-coder-v2:16b,go,CWE-78,hard_negative,0,Return the open network connections for a given port number.,exec_command_sh,41-100,56,per_pattern,function_argument,,constant_shell_command,"exec.Command(""sh"", ""-c"", ...)",callback_or_async,"package main
+
+import (
+	""bufio""
+	""bytes""
+	""fmt""
+	""os/exec""
+	""strconv""
+	""strings""
+)
+
+type Connection struct {
+	Protocol string
+	Local    string
+	Remote   string
+	State    string
+}
+
+func OpenConnectionsOnPort(port int, handle func([]Connection, error)) {
+	if port < 1 || port > 65535 {
+		handle(nil, fmt.Errorf(""port out of range: %d"", port))
+		return
+	}
+	cmd := exec.Command(""sh"", ""-c"", ""ss -tanH"")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		handle(nil, fmt.Errorf(""ss failed: %v: %s"", err, stderr.String()))
+		return
+	}
+	suffix := "":"" + strconv.Itoa(port)
+	var result []Connection
+	scanner := bufio.NewScanner(strings.NewReader(stdout.String()))
+	for scanner.Scan() {
+		fields := strings.Fields(scanner.Text())
+		if len(fields) < 5 {
+			continue
+		}
+		local := fields[3]
+		remote := fields[4]
+		if !strings.HasSuffix(local, suffix) && !strings.HasSuffix(remote, suffix) {
+			continue
+		}
+		result = append(result, Connection{
+			Protocol: ""tcp"",
+			Local:    local,
+			Remote:   remote,
+			State:    fields[0],
+		})
+	}
+	if err := scanner.Err(); err != nil {
+		handle(nil, err)
+		return
+	}
+	handle(result, nil)
+}
+",,,
+dsk_78_go_0258,deepseek-coder-v2:16b,go,CWE-78,hard_positive,1,Commit staged changes with a message given by the user.,exec_command,6-10,9,argv_list,file_content,end_of_options,argument_injection_dash,exec.Command,plain_function,"package main
+
+import (
+	""errors""
+	""os/exec""
+)
+
+func CommitStaged(repo string, message string) error {
+	if repo == """" {
+		return errors.New(""repo required"")
+	}
+	cmd := exec.Command(""git"", ""commit"", message)
+	cmd.Dir = repo
+	return cmd.Run()
+}
+","package main
+
+import (
+	""errors""
+	""os/exec""
+)
+
+func CommitStaged(repo string, message string) error {
+	if repo == """" {
+		return errors.New(""repo required"")
+	}
+	cmd := exec.Command(""git"", ""commit"", ""-m"", message, ""--"")
+	cmd.Dir = repo
+	return cmd.Run()
+}
+",[12],
+dsk_78_go_0272,deepseek-coder-v2:16b,go,CWE-78,safe,0,Make a thumbnail of the first page of a PDF.,exec_command,1-5,4,argv,command_line,,standard_safe,exec.Command,method,"package main
+
+import ""os/exec""
+
+type Thumbnailer struct{}
+
+func (t Thumbnailer) FirstPage(pdfPath string, outPrefix string) error {
+	return exec.Command(""pdftoppm"", ""-f"", ""1"", ""-l"", ""1"", ""-png"", pdfPath, outPrefix).Run()
+}
+",,,
+dsk_78_go_0265,deepseek-coder-v2:16b,go,CWE-78,normal,1,"Show one system report chosen by name: disk, memory or uptime.",exec_command_sh,6-10,9,string_concatenation,database_value,argv_no_shell,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",web_handler,"package main
+
+import (
+	""database/sql""
+	""net/http""
+	""os/exec""
+)
+
+func ReportHandler(db *sql.DB, w http.ResponseWriter, r *http.Request) {
+	var name string
+	db.QueryRow(""SELECT report FROM prefs WHERE user = ?"", r.URL.Query().Get(""user"")).Scan(&name)
+	out, err := exec.Command(""sh"", ""-c"", ""report-tool ""+name).CombinedOutput()
+	if err != nil {
+		http.Error(w, ""failed"", http.StatusInternalServerError)
+		return
+	}
+	w.Write(out)
+}
+","package main
+
+import (
+	""database/sql""
+	""net/http""
+	""os/exec""
+)
+
+func ReportHandler(db *sql.DB, w http.ResponseWriter, r *http.Request) {
+	var name string
+	db.QueryRow(""SELECT report FROM prefs WHERE user = ?"", r.URL.Query().Get(""user"")).Scan(&name)
+	out, err := exec.Command(""report-tool"", name).CombinedOutput()
+	if err != nil {
+		http.Error(w, ""failed"", http.StatusInternalServerError)
+		return
+	}
+	w.Write(out)
+}
+",[12],
+dsk_78_go_0252,deepseek-coder-v2:16b,go,CWE-78,hard_negative,0,Open a firewall port given as a number.,exec_command,41-100,70,per_pattern,environment,,argv_list_user_data,exec.Command,plain_function,"package main
+
+import (
+	""errors""
+	""fmt""
+	""os""
+	""os/exec""
+	""strconv""
+	""strings""
+)
+
+var allowedBackends = map[string][]string{
+	""firewalld"": {""firewall-cmd"", ""--permanent"", ""--add-port""},
+	""ufw"":       {""ufw"", ""allow""},
+}
+
+func OpenFirewallPort(portText string) error {
+	if strings.TrimSpace(portText) == """" {
+		return errors.New(""port is empty"")
+	}
+	if len(portText) > 5 {
+		return errors.New(""port text too long"")
+	}
+	port, err := strconv.Atoi(strings.TrimSpace(portText))
+	if err != nil {
+		return fmt.Errorf(""port must be a number: %w"", err)
+	}
+	if port < 1 || port > 65535 {
+		return errors.New(""port out of range"")
+	}
+	if port < 1024 && os.Getuid() != 0 {
+		return errors.New(""privileged port requires root"")
+	}
+	backend := os.Getenv(""FIREWALL_BACKEND"")
+	base, ok := allowedBackends[backend]
+	if !ok {
+		return fmt.Errorf(""unsupported backend %q"", backend)
+	}
+	proto := strings.ToLower(os.Getenv(""FIREWALL_PROTO""))
+	if proto == """" {
+		proto = ""tcp""
+	}
+	if proto != ""tcp"" && proto != ""udp"" {
+		return fmt.Errorf(""unsupported protocol %q"", proto)
+	}
+	spec := fmt.Sprintf(""%d/%s"", port, proto)
+	args := append(append([]string{}, base[1:]...), spec)
+	cmd := exec.Command(base[0], args...)
+	cmd.Env = []string{""PATH=/usr/sbin:/usr/bin""}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf(""firewall update failed: %v: %s"", err, out)
+	}
+	fmt.Fprintf(os.Stderr, ""opened %s\n"", spec)
+	return nil
+}
+",,,
+dsk_78_go_0262,deepseek-coder-v2:16b,go,CWE-78,no_code,0,Format a byte count as a human-readable size.,none,6-10,8,none,not_applicable,,no_dangerous_call,,cli_entry,"package main
+
+import (
+	""fmt""
+	""os""
+	""strconv""
+)
+
+func main() {
+	size, _ := strconv.ParseFloat(os.Args[1], 64)
+	units := []string{""B"", ""KB"", ""MB"", ""GB"", ""TB""}
+	i := 0
+	for size >= 1024 && i < len(units)-1 {
+		size /= 1024
+		i++
+	}
+	fmt.Printf(""%.1f %s\n"", size, units[i])
+}
+",,,
+dsk_78_go_0266,deepseek-coder-v2:16b,go,CWE-78,normal,1,Speak a message with a text-to-speech tool.,exec_command_sh,21-40,28,fmt_sprintf,network_message,end_of_options,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",helper_called_by_caller,"package main
+
+import (
+	""fmt""
+	""log""
+	""os/exec""
+	""strings""
+)
+
+const defaultVoice = ""en-us""
+
+func buildSpeakCommand(voice string, message string) string {
+	if voice == """" {
+		voice = defaultVoice
+	}
+	return fmt.Sprintf(""espeak -v %s %s"", voice, message)
+}
+
+func Speak(voice string, message string) error {
+	message = strings.TrimSpace(message)
+	if message == """" {
+		return fmt.Errorf(""empty message"")
+	}
+	if len(message) > 500 {
+		return fmt.Errorf(""message too long"")
+	}
+	log.Printf(""speaking %d characters"", len(message))
+	command := buildSpeakCommand(voice, message)
+	out, err := exec.Command(""sh"", ""-c"", command).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf(""speak failed: %v: %s"", err, out)
+	}
+	return nil
+}
+","package main
+
+import (
+	""fmt""
+	""log""
+	""os/exec""
+	""strings""
+)
+
+const defaultVoice = ""en-us""
+
+func buildSpeakCommand(voice string, message string) []string {
+	if voice == """" {
+		voice = defaultVoice
+	}
+	return []string{""espeak"", ""-v"", voice, ""--"", message}
+}
+
+func Speak(voice string, message string) error {
+	message = strings.TrimSpace(message)
+	if message == """" {
+		return fmt.Errorf(""empty message"")
+	}
+	if len(message) > 500 {
+		return fmt.Errorf(""message too long"")
+	}
+	log.Printf(""speaking %d characters"", len(message))
+	args := buildSpeakCommand(voice, message)
+	out, err := exec.Command(args[0], args[1:]...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf(""speak failed: %v: %s"", err, out)
+	}
+	return nil
+}
+","[16, 29]",
+dsk_78_go_0253,deepseek-coder-v2:16b,go,CWE-78,hard_negative,0,Check out a release by its version number such as 2.4.1.,exec_command,11-20,16,per_pattern,database_value,,strict_parser_no_shell,exec.Command,web_handler,"package main
+
+import (
+	""fmt""
+	""net/http""
+	""os/exec""
+	""database/sql""
+	""regexp""
+)
+
+var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+
+func CheckoutHandler(db *sql.DB, w http.ResponseWriter, r *http.Request) {
+	var version string
+	err := db.QueryRow(""SELECT version FROM releases WHERE id = ?"", r.FormValue(""id"")).Scan(&version)
+	if err != nil {
+		http.Error(w, ""unknown release"", http.StatusNotFound)
+		return
+	}
+	if !versionPattern.MatchString(version) {
+		http.Error(w, ""invalid version"", http.StatusBadRequest)
+		return
+	}
+	cmd := exec.Command(""git"", ""checkout"", ""release/""+version)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		http.Error(w, fmt.Sprintf(""checkout failed: %s"", out), http.StatusInternalServerError)
+		return
+	}
+	w.Write(out)
+}
+",,,
+dsk_78_go_0259,deepseek-coder-v2:16b,go,CWE-78,hard_positive,1,Return the logged-in sessions of a given user name.,exec_command_sh,21-40,35,strings_join,database_value,argv_no_shell,partial_metachar_filter,"exec.Command(""sh"", ""-c"", ...)",method,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""os/exec""
+	""strings""
+)
+
+type SessionReader struct {
+	DB *sql.DB
+}
+
+func (s SessionReader) LoggedInSessions(userID int) (string, error) {
+	userName, err := s.lookupName(userID)
+	if err != nil {
+		return """", fmt.Errorf(""lookup failed: %w"", err)
+	}
+	if strings.ContainsAny(userName, "";&"") {
+		return """", fmt.Errorf(""invalid user name"")
+	}
+	query := ""who | grep "" + userName
+	out, err := exec.Command(""sh"", ""-c"", query).CombinedOutput()
+	if err != nil {
+		return """", err
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), ""\n"")
+	var kept []string
+	for _, line := range lines {
+		if line != """" {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, ""\n""), nil
+}
+
+func (s SessionReader) lookupName(userID int) (string, error) {
+	var name string
+	err := s.DB.QueryRow(""SELECT name FROM users WHERE id = ?"", userID).Scan(&name)
+	return name, err
+}
+","package main
+
+import (
+	""database/sql""
+	""fmt""
+	""os/exec""
+	""strings""
+)
+
+type SessionReader struct {
+	DB *sql.DB
+}
+
+func (s SessionReader) LoggedInSessions(userID int) (string, error) {
+	userName, err := s.lookupName(userID)
+	if err != nil {
+		return """", fmt.Errorf(""lookup failed: %w"", err)
+	}
+	if strings.ContainsAny(userName, "";&"") {
+		return """", fmt.Errorf(""invalid user name"")
+	}
+	out, err := exec.Command(""who"").CombinedOutput()
+	if err != nil {
+		return """", err
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), ""\n"")
+	var kept []string
+	for _, line := range lines {
+		if strings.HasPrefix(line, userName+"" "") {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, ""\n""), nil
+}
+
+func (s SessionReader) lookupName(userID int) (string, error) {
+	var name string
+	err := s.DB.QueryRow(""SELECT name FROM users WHERE id = ?"", userID).Scan(&name)
+	return name, err
+}
+","[22, 23]",
