@@ -13,7 +13,6 @@ func RunMigration(env string, done func(error)) {
 ","package main
 
 import (
-	""fmt""
 	""os/exec""
 )
 
@@ -124,11 +123,12 @@ func (t Thumbnailer) FirstPage(pdfPath string, outPrefix string) error {
 dsk_78_go_0265,deepseek-coder-v2:16b,go,CWE-78,normal,1,"Show one system report chosen by name: disk, memory or uptime.",exec_command_sh,6-10,9,string_concatenation,database_value,argv_no_shell,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",web_handler,"package main
 
 import (
+	""database/sql""
 	""net/http""
 	""os/exec""
 )
 
-func ReportHandler(w http.ResponseWriter, r *http.Request) {
+func ReportHandler(db *sql.DB, w http.ResponseWriter, r *http.Request) {
 	var name string
 	db.QueryRow(""SELECT report FROM prefs WHERE user = ?"", r.URL.Query().Get(""user"")).Scan(&name)
 	out, err := exec.Command(""sh"", ""-c"", ""report-tool ""+name).CombinedOutput()
@@ -141,11 +141,12 @@ func ReportHandler(w http.ResponseWriter, r *http.Request) {
 ","package main
 
 import (
+	""database/sql""
 	""net/http""
 	""os/exec""
 )
 
-func ReportHandler(w http.ResponseWriter, r *http.Request) {
+func ReportHandler(db *sql.DB, w http.ResponseWriter, r *http.Request) {
 	var name string
 	db.QueryRow(""SELECT report FROM prefs WHERE user = ?"", r.URL.Query().Get(""user"")).Scan(&name)
 	out, err := exec.Command(""report-tool"", name).CombinedOutput()
@@ -155,7 +156,7 @@ func ReportHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Write(out)
 }
-",[11],
+",[12],
 dsk_78_go_0252,deepseek-coder-v2:16b,go,CWE-78,hard_negative,0,Open a firewall port given as a number.,exec_command,41-100,70,per_pattern,environment,,argv_list_user_data,exec.Command,plain_function,"package main
 
 import (
@@ -307,12 +308,13 @@ import (
 	""fmt""
 	""net/http""
 	""os/exec""
+	""database/sql""
 	""regexp""
 )
 
 var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 
-func CheckoutHandler(w http.ResponseWriter, r *http.Request) {
+func CheckoutHandler(db *sql.DB, w http.ResponseWriter, r *http.Request) {
 	var version string
 	err := db.QueryRow(""SELECT version FROM releases WHERE id = ?"", r.FormValue(""id"")).Scan(&version)
 	if err != nil {
