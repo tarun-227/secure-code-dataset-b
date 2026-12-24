@@ -1,4 +1,4 @@
-sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+﻿sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 dsk_78_c_0216,deepseek-coder-v2:16b,c,CWE-78,normal,1,Download a file from a URL with curl.,system,11-20,18,strcat,web_request,validate_format,plain_vulnerable,system,web_handler,"#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,6 +55,7 @@ int show_certificate(const char *hostname) {
 dsk_78_c_0217,deepseek-coder-v2:16b,c,CWE-78,normal,1,Check out a release by its version number such as 2.4.1.,execl_shell,6-10,6,sprintf,command_line,validate_format,plain_vulnerable,"execl(""/bin/sh"", ""sh"", ""-c"", ...)",method,"#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 void check_release(const char *version) {
     char command[256];
@@ -64,25 +65,27 @@ void check_release(const char *version) {
         return;
     }
 
-    sprintf(command, ""/bin/sh -c %s"", version);
-    execl(""/bin/sh"", ""sh"", ""-c"", command, NULL);
+    sprintf(command, ""git checkout %s"", version);
+    execl(""/bin/sh"", ""sh"", ""-c"", command, (char *)NULL);
 }","#include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
 #include <string.h>
+#include <unistd.h>
 
 void check_release(const char *version) {
-    char command[256];
+    unsigned int major, minor, patch;
+    char extra;
 
-    if (version == NULL || version[0] == '\0' ||
-        strspn(version, ""0123456789."") != strlen(version)) {
+    if (version == NULL ||
+        strspn(version, ""0123456789."") != strlen(version) ||
+        sscanf(version, ""%u.%u.%u%c"", &major, &minor, &patch, &extra) != 3) {
         fprintf(stderr, ""Invalid version format\n"");
         return;
     }
 
     execlp(""git"", ""git"", ""checkout"", version, (char *)NULL);
     perror(""git checkout"");
-}","[13, 14]",
+}","[14, 15]",
 dsk_78_c_0204,deepseek-coder-v2:16b,c,CWE-78,hard_negative,0,Return the logged-in sessions of a given user name.,execl_shell,6-10,9,per_pattern,file_content,,constant_shell_command,"execl(""/bin/sh"", ""sh"", ""-c"", ...)",cli_entry,"#include <stdio.h>
 #include <unistd.h>
 
@@ -177,13 +180,12 @@ void run_command(char *input) {
     popen(command, ""r"");
 }","#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 void run_command(char *input) {
-    char command[256];
-    execlp(""journalctl"", ""journalctl"", ""-b"", ""--since"",
-           input, (char *)NULL);
-    perror(""journalctl"");
+    execl(""./journalctl"", ""./journalctl"", ""-b"", input, ""--since"", input, (char *)NULL);
+    perror(""./journalctl"");
 }",[12],
 dsk_78_c_0224,deepseek-coder-v2:16b,c,CWE-78,safe,0,Return the installed packages whose name starts with a prefix.,execvp,41-100,54,argv,function_argument,,standard_safe,execvp / posix_spawn,plain_function,"#include <stdio.h>
 #include <stdlib.h>
