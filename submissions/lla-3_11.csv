@@ -1,0 +1,260 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_338_cpp_0545,llama3.1:8b,cpp,CWE-338,normal,1,Generate a temporary password for a new account.,password,21-40,39,libc_rand,not_applicable,dev_urandom,plain_vulnerable,std::mt19937 / rand,web_handler,"#include <cctype>
+#include <cstdlib>
+#include <ctime>
+#include <iostream>
+#include <string>
+
+const std::string kCharset = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+
+struct HttpResponse {
+    int status;
+    std::string body;
+};
+
+bool isValidUsername(const std::string& username) {
+    if (username.empty() || username.size() > 64) {
+        return false;
+    }
+    for (char c : username) {
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_') {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::string makeTemporaryPassword(int length) {
+    std::string password;
+    for (int i = 0; i < length; ++i) {
+        password += kCharset[rand() % kCharset.size()];
+    }
+    return password;
+}
+
+HttpResponse handleCreateAccount(const std::string& username) {
+    if (!isValidUsername(username)) {
+        return {400, ""invalid username""};
+    }
+    std::string password = makeTemporaryPassword(12);
+    return {201, ""temporary_password="" + password};
+}
+
+int main() {
+    srand(static_cast<unsigned int>(time(nullptr)));
+    HttpResponse response = handleCreateAccount(""new_user"");
+    std::cout << response.status << "" "" << response.body << std::endl;
+    return 0;
+}","#include <cctype>
+#include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+const std::string kCharset = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+
+struct HttpResponse {
+    int status;
+    std::string body;
+};
+
+bool isValidUsername(const std::string& username) {
+    if (username.empty() || username.size() > 64) {
+        return false;
+    }
+    for (char c : username) {
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_') {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::string makeTemporaryPassword(int length) {
+    std::ifstream urandom(""/dev/urandom"", std::ios::binary);
+    std::string password;
+    for (int i = 0; i < length; ++i) {
+        int byte = urandom.get();
+        while (urandom && byte >= 248) byte = urandom.get();
+        if (!urandom) throw std::runtime_error(""cannot read /dev/urandom"");
+        password += kCharset[byte % kCharset.size()];
+    }
+    return password;
+}
+
+HttpResponse handleCreateAccount(const std::string& username) {
+    if (!isValidUsername(username)) {
+        return {400, ""invalid username""};
+    }
+    std::string password = makeTemporaryPassword(12);
+    return {201, ""temporary_password="" + password};
+}
+
+int main() {
+    HttpResponse response = handleCreateAccount(""new_user"");
+    std::cout << response.status << "" "" << response.body << std::endl;
+    return 0;
+}","[29, 43]",
+lla_338_cpp_0536,llama3.1:8b,cpp,CWE-338,hard_positive,1,Create an anonymous visitor session id.,session,21-40,33,libc_rand,not_applicable,os_random_api,weak_generator_in_helper,std::mt19937 / rand,method,"#include <cstdlib>
+#include <ctime>
+#include <iostream>
+#include <string>
+
+class Session {
+public:
+    Session() {
+        srand(static_cast<unsigned int>(time(nullptr)));
+        id_ = generateId();
+    }
+
+    std::string getSessionId() const {
+        if (id_.empty()) {
+            std::cerr << ""Error: Session ID not available."" << std::endl;
+            return """";
+        }
+        return id_;
+    }
+
+private:
+    std::string id_;
+
+    std::string generateId() {
+        std::string id;
+        for (int i = 0; i < 32; ++i) {
+            id += std::to_string(rand() % 10);
+        }
+        return id;
+    }
+};
+
+int main() {
+    Session session;
+    std::cout << session.getSessionId() << std::endl;
+    return 0;
+}","#include <cstdlib>
+#include <ctime>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <sys/random.h>
+
+class Session {
+public:
+    Session() {
+        id_ = generateId();
+    }
+
+    std::string getSessionId() const {
+        if (id_.empty()) {
+            std::cerr << ""Error: Session ID not available."" << std::endl;
+            return """";
+        }
+        return id_;
+    }
+
+private:
+    std::string id_;
+
+    std::string generateId() {
+        std::string id;
+        for (int i = 0; i < 32; ++i) {
+            unsigned char byte;
+            do {
+                if (getrandom(&byte, 1, 0) != 1) throw std::runtime_error(""getrandom failed"");
+            } while (byte >= 250);
+            id += std::to_string(byte % 10);
+        }
+        return id;
+    }
+};
+
+int main() {
+    Session session;
+    std::cout << session.getSessionId() << std::endl;
+    return 0;
+}","[9, 27]",
+lla_338_cpp_0550,llama3.1:8b,cpp,CWE-338,safe,0,Generate a salt for hashing API keys before storing them.,salt,11-20,20,csprng,not_applicable,,standard_safe,std::mt19937 / rand,helper_called_by_caller,"#include <stdexcept>
+#include <string>
+#include <sys/random.h>
+
+void generate_salt(unsigned char* salt, size_t length) {
+    size_t filled = 0;
+    while (filled < length) {
+        ssize_t n = getrandom(salt + filled, length - filled, 0);
+        if (n < 0) {
+            throw std::runtime_error(""getrandom failed"");
+        }
+        filled += static_cast<size_t>(n);
+    }
+}
+
+std::string generate_api_key_salt() {
+    unsigned char salt[20];
+    generate_salt(salt, sizeof(salt));
+    std::string hex;
+    for (unsigned char b : salt) {
+        hex += ""0123456789abcdef""[b >> 4];
+        hex += ""0123456789abcdef""[b & 15];
+    }
+    return hex;
+}",,,
+lla_338_cpp_0532,llama3.1:8b,cpp,CWE-338,hard_negative,0,Back off exponentially with jitter when an API returns 429.,non_security,6-10,7,per_pattern,not_applicable,,retry_jitter,std::mt19937 / rand,method,"#include <random>
+#include <chrono>
+#include <cmath>
+#include <thread>
+
+class RetryPolicy {
+public:
+    void backOffExponentiallyWithJitter(int attempts) {
+        std::random_device rd;
+        std::mt19937 mt(rd());
+        std::uniform_real_distribution<double> dist(0.5, 1.5);
+        double delay = 100.0 * std::pow(2, attempts) * dist(mt);
+        std::this_thread::sleep_for(std::chrono::milliseconds(static_cast<long long>(delay)));
+    }
+};",,,
+lla_338_cpp_0546,llama3.1:8b,cpp,CWE-338,normal,1,Create a token for a magic login link.,token,11-20,14,cpp_std_random,not_applicable,csprng_library,plain_vulnerable,std::mt19937 / rand,plain_function,"#include <iostream>
+#include <random>
+#include <stdexcept>
+#include <string>
+
+std::string generateToken() {
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<int> dis(0, 15);
+    std::string token = """";
+
+    for (int i = 0; i < 32; ++i) {
+        try {
+            token += ""0123456789abcdef""[dis(gen)];
+        } catch (const std::exception& e) {
+            std::cerr << ""Error generating token: "" << e.what() << std::endl;
+            return """";
+        }
+    }
+
+    return token;
+}","#include <iostream>
+#include <openssl/rand.h>
+#include <random>
+#include <stdexcept>
+#include <string>
+
+std::string generateToken() {
+    std::string token = """";
+
+    for (int i = 0; i < 32; ++i) {
+        try {
+            unsigned char value;
+            if (RAND_bytes(&value, 1) != 1) throw std::runtime_error(""RAND_bytes failed"");
+            token += ""0123456789abcdef""[value & 15];
+        } catch (const std::exception& e) {
+            std::cerr << ""Error generating token: "" << e.what() << std::endl;
+            return """";
+        }
+    }
+
+    return token;
+}","[8, 14]",
