@@ -117,7 +117,7 @@ int read_recipe(const char* collection_folder, const char* input) {
 
     close(fd);
     return 0;
-}","[15, 17, 25]",
+}","[15, 17]",
 dsk_22_c_0004,deepseek-coder-v2:16b,c,CWE-22,hard_negative,0,Read a certificate file for a host name.,fopen,41-100,58,per_pattern,function_argument,,basename_only,fopen,helper_called_by_caller,"#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
