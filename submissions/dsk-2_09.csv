@@ -1,4 +1,4 @@
-sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+﻿sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 dsk_338_c_0114,deepseek-coder-v2:16b,c,CWE-338,normal,1,Generate a share-link token for a private file.,token,6-10,8,libc_rand,not_applicable,dev_urandom,plain_vulnerable,rand / srand,helper_called_by_caller,"#include <stdlib.h>
 #include <stdio.h>
 
@@ -268,15 +268,12 @@ int gen_user_salt(const char *user_ref, unsigned char *buf, size_t len) {
     return 0;
 }","[13, 14, 15, 40, 41, 44]",Uses rand() for salt bytes; replacement uses RAND_bytes in helper.
 dsk_338_c_0103,deepseek-coder-v2:16b,c,CWE-338,hard_negative,0,Spawn an enemy at a random position in a game.,non_security,6-10,9,per_pattern,not_applicable,,game_or_ui_randomness,rand / srand,web_handler,"#include <stdlib.h>
-#include <time.h>
-#include <stdio.h>
 
-int main() {
-    srand(time(NULL));
-    int x = rand() % 100;
-    int y = rand() % 100;
-    printf(""Enemy spawned at position: (%d, %d)\n"", x, y);
-    return 0;
+void handle_spawn_request(const char *request, int *x, int *y) {
+    (void)request;
+    if (x == NULL || y == NULL) return;
+    *x = rand() % 100;
+    *y = rand() % 100;
 }",,,
 dsk_338_c_0109,deepseek-coder-v2:16b,c,CWE-338,hard_positive,1,Create an anonymous visitor session id.,session,11-20,19,libc_rand,not_applicable,os_random_api,weak_generator_in_helper,rand / srand,plain_function,"#include <stdlib.h>
 #include <string.h>
@@ -301,9 +298,7 @@ char* generate_session_id() {
         return NULL;
     }
     for (int i = 0; i < 19; i++) {
-        int random_byte;
-        getrandom(&random_byte, sizeof(random_byte), GRND_NONBLOCK);
-        session_id[i] = 'A' + (random_byte % 26);
+        unsigned char random_byte; if (getrandom(&random_byte, 1, 0) != 1) { free(session_id); return NULL; } session_id[i] = 'A' + (random_byte % 26);
     }
     session_id[19] = '\0';
     return session_id;
