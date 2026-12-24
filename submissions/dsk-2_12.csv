@@ -21,7 +21,7 @@ func SaveUpload(dir, name string, b []byte) {
 	f, _ := os.Create(filepath.Join(dir, filepath.Base(name)))
 	_, _ = f.Write(b)
 }
-",[8],aligned fixed_code
+",[9],aligned fixed_code
 dsk_22_go_0051,deepseek-coder-v2:16b,go,CWE-22,hard_negative,0,Read the help page for a command name chosen from the menu.,os_open,11-20,11,per_pattern,network_message,,id_mapped_to_known_file,os.Open,method,"package store
 
 import (
@@ -312,7 +312,7 @@ func LoadAvatar(dir, user string) ([]byte, error) {
 	path := filepath.Join(dir, filepath.Base(key)+"".png"")
 	return readBytes(path)
 }
-",[19],expanded to 11-20
+",[24],expanded to 11-20
 dsk_22_go_0058,deepseek-coder-v2:16b,go,CWE-22,hard_positive,1,Move a backup file to the restore folder.,os_rename,21-40,22,string_concatenation,environment,validate_format,check_before_normalise,os.Rename,cli_entry,"package restore
 
 import (
