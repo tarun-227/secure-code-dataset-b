@@ -86,11 +86,18 @@ int main() {
 dsk_78_c_0206,deepseek-coder-v2:16b,c,CWE-78,hard_negative,0,Look up DNS records for a domain name.,execvp,6-10,7,per_pattern,file_content,,strict_parser_no_shell,execvp / posix_spawn,callback_or_async,"#include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-void lookup_domain(const char *domain) {
-    if (!domain || !*domain) return;
-    char *args[] = {""nslookup"", (char *)domain, NULL};
-    execvp(args[0], args);
-    perror(""execvp"");
+#include <string.h>
+#include <sys/types.h>
+
+void lookup_domain(const char *domain, void (*callback)(pid_t)) {
+    size_t n = domain ? strlen(domain) : 0, label = 0; if (!n || n > 253) return;
+    for (size_t i = 0; i <= n; i++) {
+        unsigned char c = (unsigned char)domain[i];
+        if (c == '.' || c == '\0') { if (!label || label > 63 || domain[i-label] == '-' || domain[i-1] == '-') return; label = 0; }
+        else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (c == '-' && label)) { if (++label > 63) return; } else return; }
+    pid_t pid = fork(); if (pid < 0) return;
+    if (pid == 0) { char *args[] = {""nslookup"", (char *)domain, NULL}; execvp(args[0], args); _exit(127); }
+    if (callback) callback(pid);
 }",,,
 dsk_78_c_0221,deepseek-coder-v2:16b,c,CWE-78,normal,1,Install a package by name with the package manager.,popen,6-10,6,strcat,command_line,end_of_options,plain_vulnerable,popen,plain_function,"#include <stdio.h>
 #include <string.h>
