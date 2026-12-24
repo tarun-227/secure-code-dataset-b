@@ -1,4 +1,4 @@
-sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+﻿sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 dsk_22_c_0020,deepseek-coder-v2:16b,c,CWE-22,normal,1,Load a game save file for a player name.,open,11-20,13,strcat,network_message,basename_only,plain_vulnerable,open,method,"#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -158,7 +158,7 @@ int open_file(char *input, void *context) {
 #include <fcntl.h>
 
 int open_file(char *input, void *context) {
-    const char *path = input && strcmp(input, ""help"") == 0 ? ""help/help.txt"" : input && strcmp(input, ""version"") == 0 ? ""help/version.txt"" : input && strcmp(input, ""status"") == 0 ? ""help/status.txt"" : NULL;
+    const char *path = input && strcmp(input, ""start"") == 0 ? ""/commands/start.txt"" : input && strcmp(input, ""stop"") == 0 ? ""/commands/stop.txt"" : input && strcmp(input, ""restart"") == 0 ? ""/commands/restart.txt"" : NULL;
     if (path == NULL) return -1;
     int fd = open(path, O_RDONLY);
     if (fd == -1) {
