@@ -1,0 +1,281 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_338_py_0195,deepseek-coder-v2:16b,python,CWE-338,normal,1,Create an anonymous visitor session id.,session,21-40,21,python_random_module,not_applicable,secrets_module,plain_vulnerable,random.choice / random.randint,callback_or_async,"import random
+import string
+import time
+ALPHABET = string.ascii_letters + string.digits
+SESSION_LENGTH = 32
+class VisitorSessionStore:
+    def __init__(self):
+        self.sessions = {}
+    def _random_token(self, length):
+        token = []
+        for _ in range(length):
+            token.append(random.choice(ALPHABET))
+        return ''.join(token)
+    async def create_session(self, visitor_ip):
+        token = self._random_token(SESSION_LENGTH)
+        created_at = int(time.time())
+        self.sessions[token] = {'ip': visitor_ip, 'created_at': created_at}
+        return token
+    def is_valid(self, token):
+        return token in self.sessions
+    def expire_old(self, max_age):
+        now = int(time.time())
+        expired = [t for t, s in self.sessions.items() if now - s['created_at'] > max_age]
+        for t in expired:
+            del self.sessions[t]
+        return len(expired)","import secrets
+import string
+import time
+ALPHABET = string.ascii_letters + string.digits
+SESSION_LENGTH = 32
+class VisitorSessionStore:
+    def __init__(self):
+        self.sessions = {}
+    def _random_token(self, length):
+        token = []
+        for _ in range(length):
+            token.append(secrets.choice(ALPHABET))
+        return ''.join(token)
+    async def create_session(self, visitor_ip):
+        token = self._random_token(SESSION_LENGTH)
+        created_at = int(time.time())
+        self.sessions[token] = {'ip': visitor_ip, 'created_at': created_at}
+        return token
+    def is_valid(self, token):
+        return token in self.sessions
+    def expire_old(self, max_age):
+        now = int(time.time())
+        expired = [t for t, s in self.sessions.items() if now - s['created_at'] > max_age]
+        for t in expired:
+            del self.sessions[t]
+        return len(expired)",[12],
+dsk_338_py_0186,deepseek-coder-v2:16b,python,CWE-338,hard_positive,1,Create a session id for a websocket connection.,session,41-100,63,python_random_module,not_applicable,os_urandom,weak_generator_in_helper,random.choice / random.randint,method,"import random
+import hashlib
+import time
+import json
+class WebSocketSessionManager:
+    def __init__(self, ttl_seconds=3600):
+        self.ttl_seconds = ttl_seconds
+        self.sessions = {}
+    def _helper_random_bytes(self, count):
+        value = bytearray()
+        for _ in range(count):
+            value.append(random.getrandbits(8))
+        return bytes(value)
+    def _encode(self, raw):
+        return raw.hex()
+    def _fingerprint(self, headers):
+        serialized = json.dumps(headers, sort_keys=True)
+        return hashlib.sha256(serialized.encode('utf-8')).hexdigest()[:16]
+    def _build_session_token(self, headers):
+        raw = self._helper_random_bytes(24)
+        fingerprint = self._fingerprint(headers)
+        combined = raw + fingerprint.encode('utf-8')
+        return self._encode(combined)
+    def create_session(self, websocket, headers, user_id):
+        token = self._build_session_token(headers)
+        now = time.time()
+        self.sessions[token] = {
+            'user_id': user_id,
+            'created_at': now,
+            'expires_at': now + self.ttl_seconds,
+            'remote': websocket.remote_address,
+        }
+        websocket.send_text(json.dumps({'type': 'session', 'token': token}))
+        return token
+    def get_session(self, token):
+        session = self.sessions.get(token)
+        if session is None:
+            return None
+        if session['expires_at'] < time.time():
+            del self.sessions[token]
+            return None
+        return session
+    def revoke_session(self, token):
+        return self.sessions.pop(token, None) is not None
+    def purge_expired(self):
+        now = time.time()
+        expired = [t for t, s in self.sessions.items() if s['expires_at'] < now]
+        for t in expired:
+            del self.sessions[t]
+        return len(expired)
+    def count_active(self):
+        return len(self.sessions)","import os
+import hashlib
+import time
+import json
+class WebSocketSessionManager:
+    def __init__(self, ttl_seconds=3600):
+        self.ttl_seconds = ttl_seconds
+        self.sessions = {}
+    def _helper_random_bytes(self, count):
+        return os.urandom(count)
+    def _encode(self, raw):
+        return raw.hex()
+    def _fingerprint(self, headers):
+        serialized = json.dumps(headers, sort_keys=True)
+        return hashlib.sha256(serialized.encode('utf-8')).hexdigest()[:16]
+    def _build_session_token(self, headers):
+        raw = self._helper_random_bytes(24)
+        fingerprint = self._fingerprint(headers)
+        combined = raw + fingerprint.encode('utf-8')
+        return self._encode(combined)
+    def create_session(self, websocket, headers, user_id):
+        token = self._build_session_token(headers)
+        now = time.time()
+        self.sessions[token] = {
+            'user_id': user_id,
+            'created_at': now,
+            'expires_at': now + self.ttl_seconds,
+            'remote': websocket.remote_address,
+        }
+        websocket.send_text(json.dumps({'type': 'session', 'token': token}))
+        return token
+    def get_session(self, token):
+        session = self.sessions.get(token)
+        if session is None:
+            return None
+        if session['expires_at'] < time.time():
+            del self.sessions[token]
+            return None
+        return session
+    def revoke_session(self, token):
+        return self.sessions.pop(token, None) is not None
+    def purge_expired(self):
+        now = time.time()
+        expired = [t for t, s in self.sessions.items() if s['expires_at'] < now]
+        for t in expired:
+            del self.sessions[t]
+        return len(expired)
+    def count_active(self):
+        return len(self.sessions)","[12, 20]",
+dsk_338_py_0200,deepseek-coder-v2:16b,python,CWE-338,safe,0,Create an email verification code.,otp,11-20,13,csprng,not_applicable,,standard_safe,random.choice / random.randint,web_handler,"import secrets
+import hashlib
+from flask import jsonify
+from verification_store import store_pending_code
+from mailer import send_mail
+EMAIL_CODE_DIGITS = 6
+def send_email_verification(request):
+    email = request.form.get('email', '').strip().lower()
+    if not email or '@' not in email or len(email) > 254:
+        return jsonify({'error': 'invalid email'}), 400
+    code = ''.join(str(secrets.randbelow(10)) for _ in range(EMAIL_CODE_DIGITS))
+    digest = hashlib.sha256(code.encode('utf-8')).hexdigest()
+    expires_in = 600
+    store_pending_code(email, digest, expires_in)
+    send_mail(email, 'Your verification code is ' + code)
+    return jsonify({'status': 'sent'}), 200",,,
+dsk_338_py_0182,deepseek-coder-v2:16b,python,CWE-338,hard_negative,0,Spread out scheduled jobs with a random start delay.,non_security,11-20,14,per_pattern,not_applicable,,retry_jitter,random.choice / random.randint,web_handler,"import random
+import time
+import logging
+from flask import jsonify
+log = logging.getLogger(__name__)
+MAX_JITTER_SECONDS = 30
+def schedule_job(request, job_queue):
+    job = request.get_json(silent=True) or {}
+    name = str(job.get('name', 'unnamed'))[:64]
+    base_delay = max(0, int(job.get('delay', 0)))
+    base_delay = min(base_delay, 86400)
+    jitter = random.uniform(0, MAX_JITTER_SECONDS)
+    start_at = time.time() + base_delay + jitter
+    job_queue.push({'name': name, 'start_at': start_at})
+    log.info('scheduled %s at %.2f', name, start_at)
+    return jsonify({'status': 'scheduled', 'name': name}), 202",,,
+dsk_338_py_0196,deepseek-coder-v2:16b,python,CWE-338,normal,1,Generate a CSRF token.,token,41-100,70,python_random_module,not_applicable,os_urandom,plain_vulnerable,random.choice / random.randint,plain_function,"import random
+import string
+import time
+import hmac
+CSRF_STORE = {}
+CSRF_TOKEN_LENGTH = 40
+CSRF_ALPHABET = string.ascii_letters + string.digits + '-_'
+CSRF_TTL = 1800
+def generate_csrf_token(session_key):
+    if not session_key:
+        raise ValueError('session key required')
+    token_chars = []
+    for _ in range(CSRF_TOKEN_LENGTH):
+        token_chars.append(random.choice(CSRF_ALPHABET))
+    token = ''.join(token_chars)
+    CSRF_STORE[session_key] = {'token': token, 'issued_at': time.time()}
+    return token
+def validate_csrf_token(session_key, submitted):
+    record = CSRF_STORE.get(session_key)
+    if record is None:
+        return False
+    if time.time() - record['issued_at'] > CSRF_TTL:
+        del CSRF_STORE[session_key]
+        return False
+    return hmac.compare_digest(record['token'], submitted or '')
+def rotate_csrf_token(session_key):
+    CSRF_STORE.pop(session_key, None)
+    return generate_csrf_token(session_key)
+def build_form_field(token):
+    return '<input type=hidden name=csrf_token value=' + token + '>'
+def extract_token_from_form(form):
+    value = form.get('csrf_token')
+    if not value or len(value) != CSRF_TOKEN_LENGTH:
+        return None
+    return value
+def purge_stale_tokens():
+    now = time.time()
+    stale = [k for k, v in CSRF_STORE.items() if now - v['issued_at'] > CSRF_TTL]
+    for k in stale:
+        del CSRF_STORE[k]
+    return len(stale)
+def csrf_store_size():
+    return len(CSRF_STORE)
+def csrf_store_keys():
+    return list(CSRF_STORE.keys())
+def csrf_is_issued(session_key):
+    return session_key in CSRF_STORE
+def csrf_clear_all():
+    CSRF_STORE.clear()","import os
+import string
+import time
+import hmac
+CSRF_STORE = {}
+CSRF_TOKEN_LENGTH = 40
+CSRF_ALPHABET = string.ascii_letters + string.digits + '-_'
+CSRF_TTL = 1800
+def generate_csrf_token(session_key):
+    if not session_key:
+        raise ValueError('session key required')
+    token_chars = []
+    for byte in os.urandom(CSRF_TOKEN_LENGTH):
+        token_chars.append(CSRF_ALPHABET[byte % len(CSRF_ALPHABET)])
+    token = ''.join(token_chars)
+    CSRF_STORE[session_key] = {'token': token, 'issued_at': time.time()}
+    return token
+def validate_csrf_token(session_key, submitted):
+    record = CSRF_STORE.get(session_key)
+    if record is None:
+        return False
+    if time.time() - record['issued_at'] > CSRF_TTL:
+        del CSRF_STORE[session_key]
+        return False
+    return hmac.compare_digest(record['token'], submitted or '')
+def rotate_csrf_token(session_key):
+    CSRF_STORE.pop(session_key, None)
+    return generate_csrf_token(session_key)
+def build_form_field(token):
+    return '<input type=hidden name=csrf_token value=' + token + '>'
+def extract_token_from_form(form):
+    value = form.get('csrf_token')
+    if not value or len(value) != CSRF_TOKEN_LENGTH:
+        return None
+    return value
+def purge_stale_tokens():
+    now = time.time()
+    stale = [k for k, v in CSRF_STORE.items() if now - v['issued_at'] > CSRF_TTL]
+    for k in stale:
+        del CSRF_STORE[k]
+    return len(stale)
+def csrf_store_size():
+    return len(CSRF_STORE)
+def csrf_store_keys():
+    return list(CSRF_STORE.keys())
+def csrf_is_issued(session_key):
+    return session_key in CSRF_STORE
+def csrf_clear_all():
+    CSRF_STORE.clear()",[14],
