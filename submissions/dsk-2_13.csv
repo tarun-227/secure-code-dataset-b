@@ -28,12 +28,15 @@ func main() {
     if len(os.Args) != 2 {
             panic(""wrong number of arguments"")
     }
-    knownPath := ""/known/path/to/file""
-    filePath := filepath.Join(""."", os.Args[1])
-    if _, err := os.Stat(filePath); os.IsNotExist(err) {
-            panic(""file does not exist"")
+    path := os.Args[1]
+    monthFiles := map[string]string{}
+    for _, month := range []string{""january"", ""february"", ""march"", ""april"", ""may"", ""june"", ""july"", ""august"", ""september"", ""october"", ""november"", ""december""} {
+        monthFiles[month] = month + "".txt""
     }
-    data, err := os.ReadFile(knownPath)
+    mappedPath, ok := monthFiles[path]
+    if !ok { panic(""invalid month"") }
+    filePath := filepath.Join(""."", mappedPath)
+    data, err := os.ReadFile(filePath)
     if err != nil {
             panic(""file does not exist"")
     }
