@@ -1,81 +1,73 @@
-sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+﻿sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 dsk_89_c_0324,deepseek-coder-v2:16b,c,CWE-89,safe,0,Find customers whose phone number starts with a prefix.,mysql_c,41-100,45,parameterised,command_line,,standard_safe,mysql_query,helper_called_by_caller,"#include <mysql.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
 
 void find_customers_by_prefix(MYSQL *conn, const char *prefix) {
     MYSQL_STMT *stmt = mysql_stmt_init(conn);
-    if (!stmt) {
-        fprintf(stderr, ""mysql_stmt_init failed\n"");
-        return;
-    }
+    if (!stmt) return;
 
-    const char *query = ""SELECT customer_id, customer_name FROM customers WHERE phone LIKE CONCAT(?, '%') LIMIT 100"";
-    if (mysql_stmt_prepare(stmt, query, strlen(query)) != 0) {
-        fprintf(stderr, ""mysql_stmt_prepare failed: %s\n"", mysql_stmt_error(stmt));
+    const char *query = ""SELECT customer_id, customer_name FROM customers ""
+                        ""WHERE phone LIKE CONCAT(?, '%') LIMIT 100"";
+    unsigned long prefix_len = (unsigned long)strlen(prefix);
+
+    MYSQL_BIND param[1] = {0};
+    param[0].buffer_type = MYSQL_TYPE_STRING;
+    param[0].buffer = (char *)prefix;
+    param[0].buffer_length = prefix_len;
+    param[0].length = &prefix_len;
+
+    if (mysql_stmt_prepare(stmt, query, strlen(query)) ||
+        mysql_stmt_bind_param(stmt, param) ||
+        mysql_stmt_execute(stmt)) {
+        fprintf(stderr, ""Statement error: %s\n"", mysql_stmt_error(stmt));
         mysql_stmt_close(stmt);
         return;
     }
 
-    MYSQL_BIND bind[1] = {0};
-    bind[0].buffer_type = MYSQL_TYPE_STRING;
-    bind[0].buffer = (char *)prefix;
-    bind[0].buffer_length = strlen(prefix);
-    bind[0].is_null = 0;
-    bind[0].length = NULL;
+    char id[64], name[256];
+    unsigned long lengths[2] = {0};
+    bool nulls[2] = {false}, errors[2] = {false};
+    MYSQL_BIND result[2] = {0};
 
-    if (mysql_stmt_bind_param(stmt, bind) != 0) {
-        fprintf(stderr, ""mysql_stmt_bind_param failed: %s\n"", mysql_stmt_error(stmt));
+    result[0].buffer_type = MYSQL_TYPE_STRING;
+    result[0].buffer = id;
+    result[0].buffer_length = sizeof(id);
+    result[0].length = &lengths[0];
+    result[0].is_null = &nulls[0];
+    result[0].error = &errors[0];
+
+    result[1].buffer_type = MYSQL_TYPE_STRING;
+    result[1].buffer = name;
+    result[1].buffer_length = sizeof(name);
+    result[1].length = &lengths[1];
+    result[1].is_null = &nulls[1];
+    result[1].error = &errors[1];
+
+    if (mysql_stmt_bind_result(stmt, result)) {
+        fprintf(stderr, ""Result binding failed: %s\n"", mysql_stmt_error(stmt));
         mysql_stmt_close(stmt);
         return;
     }
-
-    if (mysql_stmt_execute(stmt) != 0) {
-        fprintf(stderr, ""mysql_stmt_execute failed: %s\n"", mysql_stmt_error(stmt));
-        mysql_stmt_close(stmt);
-        return;
-    }
-
-    MYSQL_RES *result = mysql_stmt_get_result(stmt);
-    if (!result) {
-        fprintf(stderr, ""mysql_stmt_get_result failed: %s\n"", mysql_stmt_error(stmt));
-        mysql_stmt_close(stmt);
-        return;
-    }
-
-    int num_fields = mysql_num_fields(result);
-    MYSQL_FIELD *fields = mysql_fetch_fields(result);
 
     printf(""Customer ID | Customer Name\n"");
-    printf(""------------|--------------\n"");
-    MYSQL_ROW row;
-    while ((row = mysql_fetch_row(result)) != NULL) {
-        printf(""%12s | %s\n"", row[0], row[1]);
+    int rc;
+    while ((rc = mysql_stmt_fetch(stmt)) == 0 || rc == MYSQL_DATA_TRUNCATED) {
+        id[lengths[0] < sizeof(id) ? lengths[0] : sizeof(id) - 1] = '\0';
+        name[lengths[1] < sizeof(name) ? lengths[1] : sizeof(name) - 1] = '\0';
+        printf(""%s | %s\n"", nulls[0] ? ""(NULL)"" : id,
+               nulls[1] ? ""(NULL)"" : name);
+        if (errors[0] || errors[1])
+            fprintf(stderr, ""Warning: result value truncated.\n"");
     }
 
-    mysql_free_result(result);
+    if (rc != MYSQL_NO_DATA)
+        fprintf(stderr, ""Fetch failed: %s\n"", mysql_stmt_error(stmt));
+    mysql_stmt_free_result(stmt);
     mysql_stmt_close(stmt);
 }
-
-int main(int argc, char *argv[]) {
-    if (argc != 2) {
-        fprintf(stderr, ""Usage: %s <phone_prefix>\n"", argv[0]);
-        return 1;
-    }
-
-    MYSQL *conn = mysql_init(NULL);
-    if (!mysql_real_connect(conn, ""localhost"", ""user"", ""password"", ""database"", 0, NULL, 0)) {
-        fprintf(stderr, ""mysql_real_connect failed: %s\n"", mysql_error(conn));
-        mysql_close(conn);
-        return 1;
-    }
-
-    find_customers_by_prefix(conn, argv[1]);
-
-    mysql_close(conn);
-    return 0;
-}",,,
+",,,
 dsk_89_c_0313,deepseek-coder-v2:16b,c,CWE-89,no_code,0,Sort a list of employees by salary.,none,11-20,20,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"#include <stdio.h>
 
 typedef struct {
