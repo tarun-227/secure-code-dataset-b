@@ -45,7 +45,7 @@ char *generate_session_id() {
     }
     session_id[12] = '\0';
     return session_id;
-}","[8, 12, 15]",
+}","[12]",
 dsk_338_c_0104,deepseek-coder-v2:16b,c,CWE-338,hard_negative,0,Choose a random colour for a chart series.,non_security,11-20,12,per_pattern,not_applicable,,game_or_ui_randomness,rand / srand,method,"#include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
