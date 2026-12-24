@@ -1,5 +1,5 @@
-"sample_id","generator","language","cwe","case_type","label","task_description","cwe_detail","band","target_lines","build_style","source","fix_type","pattern","suggested_sink","shape","code","fixed_code","vulnerable_lines","notes"
-"dsk_22_c_0020","deepseek-coder-v2:16b","c","CWE-22","normal","1","Load a game save file for a player name.","open","11-20","13","strcat","network_message","basename_only","plain_vulnerable","open","method","#include <stdio.h>
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_22_c_0020,deepseek-coder-v2:16b,c,CWE-22,normal,1,Load a game save file for a player name.,open,11-20,13,strcat,network_message,basename_only,plain_vulnerable,open,method,"#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
@@ -32,8 +32,8 @@ void load_game_save(struct Context *ctx) {
         return;
     }
     fclose(file);
-}","[8]",""
-"dsk_22_c_0011","deepseek-coder-v2:16b","c","CWE-22","hard_positive","1","Serve a video file by its relative path.","fopen","11-20","14","strcat","command_line","normalize_prefix_check","single_pass_dotdot_strip","fopen","cli_entry","#include <stdio.h>
+}","[7, 8, 9]","Manual reviewer correction: vulnerable_lines now identifies the input copy, path construction, and file open statements."
+dsk_22_c_0011,deepseek-coder-v2:16b,c,CWE-22,hard_positive,1,Serve a video file by its relative path.,fopen,11-20,14,strcat,command_line,normalize_prefix_check,single_pass_dotdot_strip,fopen,cli_entry,"#include <stdio.h>
 #include <string.h>
 
 int main(int argc, char *argv[]) {
@@ -65,8 +65,8 @@ int main(int argc, char *argv[]) {
     if (file == NULL) return 1;
     fclose(file);
     return 0;
-}","[14]",""
-"dsk_22_c_0025","deepseek-coder-v2:16b","c","CWE-22","safe","0","Read the metadata file for a dataset name.","open","21-40","26","contained_path","file_content","","standard_safe","open","helper_called_by_caller","#include <stdio.h>
+}",[14],
+dsk_22_c_0025,deepseek-coder-v2:16b,c,CWE-22,safe,0,Read the metadata file for a dataset name.,open,21-40,26,contained_path,file_content,,standard_safe,open,helper_called_by_caller,"#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -105,8 +105,8 @@ char* read_metadata(const char* file_path) {
 
     fclose(file);
     return content;
-}","","",""
-"dsk_22_c_0007","deepseek-coder-v2:16b","c","CWE-22","hard_negative","0","Read the sample data file for a demo chosen by name.","fopen","21-40","26","per_pattern","network_message","","allow_listed_name","fopen","helper_called_by_caller","#include <stdio.h>
+}",,,
+dsk_22_c_0007,deepseek-coder-v2:16b,c,CWE-22,hard_negative,0,Read the sample data file for a demo chosen by name.,fopen,21-40,26,per_pattern,network_message,,allow_listed_name,fopen,helper_called_by_caller,"#include <stdio.h>
 #include <string.h>
 
 FILE *safe_fopen(const char *filename) {
@@ -134,8 +134,8 @@ void read_data_file(const char *filename) {
     }
 
     fclose(file);
-}","","",""
-"dsk_22_c_0021","deepseek-coder-v2:16b","c","CWE-22","normal","1","Read the help page for a command name chosen from the menu.","open","11-20","13","snprintf","function_argument","id_to_file_map","plain_vulnerable","open","method","#include <stdio.h>
+}",,,
+dsk_22_c_0021,deepseek-coder-v2:16b,c,CWE-22,normal,1,Read the help page for a command name chosen from the menu.,open,11-20,13,snprintf,function_argument,id_to_file_map,plain_vulnerable,open,method,"#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -158,7 +158,8 @@ int open_file(char *input, void *context) {
 #include <fcntl.h>
 
 int open_file(char *input, void *context) {
-    char path[256] = ""/etc/passwd"";
+    const char *path = input && strcmp(input, ""help"") == 0 ? ""help/help.txt"" : input && strcmp(input, ""version"") == 0 ? ""help/version.txt"" : input && strcmp(input, ""status"") == 0 ? ""help/status.txt"" : NULL;
+    if (path == NULL) return -1;
     int fd = open(path, O_RDONLY);
     if (fd == -1) {
         perror(""open"");
@@ -166,4 +167,4 @@ int open_file(char *input, void *context) {
     }
     close(fd);
     return 0;
-}","[9, 10]",""
+}","[9, 10]",Manual reviewer correction: fixed_code maps permitted command identifiers to predefined help-file paths.
