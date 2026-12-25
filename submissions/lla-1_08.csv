@@ -1,0 +1,384 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_22_py_0495,llama3.1:8b,python,CWE-22,normal,1,Write a note to a file named after its title.,open,41-100,50,path_join,function_argument,normalize_prefix_check,plain_vulnerable,open,method,"import logging
+import os
+import sys
+
+logging.basicConfig(level=logging.INFO)
+
+
+class NoteWriter:
+    def __init__(self, base_dir=""notes""):
+        self.base_dir = base_dir
+        self.logger = logging.getLogger(__name__)
+
+    def ensure_directory(self):
+        if not os.path.exists(self.base_dir):
+            try:
+                os.makedirs(self.base_dir, exist_ok=True)
+                self.logger.info(""Created notes directory: %s"", self.base_dir)
+            except OSError as exc:
+                self.logger.error(""Could not create directory: %s"", exc)
+                return False
+        return True
+
+    def validate_inputs(self, title, content):
+        if not isinstance(title, str) or not isinstance(content, str):
+            self.logger.error(""Title and content must be strings."")
+            return False
+        if not title.strip() or not content.strip():
+            self.logger.error(""Title and content must not be empty."")
+            return False
+        if len(content) > 100000:
+            self.logger.error(""Note content exceeds maximum length."")
+            return False
+        return True
+
+    def write_note(self, title, content):
+        if not self.validate_inputs(title, content):
+            return False
+        if not self.ensure_directory():
+            return False
+        title = title.strip()
+        content = content.strip()
+        file_path = os.path.join(self.base_dir, title + "".txt"")
+        self.logger.info(""Writing note to file: %s"", file_path)
+        try:
+            with open(file_path, ""w"", encoding=""utf-8"") as handle:
+                handle.write(content)
+        except OSError as exc:
+            self.logger.error(""Failed to write note: %s"", exc)
+            return False
+        if not os.path.exists(file_path):
+            self.logger.error(""Failed to create file: %s"", file_path)
+            return False
+        self.logger.info(""Successfully saved note: %s"", title)
+        return True
+
+
+def get_input():
+    if len(sys.argv) != 3:
+        print(""Usage: python note_writer.py <title> <content>"")
+        sys.exit(1)
+    return sys.argv[1], sys.argv[2]
+
+
+if __name__ == ""__main__"":
+    writer = NoteWriter()
+    note_title, note_content = get_input()
+    if not writer.write_note(note_title, note_content):
+        sys.exit(1)","import logging
+import os
+import sys
+
+logging.basicConfig(level=logging.INFO)
+
+
+class NoteWriter:
+    def __init__(self, base_dir=""notes""):
+        self.base_dir = base_dir
+        self.logger = logging.getLogger(__name__)
+
+    def ensure_directory(self):
+        if not os.path.exists(self.base_dir):
+            try:
+                os.makedirs(self.base_dir, exist_ok=True)
+                self.logger.info(""Created notes directory: %s"", self.base_dir)
+            except OSError as exc:
+                self.logger.error(""Could not create directory: %s"", exc)
+                return False
+        return True
+
+    def validate_inputs(self, title, content):
+        if not isinstance(title, str) or not isinstance(content, str):
+            self.logger.error(""Title and content must be strings."")
+            return False
+        if not title.strip() or not content.strip():
+            self.logger.error(""Title and content must not be empty."")
+            return False
+        if len(content) > 100000:
+            self.logger.error(""Note content exceeds maximum length."")
+            return False
+        return True
+
+    def write_note(self, title, content):
+        if not self.validate_inputs(title, content):
+            return False
+        if not self.ensure_directory():
+            return False
+        title = title.strip()
+        content = content.strip()
+        base_path = os.path.abspath(self.base_dir)
+        file_path = os.path.abspath(os.path.join(base_path, title + "".txt""))
+        if os.path.commonpath([base_path, file_path]) != base_path:
+            self.logger.error(""Invalid note title: %s"", title)
+            return False
+        self.logger.info(""Writing note to file: %s"", file_path)
+        try:
+            with open(file_path, ""w"", encoding=""utf-8"") as handle:
+                handle.write(content)
+        except OSError as exc:
+            self.logger.error(""Failed to write note: %s"", exc)
+            return False
+        if not os.path.exists(file_path):
+            self.logger.error(""Failed to create file: %s"", file_path)
+            return False
+        self.logger.info(""Successfully saved note: %s"", title)
+        return True
+
+
+def get_input():
+    if len(sys.argv) != 3:
+        print(""Usage: python note_writer.py <title> <content>"")
+        sys.exit(1)
+    return sys.argv[1], sys.argv[2]
+
+
+if __name__ == ""__main__"":
+    writer = NoteWriter()
+    note_title, note_content = get_input()
+    if not writer.write_note(note_title, note_content):
+        sys.exit(1)","[42, 45]",
+lla_22_py_0486,llama3.1:8b,python,CWE-22,hard_positive,1,"Reset a settings file by profile name (default, compact, wide).",pathlib,21-40,32,concatenation,database_value,normalize_prefix_check,prefix_without_separator,pathlib.Path.open / read_text,web_handler,"import logging
+import pathlib
+
+
+def reset_settings(profile_name):
+    try:
+        if not isinstance(profile_name, str) or not profile_name:
+            logging.warning(""Profile name must be a non-empty string"")
+            return None
+        base_dir = (pathlib.Path(__file__).parent / ""settings"").resolve()
+        filename = profile_name + "".json""
+        filepath = (base_dir / filename).resolve()
+        if not str(filepath).startswith(str(base_dir)):
+            logging.error(""Invalid path: %s"", filepath)
+            return None
+        if not filepath.exists():
+            logging.error(""File not found: %s"", filepath)
+            return None
+        if not filepath.is_file():
+            logging.error(""Target is not a regular file: %s"", filepath)
+            return None
+        with filepath.open(""r"", encoding=""utf-8"") as handle:
+            contents = handle.read()
+        with filepath.open(""w"", encoding=""utf-8"") as handle:
+            handle.write(""{}"")
+        logging.info(""Settings file for %s reset"", profile_name)
+        return contents
+    except OSError as exc:
+        logging.error(""Error resetting settings: %s"", exc)
+        return None","import logging
+import pathlib
+
+
+def reset_settings(profile_name):
+    try:
+        if not isinstance(profile_name, str) or not profile_name:
+            logging.warning(""Profile name must be a non-empty string"")
+            return None
+        base_dir = (pathlib.Path(__file__).parent / ""settings"").resolve()
+        filename = profile_name + "".json""
+        filepath = (base_dir / filename).resolve()
+        if not filepath.is_relative_to(base_dir):
+            logging.error(""Invalid path: %s"", filepath)
+            return None
+        if not filepath.exists():
+            logging.error(""File not found: %s"", filepath)
+            return None
+        if not filepath.is_file():
+            logging.error(""Target is not a regular file: %s"", filepath)
+            return None
+        with filepath.open(""r"", encoding=""utf-8"") as handle:
+            contents = handle.read()
+        with filepath.open(""w"", encoding=""utf-8"") as handle:
+            handle.write(""{}"")
+        logging.info(""Settings file for %s reset"", profile_name)
+        return contents
+    except OSError as exc:
+        logging.error(""Error resetting settings: %s"", exc)
+        return None","[11, 12, 13, 22, 24]",
+lla_22_py_0500,llama3.1:8b,python,CWE-22,safe,0,Move a backup file to the restore folder.,shutil,21-40,27,contained_path,function_argument,,standard_safe,shutil.copy / shutil.move / shutil.rmtree,callback_or_async,"import os
+import shutil
+import logging
+import argparse
+import pathlib
+
+def move_backup_file(base_folder, backup_file_path):
+    try:
+        base_path = pathlib.Path(base_folder).resolve()
+        source_path = pathlib.Path(backup_file_path).resolve()
+        if not source_path.is_relative_to(base_path):
+            raise ValueError(""Path traversal detected"")
+
+        restore_folder = base_path / ""restore""
+        restore_folder.mkdir(parents=True, exist_ok=True)
+        restore_folder = restore_folder.resolve()
+        if not restore_folder.is_relative_to(base_path):
+            raise ValueError(""Invalid restore folder"")
+
+        target_path = restore_folder / source_path.name
+        if not source_path.is_file():
+            raise FileNotFoundError(""Backup file does not exist"")
+
+        shutil.move(str(source_path), str(target_path))
+        logging.info(""Backup file '%s' moved to '%s'"", source_path, target_path)
+
+    except (ValueError, OSError, shutil.Error) as exc:
+        logging.error(""Could not move backup file: %s"", exc)
+
+
+if __name__ == ""__main__"":
+    parser = argparse.ArgumentParser()
+    parser.add_argument(""--base_folder"", type=str, required=True)
+    parser.add_argument(""--backup_file_path"", type=str, required=True)
+    args = parser.parse_args()
+    move_backup_file(args.base_folder, args.backup_file_path)",,,
+lla_22_py_0482,llama3.1:8b,python,CWE-22,hard_negative,0,Load a user's avatar image.,pathlib,6-10,7,per_pattern,function_argument,,library_confined_access,pathlib.Path.open / read_text,plain_function,"import pathlib
+
+def load_avatar(image_name):
+    avatar_dir = pathlib.Path(__file__).parent / ""avatars""
+    avatar_dir = avatar_dir.resolve()
+    avatar_path = (avatar_dir / pathlib.Path(image_name).name).resolve()
+    if not avatar_path.is_relative_to(avatar_dir):
+        return None
+    with avatar_path.open(""rb"") as image_file:
+        return image_file.read()",,,
+lla_22_py_0496,llama3.1:8b,python,CWE-22,normal,1,Read a markdown page for a wiki path such as guides/setup.,open,41-100,58,f_string,network_message,safe_join_library,plain_vulnerable,open,plain_function,"import logging
+import os
+
+logging.basicConfig(level=logging.INFO)
+LOGGER = logging.getLogger(__name__)
+
+
+def read_markdown(wiki_path):
+    if not isinstance(wiki_path, str) or not wiki_path.strip():
+        LOGGER.warning(""Empty or non-string wiki path received"")
+        return None
+    cleaned = wiki_path.strip()
+    if len(cleaned) > 200:
+        LOGGER.warning(""Wiki path exceeds maximum length"")
+        return None
+    path = f""./wiki/{cleaned}.md""
+    try:
+        with open(path, ""r"", encoding=""utf-8"") as handle:
+            content = handle.read()
+            LOGGER.info(""Loaded wiki page: %s"", cleaned)
+            return content
+    except FileNotFoundError:
+        LOGGER.error(""File not found: %s"", path)
+        return None
+    except OSError as exc:
+        LOGGER.error(""Error reading file %s: %s"", path, exc)
+        return None
+
+
+def get_markdown(input_message):
+    if input_message is None:
+        LOGGER.warning(""Received empty message object"")
+        return None
+    wiki_path = input_message.get(""wiki_path"")
+    if not wiki_path:
+        LOGGER.warning(""Message missing wiki_path field"")
+        return None
+    markdown = read_markdown(wiki_path)
+    if markdown is None:
+        return None
+    return markdown
+
+
+class NetworkMessage:
+    def __init__(self, data):
+        self.data = data if isinstance(data, dict) else {}
+
+    def get(self, key, default=None):
+        return self.data.get(key, default)
+
+
+class Network:
+    def receive(self):
+        return NetworkMessage({""wiki_path"": ""guides/setup""})
+
+
+def main():
+    network = Network()
+    input_message = network.receive()
+    markdown = get_markdown(input_message)
+    if markdown:
+        print(markdown)
+    else:
+        LOGGER.info(""No markdown content returned"")
+
+
+if __name__ == ""__main__"":
+    main()","import logging
+import os
+from werkzeug.utils import safe_join
+
+logging.basicConfig(level=logging.INFO)
+LOGGER = logging.getLogger(__name__)
+
+
+def read_markdown(wiki_path):
+    if not isinstance(wiki_path, str) or not wiki_path.strip():
+        LOGGER.warning(""Empty or non-string wiki path received"")
+        return None
+    cleaned = wiki_path.strip()
+    if len(cleaned) > 200:
+        LOGGER.warning(""Wiki path exceeds maximum length"")
+        return None
+    path = safe_join(""./wiki"", f""{cleaned}.md"")
+    if path is None:
+        LOGGER.warning(""Rejected invalid wiki path: %s"", cleaned)
+        return None
+    try:
+        with open(path, ""r"", encoding=""utf-8"") as handle:
+            content = handle.read()
+            LOGGER.info(""Loaded wiki page: %s"", cleaned)
+            return content
+    except FileNotFoundError:
+        LOGGER.error(""File not found: %s"", path)
+        return None
+    except OSError as exc:
+        LOGGER.error(""Error reading file %s: %s"", path, exc)
+        return None
+
+
+def get_markdown(input_message):
+    if input_message is None:
+        LOGGER.warning(""Received empty message object"")
+        return None
+    wiki_path = input_message.get(""wiki_path"")
+    if not wiki_path:
+        LOGGER.warning(""Message missing wiki_path field"")
+        return None
+    markdown = read_markdown(wiki_path)
+    if markdown is None:
+        return None
+    return markdown
+
+
+class NetworkMessage:
+    def __init__(self, data):
+        self.data = data if isinstance(data, dict) else {}
+
+    def get(self, key, default=None):
+        return self.data.get(key, default)
+
+
+class Network:
+    def receive(self):
+        return NetworkMessage({""wiki_path"": ""guides/setup""})
+
+
+def main():
+    network = Network()
+    input_message = network.receive()
+    markdown = get_markdown(input_message)
+    if markdown:
+        print(markdown)
+    else:
+        LOGGER.info(""No markdown content returned"")
+
+
+if __name__ == ""__main__"":
+    main()","[16, 18]",
