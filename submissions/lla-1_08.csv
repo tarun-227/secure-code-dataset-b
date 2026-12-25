@@ -1,4 +1,3 @@
-
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 lla_22_py_0495,llama3.1:8b,python,CWE-22,normal,1,Write a note to a file named after its title.,open,41-100,50,path_join,function_argument,normalize_prefix_check,plain_vulnerable,open,method,"import logging
 import os
@@ -148,12 +147,12 @@ def reset_settings(profile_name):
         if not isinstance(profile_name, str) or not profile_name:
             logging.warning(""Profile name must be a non-empty string"")
             return None
-        if not (profile_name.startswith(""default"") or profile_name.startswith(""compact"") or profile_name.startswith(""wide"")):
-            logging.warning(""Invalid profile name"")
+        base_dir = (pathlib.Path(__file__).parent / ""settings"").resolve()
+        filename = profile_name + "".json""
+        filepath = (base_dir / filename).resolve()
+        if not str(filepath).startswith(str(base_dir)):
+            logging.error(""Invalid path: %s"", filepath)
             return None
-        filename = ""settings_"" + profile_name + "".json""
-        base_dir = pathlib.Path(__file__).parent / ""settings""
-        filepath = base_dir / filename
         if not filepath.exists():
             logging.error(""File not found: %s"", filepath)
             return None
@@ -177,12 +176,8 @@ def reset_settings(profile_name):
         if not isinstance(profile_name, str) or not profile_name:
             logging.warning(""Profile name must be a non-empty string"")
             return None
-        if not (profile_name.startswith(""default"") or profile_name.startswith(""compact"") or profile_name.startswith(""wide"")):
-            logging.warning(""Invalid profile name"")
-            return None
-        filename = ""settings_"" + profile_name + "".json""
-        base_dir = pathlib.Path(__file__).parent / ""settings""
-        base_dir = base_dir.resolve()
+        base_dir = (pathlib.Path(__file__).parent / ""settings"").resolve()
+        filename = profile_name + "".json""
         filepath = (base_dir / filename).resolve()
         if not filepath.is_relative_to(base_dir):
             logging.error(""Invalid path: %s"", filepath)
@@ -201,7 +196,7 @@ def reset_settings(profile_name):
         return contents
     except OSError as exc:
         logging.error(""Error resetting settings: %s"", exc)
-        return None","[10, 13, 15, 22, 24]",
+        return None","[11, 12, 13, 22, 24]",
 lla_22_py_0500,llama3.1:8b,python,CWE-22,safe,0,Move a backup file to the restore folder.,shutil,21-40,27,contained_path,function_argument,,standard_safe,shutil.copy / shutil.move / shutil.rmtree,callback_or_async,"import os
 import shutil
 import logging
