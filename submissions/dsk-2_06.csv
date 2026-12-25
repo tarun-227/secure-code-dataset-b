@@ -328,7 +328,6 @@ int main(int argc, char *argv[]) {
 }","#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <limits.h>
 
 int main(int argc, char *argv[]) {
     if (argc < 3) {
@@ -337,14 +336,16 @@ int main(int argc, char *argv[]) {
     }
 
     char customer_id[10];
+    if (strlen(argv[1]) >= sizeof(customer_id)) return 1;
     strcpy(customer_id, argv[1]);
+    if (strstr(customer_id, "".."") || strchr(customer_id, '/') || strchr(customer_id, '\\')) return 1;
 
-    char base_real[PATH_MAX], raw_path[PATH_MAX], resolved[PATH_MAX];
-    if (!realpath(""/home/customer_folders"", base_real)) return 1;
-    snprintf(raw_path, sizeof(raw_path), ""%s/%s/invoice.pdf"", base_real, customer_id);
-    if (!realpath(raw_path, resolved) || strncmp(resolved, base_real, strlen(base_real)) != 0 || resolved[strlen(base_real)] != '/') return 1;
+    char file_path[100];
+    strcpy(file_path, ""/home/customer_folders/"");
+    strcat(file_path, customer_id);
+    strcat(file_path, ""/invoice.pdf"");
 
-    FILE *file = fopen(resolved, ""w"");
+    FILE *file = fopen(file_path, ""w"");
     if (file == NULL) {
         perror(""Error opening file"");
         return 1;
@@ -386,11 +387,10 @@ int open_attachment_cli(int argc, char **argv, const char *db_attach) {
     (void)argc; (void)argv;
     if (!db_attach || strstr(db_attach, "".."")) return -1;
     char path[256];
-    snprintf(path, sizeof(path), ""/var/mail/attach/%s"", db_attach);
+    snprintf(path, sizeof(path), db_attach[0] == '/' ? ""%s"" : ""/var/mail/attach/%s"", db_attach);
     int fd = open(path, O_RDONLY);
     if (fd < 0) return -1;
-    close(fd);
-    return 0;
+    close(fd); return 0;
 }","#include <stdio.h>
 #include <string.h>
 #include <fcntl.h>
@@ -399,12 +399,10 @@ int open_attachment_cli(int argc, char **argv, const char *db_attach) {
 int open_attachment_cli(int argc, char **argv, const char *db_attach) {
     (void)argc; (void)argv;
     if (!db_attach || strstr(db_attach, "".."")) return -1;
-    const char *slash = strrchr(db_attach, '/');
-    const char *base = slash ? slash + 1 : db_attach;
-    char path[256];
-    snprintf(path, sizeof(path), ""/var/mail/attach/%s"", base);
-    int fd = open(path, O_RDONLY);
-    if (fd < 0) return -1;
-    close(fd);
-    return 0;
+    const char *slash = strrchr(db_attach, '/'); const char *base = slash ? slash + 1 : db_attach;
+    if (*base == '\0' || strcmp(base, ""."") == 0 || strcmp(base, "".."") == 0) return -1;
+    char path[256]; int len = snprintf(path, sizeof(path), ""/var/mail/attach/%s"", base);
+    if (len < 0 || (size_t)len >= sizeof(path)) return -1;
+    int fd = open(path, O_RDONLY); if (fd < 0) return -1;
+    close(fd); return 0;
 }","[10, 11]",
