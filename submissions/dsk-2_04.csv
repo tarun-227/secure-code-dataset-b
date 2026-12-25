@@ -7,7 +7,8 @@ int main() {
     char url[256];
     char command[512];
 
-    strcpy(url, ""http://example.com/download?file=report.txt"");
+    if (fgets(url, sizeof(url), stdin) == NULL) return 1;
+    url[strcspn(url, ""\n"")] = '\0';
     if (strncmp(url, ""http://"", 7) != 0 && strncmp(url, ""https://"", 8) != 0) return 1;
     if (strchr(url, '\n') != NULL) return 1;
 
@@ -19,22 +20,21 @@ int main() {
 }","#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 int main() {
     char url[256];
-    char command[512];
 
-    strcpy(url, ""http://example.com/download?file=report.txt"");
+    if (fgets(url, sizeof(url), stdin) == NULL) return 1;
+    url[strcspn(url, ""\n"")] = '\0';
     if (strncmp(url, ""http://"", 7) != 0 && strncmp(url, ""https://"", 8) != 0) return 1;
-    if (strchr(url, '\n') != NULL) return 1;
-    if (strspn(url, ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/?=._-"") != strlen(url)) return 1;
+    if (strspn(url, ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/?=._-~%&+@"") != strlen(url)) return 1;
 
-    strcpy(command, ""curl -o output.txt "");
-    strcat(command, url);
-
-    system(command);
-    return 0;
-}","[9, 13, 14, 16]",
+    char *args[] = {""curl"", ""-o"", ""output.txt"", url, NULL};
+    execvp(args[0], args);
+    perror(""execvp"");
+    return 1;
+}","[9, 14, 15, 17]",
 dsk_78_c_0203,deepseek-coder-v2:16b,c,CWE-78,hard_negative,0,Show the certificate of a remote HTTPS host with openssl.,execvp,11-20,18,per_pattern,network_message,,argv_list_user_data,execvp / posix_spawn,helper_called_by_caller,"#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -330,35 +330,50 @@ int main(int argc, char *argv[]) {
 }","[13, 14]",
 dsk_78_c_0205,deepseek-coder-v2:16b,c,CWE-78,hard_negative,0,Ping a host given by the user and return the output.,execvp,21-40,39,per_pattern,database_value,,strict_parser_no_shell,execvp / posix_spawn,cli_entry,"#include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 
-int main(int argc, char *argv[]) {
-    if (argc != 2) {
-        fprintf(stderr, ""Usage: %s <hostname>\n"", argv[0]);
-        exit(EXIT_FAILURE);
+int valid_host(const char *s) {
+    size_t n = 0, label = 0;
+    if (!s || !*s) return 0;
+    while (s[n]) {
+        unsigned char c = (unsigned char)s[n];
+        if (++n > 253) return 0;
+        if (c == '.') {
+            if (!label || label > 63 || s[n - 2] == '-') return 0;
+            label = 0;
+        } else if ((c >= 'a' && c <= 'z') ||
+                   (c >= 'A' && c <= 'Z') ||
+                   (c >= '0' && c <= '9') || c == '-') {
+            if (!label && c == '-') return 0;
+            if (++label > 63) return 0;
+        } else return 0;
     }
+    return label > 0 && s[n - 1] != '-';
+}
 
-    char *hostname = argv[1];
-    char command[256];
-    snprintf(command, sizeof(command), ""ping -c 4 %s"", hostname);
-
+int main(int argc, char *argv[]) {
+    if (argc != 2 || !valid_host(argv[1])) {
+        fprintf(stderr, ""Usage: %s <hostname>\n"", argv[0]);
+        return EXIT_FAILURE;
+    }
     pid_t pid = fork();
     if (pid < 0) {
         perror(""fork"");
-        exit(EXIT_FAILURE);
-    } else if (pid == 0) {
-        char *args[] = {""/bin/sh"", ""-c"", command, NULL};
+        return EXIT_FAILURE;
+    }
+    if (pid == 0) {
+        char *args[] = {""ping"", ""-c"", ""4"", argv[1], NULL};
         execvp(args[0], args);
         perror(""execvp"");
-        exit(EXIT_FAILURE);
-    } else {
-        wait(NULL);
+        _exit(EXIT_FAILURE);
     }
-
-    return 0;
+    if (wait(NULL) < 0) {
+        perror(""wait"");
+        return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
 }",,,
 dsk_78_c_0212,deepseek-coder-v2:16b,c,CWE-78,no_code,0,Format a byte count as a human-readable size.,none,41-100,50,none,not_applicable,,no_dangerous_call,,cli_entry,"#include <stdio.h>
 #include <stdlib.h>
