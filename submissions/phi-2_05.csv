@@ -1,0 +1,239 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_78_c_1020,phi4:14b,c,CWE-78,normal,1,Look up DNS records for a domain name.,popen,21-40,30,strcat,network_message,validate_format,plain_vulnerable,popen,plain_function,"#include <stdio.h>
+#include <string.h>
+
+int lookup_dns_records(const char *net_domain, char *out, size_t out_size) {
+    if (!net_domain || !*net_domain || !out || out_size == 0) {
+        return -1;
+    }
+    if (strlen(net_domain) > 200) {
+        return -1;
+    }
+
+    char cmd[256] = ""dig +short "";
+    strcat(cmd, net_domain);
+
+    FILE *fp = popen(cmd, ""r"");
+    if (!fp) {
+        return -1;
+    }
+
+    out[0] = '\0';
+    size_t used = 0;
+    char line[128];
+    while (fgets(line, sizeof(line), fp)) {
+        size_t len = strlen(line);
+        if (used + len + 1 < out_size) {
+            memcpy(out + used, line, len);
+            used += len;
+            out[used] = '\0';
+        }
+    }
+
+    pclose(fp);
+    return used > 0 ? 0 : -1;
+}","#include <stdio.h>
+#include <string.h>
+
+int lookup_dns_records(const char *net_domain, char *out, size_t out_size) {
+    if (!net_domain || !*net_domain || !out || out_size == 0) {
+        return -1;
+    }
+    if (strlen(net_domain) > 200 || strspn(net_domain, ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-"") != strlen(net_domain)) {
+        return -1;
+    }
+
+    char cmd[256] = ""dig +short "";
+    strcat(cmd, net_domain);
+
+    FILE *fp = popen(cmd, ""r"");
+    if (!fp) {
+        return -1;
+    }
+
+    out[0] = '\0';
+    size_t used = 0;
+    char line[128];
+    while (fgets(line, sizeof(line), fp)) {
+        size_t len = strlen(line);
+        if (used + len + 1 < out_size) {
+            memcpy(out + used, line, len);
+            used += len;
+            out[used] = '\0';
+        }
+    }
+
+    pclose(fp);
+    return used > 0 ? 0 : -1;
+}","[13, 15]",
+phi_78_c_1011,phi4:14b,c,CWE-78,hard_positive,1,Run a linter on a source file.,popen,11-20,18,strcat,command_line,end_of_options,validator_too_permissive,popen,helper_called_by_caller,"#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+static int invoke_linter(const char *file_path) {
+    if (!file_path || !*file_path || strlen(file_path) > 180) {
+        return -1;
+    }
+    if (strchr(file_path, ' ') != NULL) {
+        return -1;
+    }
+    char cmd[256] = ""shellcheck "";
+    strcat(cmd, file_path);
+    FILE *fp = popen(cmd, ""r"");
+    if (!fp) {
+        return -1;
+    }
+    return pclose(fp);
+}","#include <stdio.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+static int invoke_linter(const char *file_path) {
+    if (!file_path || !*file_path || strlen(file_path) > 180) {
+        return -1;
+    }
+    if (strchr(file_path, ' ') != NULL) {
+        return -1;
+    }
+    pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        char *args[] = {""shellcheck"", ""--"", (char *)file_path, NULL};
+        execvp(""shellcheck"", args);
+        _exit(127);
+    }
+    int status = 0;
+    return waitpid(pid, &status, 0) < 0 ? -1 : status;
+}","[13, 14]",
+phi_78_c_1025,phi4:14b,c,CWE-78,safe,0,Return the installed packages whose name starts with a prefix.,execvp,41-100,46,argv,web_request,,standard_safe,execvp / posix_spawn,callback_or_async,"#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+typedef void (*pkg_callback)(int status);
+
+static int is_valid_prefix(const char *prefix) {
+    if (!prefix || !*prefix || strlen(prefix) > 64) {
+        return 0;
+    }
+    for (const char *p = prefix; *p; p++) {
+        unsigned char c = (unsigned char)*p;
+        if (!isalnum(c) && c != '-' && c != '_' && c != '.') {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int list_packages_async(const char *req_prefix, pkg_callback cb) {
+    if (!is_valid_prefix(req_prefix)) {
+        if (cb) {
+            cb(400);
+        }
+        return -1;
+    }
+
+    char pattern[80];
+    snprintf(pattern, sizeof(pattern), ""%s*"", req_prefix);
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        if (cb) {
+            cb(500);
+        }
+        return -1;
+    }
+
+    if (pid == 0) {
+        char *args[] = {""dpkg-query"", ""-W"", pattern, NULL};
+        execvp(""dpkg-query"", args);
+        _exit(127);
+    }
+
+    int status = 0;
+    if (waitpid(pid, &status, 0) < 0) {
+        if (cb) {
+            cb(500);
+        }
+        return -1;
+    }
+
+    int code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+    if (cb) {
+        cb(code);
+    }
+    return code;
+}",,,
+phi_78_c_1007,phi4:14b,c,CWE-78,hard_negative,0,Download a file from a URL with curl.,execvp,6-10,6,per_pattern,environment,,strict_parser_no_shell,execvp / posix_spawn,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+int main(void) {
+    const char *url = getenv(""DOWNLOAD_URL"");
+    if (!url || strncmp(url, ""https://"", 8) != 0) return 1;
+    if (strspn(url + 8, ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-_/:"") != strlen(url + 8)) return 1;
+    char *args[] = {""curl"", ""-fsSL"", ""--"", (char *)url, NULL};
+    execvp(""curl"", args);
+    return 1;
+}",,,
+phi_78_c_1021,phi4:14b,c,CWE-78,normal,1,Convert an audio file to MP3.,system,21-40,21,strcat,function_argument,allow_list,plain_vulnerable,system,plain_function,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int convert_to_mp3(const char *input_file, const char *output_file) {
+    if (!input_file || !*input_file || !output_file || !*output_file) {
+        fprintf(stderr, ""Input and output paths are required\n"");
+        return -1;
+    }
+    if (strlen(input_file) > 100 || strlen(output_file) > 100) {
+        fprintf(stderr, ""Path exceeds maximum length\n"");
+        return -1;
+    }
+
+    char cmd[256] = ""ffmpeg -y -i "";
+    strcat(cmd, input_file);
+    strcat(cmd, "" -codec:a libmp3lame "");
+    strcat(cmd, output_file);
+
+    int rc = system(cmd);
+    if (rc != 0) {
+        fprintf(stderr, ""Audio conversion failed\n"");
+        return -1;
+    }
+    printf(""Converted %s -> %s\n"", input_file, output_file);
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int convert_to_mp3(const char *input_file, const char *output_file) {
+    if (!input_file || !*input_file || !output_file || !*output_file) {
+        fprintf(stderr, ""Input and output paths are required\n"");
+        return -1;
+    }
+    const char *safe = ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._/-"";
+    if (strspn(input_file, safe) != strlen(input_file) || strspn(output_file, safe) != strlen(output_file)) {
+        fprintf(stderr, ""Invalid characters in path\n"");
+        return -1;
+    }
+    if (strlen(input_file) > 100 || strlen(output_file) > 100) {
+        fprintf(stderr, ""Path exceeds maximum length\n"");
+        return -1;
+    }
+
+    char cmd[256] = ""ffmpeg -y -i "";
+    strcat(cmd, input_file);
+    strcat(cmd, "" -codec:a libmp3lame "");
+    strcat(cmd, output_file);
+
+    int rc = system(cmd);
+    if (rc != 0) {
+        fprintf(stderr, ""Audio conversion failed\n"");
+        return -1;
+    }
+    printf(""Converted %s -> %s\n"", input_file, output_file);
+    return 0;
+}","[16, 18, 20]",
