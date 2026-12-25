@@ -38,7 +38,7 @@ std::string handleOAuthLogin() {
     std::mt19937 gen(rd());
     std::uniform_int_distribution<> dis(0, 15);
     std::string state;
-    for (int i = 0; i < 8; ++i) state += ""0123456789abcdef""[dis(gen)];
+    for (int i = 0; i < 32; ++i) state += ""0123456789abcdef""[dis(gen)];
     return ""HTTP/1.1 302 Found\r\nLocation: /callback?state="" + state + ""\r\n\r\n"";
 }","#include <fstream>
 #include <random>
@@ -48,7 +48,7 @@ std::string handleOAuthLogin() {
 std::string handleOAuthLogin() {
     std::ifstream urandom(""/dev/urandom"", std::ios::binary);
     std::string state;
-    for (int i = 0; i < 8; ++i) state += ""0123456789abcdef""[urandom.get() & 15];
+    for (int i = 0; i < 32; ++i) state += ""0123456789abcdef""[urandom.get() & 15];
     if (!urandom) throw std::runtime_error(""cannot read /dev/urandom"");
     return ""HTTP/1.1 302 Found\r\nLocation: /callback?state="" + state + ""\r\n\r\n"";
 }","[6, 9]",
@@ -334,73 +334,35 @@ std::vector<int> generateRandomData(const int seed, const int size) {
     auto rng = generateReproducibleRandom(seed);
     return generateRandomData(rng, size);
 }",,,
-lla_338_cpp_0544,llama3.1:8b,cpp,CWE-338,normal,1,Generate a session identifier.,session,11-20,11,libc_rand,not_applicable,os_random_api,plain_vulnerable,std::mt19937 / rand,plain_function,"#include <iostream>
-#include <cstdlib>
+lla_338_cpp_0544,llama3.1:8b,cpp,CWE-338,normal,1,Generate a session identifier.,session,11-20,11,libc_rand,not_applicable,os_random_api,plain_vulnerable,std::mt19937 / rand,plain_function,"#include <cstdlib>
 #include <ctime>
 #include <string>
 
-// Function to generate a session identifier
 std::string generateSessionId() {
-    // Seed random number generator
+    const std::string alphabet = ""0123456789abcdef"";
+    const int length = 32;
+    std::string sessionId = ""sess_"";
     srand(static_cast<unsigned int>(time(0)));
-
-    // Generate a random number between 1 and 1000
-    int randomValue = rand() % 1000 + 1;
-
-    // Check if random value is within valid range
-    if (randomValue < 1 || randomValue > 1000) {
-        // Log error and return empty string
-        std::cerr << ""Error generating session ID: random value out of range"" << std::endl;
-        return """";
+    for (int i = 0; i < length; ++i) {
+        int index = rand() % alphabet.size();
+        sessionId += alphabet[index];
     }
-
-    // Convert random value to string
-    std::string sessionId = std::to_string(randomValue);
-
-    // Check if session ID is too long
-    if (sessionId.length() > 10) {
-        // Log error and return truncated session ID
-        std::cerr << ""Error generating session ID: too long"" << std::endl;
-        return sessionId.substr(0, 10);
-    }
-
-    // Return session ID
     return sessionId;
-}","#include <iostream>
-#include <cstdlib>
-#include <ctime>
+}","#include <stdexcept>
 #include <string>
 #include <sys/random.h>
 
-// Function to generate a session identifier
 std::string generateSessionId() {
-    // Read a random seed from the operating system
-    unsigned int seed;
-    if (getrandom(&seed, sizeof(seed), 0) != static_cast<ssize_t>(sizeof(seed))) return """";
-
-    // Generate a random number between 1 and 1000
-    int randomValue = seed % 1000 + 1;
-
-    // Check if random value is within valid range
-    if (randomValue < 1 || randomValue > 1000) {
-        // Log error and return empty string
-        std::cerr << ""Error generating session ID: random value out of range"" << std::endl;
-        return """";
+    const std::string alphabet = ""0123456789abcdef"";
+    const int length = 32;
+    std::string sessionId = ""sess_"";
+    for (int i = 0; i < length; ++i) {
+        unsigned char byte;
+        if (getrandom(&byte, 1, 0) != 1) throw std::runtime_error(""getrandom failed"");
+        sessionId += alphabet[byte % 16];
     }
-
-    // Convert random value to string
-    std::string sessionId = std::to_string(randomValue);
-
-    // Check if session ID is too long
-    if (sessionId.length() > 10) {
-        // Log error and return truncated session ID
-        std::cerr << ""Error generating session ID: too long"" << std::endl;
-        return sessionId.substr(0, 10);
-    }
-
-    // Return session ID
     return sessionId;
-}","[9, 12]",
+}","[9, 11]",
 lla_338_cpp_0538,llama3.1:8b,cpp,CWE-338,no_code,0,Validate the format of a coupon code.,none,41-100,62,none,not_applicable,,no_dangerous_call,,web_handler,"#include <cctype>
 #include <iostream>
 #include <string>
