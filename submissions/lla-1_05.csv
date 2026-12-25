@@ -40,6 +40,7 @@ import logging
 import subprocess
 
 logging.basicConfig(level=logging.INFO)
+ALLOWED_LINTERS = {""pyflakes"": [""python"", ""-m"", ""pyflakes""]}
 
 def run_linter(file_path):
     if not file_path:
@@ -52,12 +53,12 @@ def run_linter(file_path):
         return ""Error: source path is not a regular file""
     if not os.access(file_path, os.R_OK):
         return ""Error: source file is not readable""
+    if ""pyflakes"" not in ALLOWED_LINTERS:
+        return ""Error: unsupported linter""
     logging.info(""Running linter for %s"", file_path)
     try:
-        result = subprocess.run([""python"", ""-m"", ""pyflakes"", file_path], capture_output=True, text=True, check=False)
-        output = ""\n"".join(line for line in result.stdout.splitlines() if ""no-name-in-module"" not in line)
-        if result.returncode not in (0, 1):
-            return result.stderr
+        result = subprocess.run(ALLOWED_LINTERS[""pyflakes""] + [file_path], capture_output=True, text=True, check=False)
+        output = result.stdout
         if output is None:
             return ""Error: linter returned no output""
         if not output.strip():
@@ -238,21 +239,14 @@ lla_78_py_0682,llama3.1:8b,python,CWE-78,hard_negative,0,Install a package by na
 import logging
 
 def install_package(package_name):
-    if not isinstance(package_name, str):
-        logging.error(""Invalid package name: not a string"")
-        return False
-    if not package_name:
-        logging.error(""Invalid package name: empty string"")
+    if not isinstance(package_name, str) or not package_name or package_name.startswith(""-""):
+        logging.error(""Invalid package name"")
         return False
     try:
-        result = subprocess.run(
-            [""pip"", ""install"", package_name],
-            check=True, text=True,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE
-        )
+        subprocess.run([""pip"", ""install"", package_name], check=True, text=True, capture_output=True)
         return True
     except subprocess.CalledProcessError as exc:
-        logging.error(""Failed to install package: %s"", exc)
+        logging.error(""Package installation failed: %s"", exc)
         return False
 
 def install_package_short(package_name):
