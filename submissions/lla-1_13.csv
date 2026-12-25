@@ -27,7 +27,7 @@ func changePriority(db *sql.DB) http.HandlerFunc {
         _, err = db.Exec(""UPDATE tasks SET priority=? WHERE id=?"", priority, id)
         if err != nil { http.Error(w, err.Error(), http.StatusInternalServerError) }
     }
-}","12,13",
+}","[10, 11]",
 lla_89_go_0753,llama3.1:8b,go,CWE-89,hard_negative,0,"Delete several notifications, given a list of their ids.",database_sql,6-10,8,per_pattern,database_value,,generated_placeholders,db.Query / db.Exec,cli_entry,"package main
 
 import (
