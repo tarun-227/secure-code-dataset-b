@@ -26,7 +26,7 @@ char *issue_service_key(size_t n) {
     for (size_t i = 0; i < limit; i++) buf[i] = (char)('a' + ((unsigned char)buf[i] % 26));
     buf[n] = '\0';
     return buf;
-}",[10],
+}","[8, 10]",
 dsk_338_c_0111,deepseek-coder-v2:16b,c,CWE-338,hard_positive,1,Create a nonce for a signed request.,key,21-40,30,libc_rand,not_applicable,os_random_api,weak_generator_in_helper,rand / srand,callback_or_async,"#include <stdint.h>
 #include <stdlib.h>
 static unsigned int helper_word(unsigned int s) {
@@ -77,7 +77,7 @@ void schedule_nonce_cb(void (*cb)(const uint8_t *, size_t), uint8_t *dst, size_t
     }
     size_t final_len = pos;
     if (cb) cb(dst, final_len);
-}","[6,7]",
+}","[5, 6, 7]",
 dsk_338_c_0125,deepseek-coder-v2:16b,c,CWE-338,safe,0,Generate a temporary password for a new account.,password,6-10,8,csprng,not_applicable,,standard_safe,rand / srand,method,"#include <stdlib.h>
 #include <time.h>
 #include <unistd.h>
@@ -119,4 +119,4 @@ int run_pair_cmd(int argc, char **argv) {
     close(fd);
     printf(""%06u\n"", v % 1000000u);
     return 0;
-}",[7],
+}","[6, 7]",
