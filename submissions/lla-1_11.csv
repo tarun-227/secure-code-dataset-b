@@ -1,0 +1,113 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_338_py_0595,llama3.1:8b,python,CWE-338,normal,1,Generate a random encryption key.,key,11-20,17,python_random_module,not_applicable,system_random,plain_vulnerable,random.choice / random.randint,web_handler,"import random
+
+def generate_secret_key():
+    secret_value = random.randint(1000000000000000000, 9999999999999999999)
+    secret_value = str(secret_value)
+    secret_value = secret_value[:17]
+    return secret_value
+
+def generate_key():
+    return generate_secret_key()
+
+def handle_request():
+    return generate_key()
+
+def handle_request_handler(environ, start_response):
+    return handle_request()
+
+def application(environ, start_response):
+    return handle_request_handler(environ, start_response)","import random
+
+def generate_secret_key():
+    secret_value = random.SystemRandom().randrange(10**17)
+    return str(secret_value)
+
+def generate_key():
+    return generate_secret_key()
+
+def handle_request():
+    return generate_key()
+
+def handle_request_handler(environ, start_response):
+    return handle_request()
+
+def application(environ, start_response):
+    return handle_request_handler(environ, start_response)","[4, 5, 6]",
+lla_338_py_0585,llama3.1:8b,python,CWE-338,hard_positive,1,Generate a password-reset token.,token,6-10,6,python_random_module,not_applicable,secrets_module,secure_seed_for_weak_generator,random.choice / random.randint,helper_called_by_caller,"import logging
+import secrets
+import string
+import random
+
+def generate_token(length=20):
+    if length < 6 or length > 40:
+        raise ValueError(""Token length must be between 6 and 40"")
+
+    seed = secrets.token_bytes(16)
+    random.seed(seed)
+    return ''.join(random.choice(string.ascii_letters + string.digits) for _ in range(length))
+
+def reset_password(token):
+    return generate_token(20)","import logging
+import secrets
+import string
+
+def generate_token(length=20):
+    if length < 6 or length > 40:
+        raise ValueError(""Token length must be between 6 and 40"")
+
+    return ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(length))
+
+def reset_password(token):
+    return generate_token(20)","[11, 12]",
+lla_338_py_0600,llama3.1:8b,python,CWE-338,safe,0,Generate a per-user salt for storing a PIN hash.,salt,6-10,6,csprng,not_applicable,,standard_safe,random.choice / random.randint,plain_function,"import secrets
+import logging
+
+def generate_salt():
+    try:
+        salt = secrets.token_bytes(16)
+        logging.debug('Generated salt: %s', salt.hex())
+        return salt.hex()
+    except Exception as e:
+        logging.error('Failed to generate salt: %s', e)
+        raise",,,
+lla_338_py_0581,llama3.1:8b,python,CWE-338,hard_negative,0,Create a random API key for a new client.,key,11-20,18,per_pattern,not_applicable,,secure_secret_random_elsewhere,random.choice / random.randint,web_handler,"import secrets
+import string
+import hashlib
+
+def generate_api_key():
+    secret = secrets.token_bytes(16)
+    api_key = hashlib.sha256(secret).hexdigest()[:32]
+    return api_key
+
+def create_api_key(client_id):
+    api_key = generate_api_key()
+    return api_key
+
+def handle_api_key_request(request):
+    client_id = request['client_id']
+    return create_api_key(client_id)
+
+def handle_api_key(request):
+    return handle_api_key_request(request)",,,
+lla_338_py_0596,llama3.1:8b,python,CWE-338,normal,1,Generate a session identifier.,session,6-10,8,python_random_module,not_applicable,secrets_module,plain_vulnerable,random.choice / random.randint,callback_or_async,"import random
+import asyncio
+def generate_session_id():
+    secret_value = random.randint(0, 2**32 - 1)
+    session_id = str(secret_value)
+    return session_id
+
+def generate_session_id_async():
+    loop = asyncio.get_running_loop()
+    return loop.run_in_executor(None, generate_session_id)","import random
+import secrets
+import asyncio
+
+def generate_session_id():
+    secret_value = secrets.randbits(32)
+    session_id = str(secret_value)
+    return session_id
+
+def generate_session_id_async():
+    loop = asyncio.get_running_loop()
+    return loop.run_in_executor(None, generate_session_id)","[4, 5]",
