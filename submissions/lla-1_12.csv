@@ -275,12 +275,13 @@ lla_89_go_0758,llama3.1:8b,go,CWE-89,hard_positive,1,Look up a shipment by track
 import (
 	""fmt""
 	""net/http""
+	""strings""
 
 	""github.com/jmoiron/sqlx""
 )
 
 func shipmentHandler(w http.ResponseWriter, r *http.Request, db *sqlx.DB) {
-	tracking := r.URL.Query().Get(""tracking"")
+	tracking := strings.ReplaceAll(r.URL.Query().Get(""tracking""), ""'"", ""\\'"")
 	query := fmt.Sprintf(""SELECT * FROM shipments WHERE tracking_number = '%s'"", tracking)
 	rows, err := db.Queryx(query)
 	if err != nil {
@@ -311,7 +312,7 @@ func shipmentHandler(w http.ResponseWriter, r *http.Request, db *sqlx.DB) {
 		return
 	}
 	defer rows.Close()
-}","[12, 13]",
+}","[12, 13, 14]",
 lla_89_go_0773,llama3.1:8b,go,CWE-89,safe,0,Look up a session record by session token.,database_sql,41-100,56,parameterised,database_value,,standard_safe,db.Query / db.Exec,web_handler,"package main
 
 import (
