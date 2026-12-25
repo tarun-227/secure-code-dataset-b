@@ -1,4 +1,3 @@
-
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 lla_22_py_0498,llama3.1:8b,python,CWE-22,safe,0,Read the help page for a command name chosen from the menu.,open,11-20,12,contained_path,command_line,,standard_safe,open,helper_called_by_caller,"import argparse
 import logging
@@ -32,7 +31,7 @@ def handle_request(environ, start_response):
     export_rows = [""sales"", ""stock"", ""returns""]
     with open(file_path, ""w"", encoding=""utf-8"") as file:
         for item in export_rows:
-            file.write(item + ""\\n"")
+            file.write(item + ""\n"")
     return ""Export created"", 200","import os
 import re
 import json
@@ -42,8 +41,11 @@ def handle_request(environ, start_response):
     if not re.fullmatch(r""(sales|stock|returns)"", query_string):
         return ""Error: Invalid report type"", 400
     file_path = os.path.join(""exports"", query_string + "".csv"")
+    export_rows = [""sales"", ""stock"", ""returns""]
     with open(file_path, ""w"", encoding=""utf-8"") as file:
-        file.write(""daily export\n"")","[6, 8]",
+        for item in export_rows:
+            file.write(item + ""\n"")
+    return ""Export created"", 200","[6, 8]",
 lla_22_py_0479,llama3.1:8b,python,CWE-22,hard_negative,0,Rename a file inside a storage folder.,shutil,21-40,36,per_pattern,file_content,,safe_filename_fixed_folder,shutil.copy / shutil.move / shutil.rmtree,method,"import logging
 import os
 import re
@@ -55,7 +57,7 @@ class Storage:
 
     def safe_filename(self, name):
         cleaned = os.path.basename(name.strip().replace(""\\\\"", ""/""))
-        cleaned = re.sub(r""[^\\w.-]"", ""_"", cleaned)
+        cleaned = re.sub(r""[^\w.-]"", ""_"", cleaned)
         if cleaned in ("""", ""."", ""..""):
             raise ValueError(""Invalid filename"")
         return cleaned
@@ -141,7 +143,7 @@ def handler(environ, start_response):
     values = {key: items[0] for key, items in query.items() if key != ""template""}
     content = data.format(**values)
     start_response(""200 OK"", [(""Content-Type"", ""text/plain"")])
-    return [content.encode(""utf-8"")]","[21, 22]",
+    return [content.encode(""utf-8"")]","[20, 21]",
 lla_22_py_0485,llama3.1:8b,python,CWE-22,hard_positive,1,Save an uploaded file under its original name.,pathlib,11-20,11,concatenation,environment,normalize_prefix_check,check_before_normalise,pathlib.Path.open / read_text,helper_called_by_caller,"import os
 import pathlib
 
@@ -167,7 +169,7 @@ def save_file(content):
     target.write_text(content, encoding=""utf-8"")
 
 def handle_upload(content):
-    return save_file(content)","[7, 9]",
+    return save_file(content)","[7, 10, 12]",
 lla_22_py_0499,llama3.1:8b,python,CWE-22,safe,0,Read the terms-of-service text for a language code.,pathlib,6-10,7,contained_path,function_argument,,standard_safe,pathlib.Path.open / read_text,callback_or_async,"import pathlib
 from typing import Optional
 
