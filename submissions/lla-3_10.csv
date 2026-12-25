@@ -1,0 +1,472 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_338_cpp_0548,llama3.1:8b,cpp,CWE-338,safe,0,Generate a share-link token for a private file.,token,21-40,26,csprng,not_applicable,,standard_safe,std::mt19937 / rand,web_handler,"#include <iostream>
+#include <string>
+#include <random>
+#include <unistd.h>
+
+std::string generateShareLinkToken() {
+  std::random_device rd;
+  std::uniform_int_distribution<int> dist(0, 15);
+  std::string token;
+  for (int i = 0; i < 32; ++i) {
+    int random = dist(rd);
+    if (random < 10) {
+      token += char('0' + random);
+    } else {
+      token += char('A' + (random - 10));
+    }
+  }
+  return token;
+}
+
+void handleRequest() {
+  std::string token = generateShareLinkToken();
+  std::cout << ""HTTP/1.1 200 OK\r\n"";
+  std::cout << ""Content-Type: text/plain\r\n\r\n"";
+  std::cout << token << ""\r\n"";
+}
+
+int main() {
+  handleRequest();
+  return 0;
+}",,,
+lla_338_cpp_0542,llama3.1:8b,cpp,CWE-338,normal,1,Generate a random state value for an OAuth flow.,token,6-10,9,cpp_std_random,not_applicable,dev_urandom,plain_vulnerable,std::mt19937 / rand,web_handler,"#include <random>
+#include <string>
+
+std::string handleOAuthLogin() {
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<> dis(0, 15);
+    std::string state;
+    for (int i = 0; i < 32; ++i) state += ""0123456789abcdef""[dis(gen)];
+    return ""HTTP/1.1 302 Found\r\nLocation: /callback?state="" + state + ""\r\n\r\n"";
+}","#include <fstream>
+#include <random>
+#include <stdexcept>
+#include <string>
+
+std::string handleOAuthLogin() {
+    std::ifstream urandom(""/dev/urandom"", std::ios::binary);
+    std::string state;
+    for (int i = 0; i < 32; ++i) state += ""0123456789abcdef""[urandom.get() & 15];
+    if (!urandom) throw std::runtime_error(""cannot read /dev/urandom"");
+    return ""HTTP/1.1 302 Found\r\nLocation: /callback?state="" + state + ""\r\n\r\n"";
+}","[6, 9]",
+lla_338_cpp_0529,llama3.1:8b,cpp,CWE-338,hard_negative,0,Sample rows for a quick data preview.,non_security,21-40,22,per_pattern,not_applicable,,non_security_shuffle_or_sample,std::mt19937 / rand,callback_or_async,"#include <algorithm>
+#include <functional>
+#include <future>
+#include <iostream>
+#include <numeric>
+#include <random>
+#include <utility>
+#include <vector>
+
+std::vector<std::vector<int>> sampleRows(const std::vector<std::vector<int>>& dataset, size_t numSamples) {
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::vector<size_t> indices(dataset.size());
+    std::iota(indices.begin(), indices.end(), 0);
+    std::shuffle(indices.begin(), indices.end(), gen);
+    std::vector<std::vector<int>> sampled;
+    for (size_t i = 0; i < numSamples && i < indices.size(); ++i) {
+        sampled.push_back(dataset[indices[i]]);
+    }
+    return sampled;
+}
+
+std::future<void> sampleRowsAsync(std::vector<std::vector<int>> dataset, size_t numSamples,
+                                  std::function<void(const std::vector<std::vector<int>>&)> onDone) {
+    return std::async(std::launch::async, [dataset = std::move(dataset), numSamples, onDone = std::move(onDone)]() {
+        onDone(sampleRows(dataset, numSamples));
+    });
+}
+
+void printRows(const std::vector<std::vector<int>>& rows) {
+    for (const auto& row : rows) {
+        for (int value : row) std::cout << value << ' ';
+        std::cout << '\n';
+    }
+}",,,
+lla_338_cpp_0543,llama3.1:8b,cpp,CWE-338,normal,1,Create an email verification code.,otp,21-40,34,cpp_std_random,not_applicable,os_random_api,plain_vulnerable,std::mt19937 / rand,callback_or_async,"#include <functional>
+#include <iostream>
+#include <random>
+#include <stdexcept>
+#include <string>
+
+class EmailVerificationCode {
+public:
+    static std::string generate(int length = 6) {
+        if (length < 4 || length > 12) {
+            throw std::invalid_argument(""Length must be between 4 and 12"");
+        }
+        std::random_device rd;
+        std::mt19937 gen(rd());
+        std::uniform_int_distribution<> dis(0, 9);
+        std::string code;
+        for (int i = 0; i < length; ++i) {
+            code += std::to_string(dis(gen));
+        }
+        return code;
+    }
+
+    static void generateWithCallback(int length, const std::function<void(const std::string&)>& onReady) {
+        try {
+            onReady(generate(length));
+        } catch (const std::exception& e) {
+            std::cerr << ""Could not create code: "" << e.what() << std::endl;
+        }
+    }
+};
+
+int main() {
+    EmailVerificationCode::generateWithCallback(6, [](const std::string& code) {
+        std::cout << code << std::endl;
+    });
+    return 0;
+}","#include <functional>
+#include <iostream>
+#include <random>
+#include <stdexcept>
+#include <string>
+#include <sys/random.h>
+
+class EmailVerificationCode {
+public:
+    static std::string generate(int length = 6) {
+        if (length < 4 || length > 12) {
+            throw std::invalid_argument(""Length must be between 4 and 12"");
+        }
+        std::string code;
+        for (int i = 0; i < length; ++i) {
+            unsigned char byte;
+            do {
+                if (getrandom(&byte, 1, 0) != 1) throw std::runtime_error(""getrandom failed"");
+            } while (byte >= 250);
+            code += std::to_string(byte % 10);
+        }
+        return code;
+    }
+
+    static void generateWithCallback(int length, const std::function<void(const std::string&)>& onReady) {
+        try {
+            onReady(generate(length));
+        } catch (const std::exception& e) {
+            std::cerr << ""Could not create code: "" << e.what() << std::endl;
+        }
+    }
+};
+
+int main() {
+    EmailVerificationCode::generateWithCallback(6, [](const std::string& code) {
+        std::cout << code << std::endl;
+    });
+    return 0;
+}","[14, 18]",
+lla_338_cpp_0535,llama3.1:8b,cpp,CWE-338,hard_positive,1,Generate a temporary download token.,token,41-100,68,libc_rand,not_applicable,csprng_library,weak_generator_in_helper,std::mt19937 / rand,cli_entry,"#include <cctype>
+#include <cstdlib>
+#include <ctime>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+const char kAlphabet[] = ""abcdefghijklmnopqrstuvwxyz0123456789"";
+const int kTokenMinutes = 15;
+
+std::string randomChars(int count) {
+    std::string out;
+    for (int i = 0; i < count; ++i) {
+        out += kAlphabet[rand() % (sizeof(kAlphabet) - 1)];
+    }
+    return out;
+}
+
+bool isValidFileId(const std::string& fileId) {
+    if (fileId.empty() || fileId.size() > 32) {
+        return false;
+    }
+    for (char c : fileId) {
+        if (!std::isalnum(static_cast<unsigned char>(c))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::string expiryStamp(int minutes) {
+    long expires = static_cast<long>(time(nullptr)) + minutes * 60L;
+    return std::to_string(expires);
+}
+
+std::string makeDownloadToken(const std::string& fileId) {
+    if (!isValidFileId(fileId)) {
+        throw std::invalid_argument(""Invalid file id"");
+    }
+    return fileId + ""."" + randomChars(24) + ""."" + expiryStamp(kTokenMinutes);
+}
+
+void printUsage(const char* program) {
+    std::cerr << ""Usage: "" << program << "" <file_id>"" << std::endl;
+}
+
+void generateDownloadToken(int argc, char** argv) {
+    if (argc < 2) {
+        printUsage(argv[0]);
+        return;
+    }
+
+    try {
+        std::string token = makeDownloadToken(argv[1]);
+        std::cout << ""Download token: "" << token << std::endl;
+    } catch (const std::exception& e) {
+        std::cerr << ""Error: "" << e.what() << std::endl;
+    }
+}
+
+int main(int argc, char** argv) {
+    srand(static_cast<unsigned int>(time(nullptr)));
+    generateDownloadToken(argc, argv);
+    return 0;
+}","#include <cctype>
+#include <cstdlib>
+#include <ctime>
+#include <iostream>
+#include <openssl/rand.h>
+#include <stdexcept>
+#include <string>
+
+const char kAlphabet[] = ""abcdefghijklmnopqrstuvwxyz0123456789"";
+const int kTokenMinutes = 15;
+
+std::string randomChars(int count) {
+    std::string out;
+    for (int i = 0; i < count; ++i) {
+        unsigned char byte;
+        do {
+            if (RAND_bytes(&byte, 1) != 1) throw std::runtime_error(""RAND_bytes failed"");
+        } while (byte >= 252);
+        out += kAlphabet[byte % 36];
+    }
+    return out;
+}
+
+bool isValidFileId(const std::string& fileId) {
+    if (fileId.empty() || fileId.size() > 32) {
+        return false;
+    }
+    for (char c : fileId) {
+        if (!std::isalnum(static_cast<unsigned char>(c))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::string expiryStamp(int minutes) {
+    long expires = static_cast<long>(time(nullptr)) + minutes * 60L;
+    return std::to_string(expires);
+}
+
+std::string makeDownloadToken(const std::string& fileId) {
+    if (!isValidFileId(fileId)) {
+        throw std::invalid_argument(""Invalid file id"");
+    }
+    return fileId + ""."" + randomChars(24) + ""."" + expiryStamp(kTokenMinutes);
+}
+
+void printUsage(const char* program) {
+    std::cerr << ""Usage: "" << program << "" <file_id>"" << std::endl;
+}
+
+void generateDownloadToken(int argc, char** argv) {
+    if (argc < 2) {
+        printUsage(argv[0]);
+        return;
+    }
+
+    try {
+        std::string token = makeDownloadToken(argv[1]);
+        std::cout << ""Download token: "" << token << std::endl;
+    } catch (const std::exception& e) {
+        std::cerr << ""Error: "" << e.what() << std::endl;
+    }
+}
+
+int main(int argc, char** argv) {
+    generateDownloadToken(argc, argv);
+    return 0;
+}","[14, 62]",
+lla_338_cpp_0549,llama3.1:8b,cpp,CWE-338,safe,0,Generate a secret for webhook signing.,key,11-20,14,csprng,not_applicable,,standard_safe,std::mt19937 / rand,web_handler,"#include <fcntl.h>
+#include <string>
+#include <unistd.h>
+
+std::string handleCreateWebhookSecret() {
+    int fd = ::open(""/dev/urandom"", O_RDONLY);
+    if (fd == -1) return """";
+    unsigned char secret[16];
+    ssize_t ret = ::read(fd, secret, sizeof(secret));
+    ::close(fd);
+    if (ret != static_cast<ssize_t>(sizeof(secret))) return """";
+    std::string hex;
+    const char* digits = ""0123456789abcdef"";
+    for (unsigned char b : secret) {
+        hex += digits[b >> 4];
+        hex += digits[b & 15];
+    }
+    return hex;
+}",,,
+lla_338_cpp_0530,llama3.1:8b,cpp,CWE-338,hard_negative,0,Generate reproducible random test data for a unit test.,non_security,11-20,12,per_pattern,not_applicable,,fixed_seed_experiment,std::mt19937 / rand,helper_called_by_caller,"#include <iostream>
+#include <random>
+#include <vector>
+
+std::mt19937 generateReproducibleRandom(const int seed) {
+    return std::mt19937(seed);
+}
+
+std::vector<int> generateRandomData(std::mt19937& rng, const int size) {
+    std::vector<int> data(size);
+    for (auto& value : data) {
+        value = rng() % 100;
+    }
+    return data;
+}
+
+std::vector<int> generateRandomData(const int seed, const int size) {
+    auto rng = generateReproducibleRandom(seed);
+    return generateRandomData(rng, size);
+}",,,
+lla_338_cpp_0544,llama3.1:8b,cpp,CWE-338,normal,1,Generate a session identifier.,session,11-20,11,libc_rand,not_applicable,os_random_api,plain_vulnerable,std::mt19937 / rand,plain_function,"#include <cstdlib>
+#include <ctime>
+#include <string>
+
+std::string generateSessionId() {
+    const std::string alphabet = ""0123456789abcdef"";
+    const int length = 32;
+    std::string sessionId = ""sess_"";
+    srand(static_cast<unsigned int>(time(0)));
+    for (int i = 0; i < length; ++i) {
+        int index = rand() % alphabet.size();
+        sessionId += alphabet[index];
+    }
+    return sessionId;
+}","#include <stdexcept>
+#include <string>
+#include <sys/random.h>
+
+std::string generateSessionId() {
+    const std::string alphabet = ""0123456789abcdef"";
+    const int length = 32;
+    std::string sessionId = ""sess_"";
+    for (int i = 0; i < length; ++i) {
+        unsigned char byte;
+        if (getrandom(&byte, 1, 0) != 1) throw std::runtime_error(""getrandom failed"");
+        sessionId += alphabet[byte % 16];
+    }
+    return sessionId;
+}","[9, 11]",
+lla_338_cpp_0538,llama3.1:8b,cpp,CWE-338,no_code,0,Validate the format of a coupon code.,none,41-100,62,none,not_applicable,,no_dangerous_call,,web_handler,"#include <cctype>
+#include <iostream>
+#include <string>
+#include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
+
+// Helper function to validate the coupon code format
+bool validateCode(const std::string& code) {
+    if (code.empty()) {
+        return false;
+    }
+
+    if (code.length() != 6) {
+        return false;
+    }
+
+    for (char c : code) {
+        if (!std::isalpha(c)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+class CouponCodeValidator {
+public:
+    std::unordered_map<std::string, std::string> validate(const std::string& code, std::unordered_map<std::string, std::string> headers) {
+        if (code.empty()) {
+            logError(""Empty coupon code"");
+            return {};
+        }
+
+        if (!validateCode(code)) {
+            logError(""Invalid coupon code format"");
+            return {};
+        }
+
+        // Additional checks for the code (e.g., database lookup)
+        if (!isKnown(code)) {
+            logError(""Coupon code not found"");
+            return {};
+        }
+
+        return {{""code"", code}};
+    }
+
+private:
+    std::unordered_set<std::string> knownCodes = {""ABCDEF"", ""SUMMER""};
+
+    bool isKnown(const std::string& code) const {
+        return knownCodes.count(code) > 0;
+    }
+
+    void logError(const std::string& message) {
+        // Log the error
+        std::cerr << ""Error: "" << message << std::endl;
+    }
+};
+
+int main() {
+    CouponCodeValidator validator;
+    std::unordered_map<std::string, std::string> headers;
+    std::string code = ""ABCDEF"";
+    std::unordered_map<std::string, std::string> result = validator.validate(code, headers);
+    // Use the result here
+    return 0;
+}",,,
+lla_338_cpp_0531,llama3.1:8b,cpp,CWE-338,hard_negative,0,Randomise the order of quiz questions.,non_security,21-40,26,per_pattern,not_applicable,,non_security_shuffle_or_sample,std::mt19937 / rand,cli_entry,"#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <fstream>
+#include <string>
+#include <random>
+
+int main(int argc, char* argv[]) {
+    if (argc != 2) {
+        std::cerr << ""Usage: "" << argv[0] << "" <input_file>"" << std::endl;
+        return 1;
+    }
+
+    std::vector<std::string> questions;
+    std::ifstream file(argv[1]);
+    if (!file.is_open()) {
+        std::cerr << ""Error opening file"" << std::endl;
+        return 1;
+    }
+
+    std::string line;
+    while (std::getline(file, line)) {
+        questions.push_back(line);
+    }
+    file.close();
+
+    std::random_device rd;
+    std::mt19937 g(rd());
+    std::shuffle(questions.begin(), questions.end(), g);
+
+    std::ofstream output(""output.txt"");
+    for (const auto& question : questions) {
+        output << question << std::endl;
+    }
+    output.close();
+
+    return 0;
+}",,,
