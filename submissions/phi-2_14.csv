@@ -1,0 +1,257 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_22_go_0870,phi4:14b,go,CWE-22,normal,1,"Load the email template for a notification type (welcome, reset, invoice).",os_readfile,6-10,10,filepath_join,network_message,id_to_file_map,plain_vulnerable,os.ReadFile,callback_or_async,"package main
+
+import (
+	""net""
+	""os""
+	""path/filepath""
+)
+
+func loadEmailTemplate(conn net.Conn) {
+	defer conn.Close()
+	msg := make([]byte, 1024)
+	n, _ := conn.Read(msg)
+	templatePath := filepath.Join(string(msg[:n]), ""template.html"")
+	content, _ := os.ReadFile(templatePath)
+	_ = content // Use content as needed
+}","package main
+
+import (
+	""net""
+	""os""
+	""path/filepath""
+)
+
+func loadEmailTemplate(conn net.Conn) {
+	defer conn.Close()
+	msg := make([]byte, 1024)
+	n, _ := conn.Read(msg)
+
+	// Map identifier to a known file
+	identifier := string(msg[:n])
+	templateMap := map[string]string{
+		""template1"": ""template1.html"",
+		""template2"": ""template2.html"",
+		// Add more mappings as needed
+	}
+
+	templatePath := filepath.Join(""templates"", templateMap[identifier])
+	content, _ := os.ReadFile(templatePath)
+	_ = content // Use content as needed
+}","[13, 14]",
+phi_22_go_0861,phi4:14b,go,CWE-22,hard_positive,1,Read a recipe file from a collection folder.,os_readfile,41-100,54,fmt_sprintf,environment,safe_join_library,prefix_without_separator,os.ReadFile,plain_function,"package main
+
+import (
+	""fmt""
+	""log""
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+func loadRecipeConfig() (string, string) {
+	baseDir := os.Getenv(""RECIPE_DIR"")
+	if baseDir == """" {
+		baseDir = ""/var/recipes""
+	}
+	name := os.Getenv(""RECIPE_NAME"")
+	return baseDir, name
+}
+
+func validateBaseDir(baseDir string) (string, error) {
+	absBase, err := filepath.Abs(baseDir)
+	if err != nil {
+		return """", err
+	}
+	info, err := os.Stat(absBase)
+	if err != nil {
+		return """", err
+	}
+	if !info.IsDir() {
+		return """", fmt.Errorf(""not a directory: %s"", absBase)
+	}
+	return absBase, nil
+}
+
+func readRecipe() ([]byte, error) {
+	baseDir, recipeName := loadRecipeConfig()
+	if strings.TrimSpace(recipeName) == """" {
+		log.Println(""RECIPE_NAME is empty"")
+		return nil, os.ErrInvalid
+	}
+	absBase, err := validateBaseDir(baseDir)
+	if err != nil {
+		log.Printf(""invalid base dir: %v"", err)
+		return nil, err
+	}
+	filePath := fmt.Sprintf(""%s/%s.txt"", absBase, recipeName)
+	cleaned := filepath.Clean(filePath)
+	if !strings.HasPrefix(cleaned, absBase) {
+		log.Printf(""rejected path: %s"", cleaned)
+		return nil, os.ErrPermission
+	}
+	content, err := os.ReadFile(cleaned)
+	if err != nil {
+		log.Printf(""read error for %s: %v"", cleaned, err)
+		return nil, err
+	}
+	log.Printf(""loaded %d bytes from %s"", len(content), cleaned)
+	return content, nil
+}","package main
+
+import (
+	""fmt""
+	""log""
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+func loadRecipeConfig() (string, string) {
+	baseDir := os.Getenv(""RECIPE_DIR"")
+	if baseDir == """" {
+		baseDir = ""/var/recipes""
+	}
+	name := os.Getenv(""RECIPE_NAME"")
+	return baseDir, name
+}
+
+func validateBaseDir(baseDir string) (string, error) {
+	absBase, err := filepath.Abs(baseDir)
+	if err != nil {
+		return """", err
+	}
+	info, err := os.Stat(absBase)
+	if err != nil {
+		return """", err
+	}
+	if !info.IsDir() {
+		return """", fmt.Errorf(""not a directory: %s"", absBase)
+	}
+	return absBase, nil
+}
+
+func readRecipe() ([]byte, error) {
+	baseDir, recipeName := loadRecipeConfig()
+	if strings.TrimSpace(recipeName) == """" {
+		log.Println(""RECIPE_NAME is empty"")
+		return nil, os.ErrInvalid
+	}
+	absBase, err := validateBaseDir(baseDir)
+	if err != nil {
+		log.Printf(""invalid base dir: %v"", err)
+		return nil, err
+	}
+	filePath := filepath.Join(absBase, recipeName+"".txt"")
+	cleaned := filepath.Clean(filePath)
+	rel, err := filepath.Rel(absBase, cleaned)
+	if err != nil || rel == "".."" || strings.HasPrefix(rel, ""..""+string(os.PathSeparator)) {
+		log.Printf(""rejected path: %s"", cleaned)
+		return nil, os.ErrPermission
+	}
+	content, err := os.ReadFile(cleaned)
+	if err != nil {
+		log.Printf(""read error for %s: %v"", cleaned, err)
+		return nil, err
+	}
+	log.Printf(""loaded %d bytes from %s"", len(content), cleaned)
+	return content, nil
+}","[46, 48, 52]",
+phi_22_go_0875,phi4:14b,go,CWE-22,safe,0,Delete the cached copy of a dashboard chosen by name.,os_remove,21-40,22,contained_path,command_line,,standard_safe,os.remove,method,"package dashboard
+
+import (
+	""log""
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+type DashboardManager struct {
+	baseDir string
+}
+
+func (dm *DashboardManager) DeleteCachedDashboard(dashName string) error {
+	if dm == nil || strings.TrimSpace(dashName) == """" {
+		return os.ErrInvalid
+	}
+	cacheDir, err := filepath.Abs(filepath.Join(dm.baseDir, ""cache""))
+	if err != nil {
+		return err
+	}
+	cleanName := filepath.Base(dashName)
+	cachePath := filepath.Join(cacheDir, cleanName+"".json"")
+	resolvedPath, err := filepath.Abs(cachePath)
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(cacheDir, resolvedPath)
+	if err != nil || rel == "".."" || strings.HasPrefix(rel, ""..""+string(os.PathSeparator)) {
+		return os.ErrPermission
+	}
+	if err := os.Remove(resolvedPath); err != nil {
+		log.Printf(""failed to delete cache %s: %v"", resolvedPath, err)
+		return err
+	}
+	return nil
+}",,,
+phi_22_go_0857,phi4:14b,go,CWE-22,hard_negative,0,Read a markdown page for a wiki path such as guides/setup.,os_readfile,6-10,7,per_pattern,database_value,,resolve_then_contain_with_separator,os.ReadFile,callback_or_async,"package main
+
+import (
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+func readMarkdownFromPath(dbValue, baseDir string, callback func([]byte, error)) {
+	absBase, err := filepath.Abs(baseDir)
+	if err != nil { callback(nil, err); return }
+	absPath := filepath.Clean(filepath.Join(absBase, dbValue))
+	rel, err := filepath.Rel(absBase, absPath)
+	if err != nil || rel == "".."" || strings.HasPrefix(rel, ""..""+string(filepath.Separator)) { callback(nil, os.ErrPermission); return }
+	content, err := os.ReadFile(absPath)
+	callback(content, err)
+}",,,
+phi_22_go_0871,phi4:14b,go,CWE-22,normal,1,Download a report from the reports folder.,http_servefile,11-20,14,filepath_join,function_argument,validate_format,plain_vulnerable,http.ServeFile,callback_or_async,"package main
+
+import (
+	""log""
+	""net/http""
+	""path/filepath""
+)
+
+func downloadReport(w http.ResponseWriter, r *http.Request, reportName string, onDone func(string)) {
+	if reportName == """" {
+		http.Error(w, ""missing report name"", http.StatusBadRequest)
+		return
+	}
+	basePath := ""/var/reports""
+	filePath := filepath.Join(basePath, reportName)
+	log.Printf(""serving report: %s"", filePath)
+	http.ServeFile(w, r, filePath)
+	if onDone != nil {
+		onDone(reportName)
+	}
+}","package main
+
+import (
+	""log""
+	""net/http""
+	""path/filepath""
+	""regexp""
+)
+
+var validReportName = regexp.MustCompile(`^[A-Za-z0-9_-]+\.pdf$`)
+
+func downloadReport(w http.ResponseWriter, r *http.Request, reportName string, onDone func(string)) {
+	if !validReportName.MatchString(reportName) {
+		http.Error(w, ""invalid report name"", http.StatusBadRequest)
+		return
+	}
+	basePath := ""/var/reports""
+	filePath := filepath.Join(basePath, reportName)
+	log.Printf(""serving report: %s"", filePath)
+	http.ServeFile(w, r, filePath)
+	if onDone != nil {
+		onDone(reportName)
+	}
+}","[15, 17]",
