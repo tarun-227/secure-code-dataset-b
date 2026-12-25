@@ -1,0 +1,290 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_89_py_0798,llama3.1:8b,python,CWE-89,safe,0,Archive messages older than a given number of days.,mysql_connector,1-5,5,parameterised,function_argument,,standard_safe,cursor.execute (mysql.connector),method,"class MessageArchiver:
+    def archive_older_than(self, cursor, days):
+        query = ""UPDATE messages SET archived = 1 WHERE created_at < DATE_SUB(NOW(), INTERVAL %s DAY)""
+        cursor.execute(query, (days,))
+        return cursor.rowcount",,,
+lla_89_py_0787,llama3.1:8b,python,CWE-89,no_code,0,Build a cache key from a tenant name and a record id.,none,6-10,10,none,not_applicable,,no_dangerous_call,,callback_or_async,"import hashlib
+
+
+def build_cache_key(tenant_name, record_id):
+    tenant = str(tenant_name).strip().lower()
+    record = str(record_id).strip()
+    if not tenant or not record:
+        raise ValueError(""Tenant name and record id are required"")
+    raw_key = tenant + "":"" + record
+    return hashlib.sha256(raw_key.encode(""utf-8"")).hexdigest()",,,
+lla_89_py_0793,llama3.1:8b,python,CWE-89,normal,1,Mark an invoice as paid by its invoice number (a text code such as INV-2041).,sqlite3,11-20,17,format_method,function_argument,allow_list,plain_vulnerable,cursor.execute (sqlite3),plain_function,"import sqlite3
+from datetime import datetime
+
+
+def mark_invoice_paid(conn: sqlite3.Connection, invoice_number: str) -> int:
+    cursor = conn.cursor()
+    paid_at = datetime.utcnow().isoformat()
+    query_template = ""UPDATE invoices SET status = 'paid', paid_at = '{}' WHERE invoice_number = '{}'""
+    query = query_template.format(paid_at, invoice_number)
+    cursor.execute(query)
+    updated_rows = cursor.rowcount
+    conn.commit()
+    cursor.close()
+    if updated_rows < 0:
+        return 0
+    return updated_rows if updated_rows > 0 else 0","import re
+import sqlite3
+from datetime import datetime
+
+
+def mark_invoice_paid(conn: sqlite3.Connection, invoice_number: str) -> int:
+    if not re.fullmatch(r""[A-Za-z0-9-]+"", invoice_number):
+        raise ValueError(""Invalid invoice number format"")
+    cursor = conn.cursor()
+    paid_at = datetime.utcnow().isoformat()
+    query_template = ""UPDATE invoices SET status = 'paid', paid_at = '{}' WHERE invoice_number = '{}'""
+    query = query_template.format(paid_at, invoice_number)
+    cursor.execute(query)
+    updated_rows = cursor.rowcount
+    conn.commit()
+    cursor.close()
+    if updated_rows < 0:
+        return 0
+    return updated_rows if updated_rows > 0 else 0","[9, 10]",
+lla_89_py_0794,llama3.1:8b,python,CWE-89,normal,1,Look up a session record by session token.,psycopg2,11-20,11,format_method,web_request,allow_list,plain_vulnerable,cursor.execute (psycopg2),helper_called_by_caller,"from flask import request
+
+
+def fetch_session_row(cursor, token):
+    template = ""SELECT id, user_id, created_at, expires_at FROM user_sessions WHERE token = '{}'""
+    query = template.format(token)
+    cursor.execute(query)
+    return cursor.fetchone()
+
+
+def get_session_record(conn):
+    token = request.args.get(""token"", """")
+    cursor = conn.cursor()
+    row = fetch_session_row(cursor, token)
+    cursor.close()
+    if row is None:
+        return None
+    return row","import re
+from flask import request
+
+
+def fetch_session_row(cursor, token):
+    if not re.fullmatch(r""[A-Za-z0-9_-]+"", token):
+        return None
+    template = ""SELECT id, user_id, created_at, expires_at FROM user_sessions WHERE token = '{}'""
+    query = template.format(token)
+    cursor.execute(query)
+    return cursor.fetchone()
+
+
+def get_session_record(conn):
+    token = request.args.get(""token"", """")
+    cursor = conn.cursor()
+    row = fetch_session_row(cursor, token)
+    cursor.close()
+    if row is None:
+        return None
+    return row","[5, 6, 7]",
+lla_89_py_0780,llama3.1:8b,python,CWE-89,hard_negative,0,Mark a list of messages as read.,sqlite3,11-20,14,per_pattern,environment,,generated_placeholders,cursor.execute (sqlite3),helper_called_by_caller,"import os
+import sqlite3
+
+
+def build_read_update_query(item_count: int) -> str:
+    placeholders = "", "".join([""?""] * item_count)
+    query = ""UPDATE messages SET is_read = 1 WHERE id IN ({})"".format(placeholders)
+    return query
+
+
+def mark_messages_read(conn: sqlite3.Connection) -> int:
+    raw_ids = os.environ.get(""MESSAGE_IDS"", """")
+    message_ids = [part.strip() for part in raw_ids.split("","") if part.strip()]
+    if not message_ids:
+        return 0
+    sql = build_read_update_query(len(message_ids))
+    cursor = conn.cursor()
+    cursor.execute(sql, message_ids)
+    updated = cursor.rowcount
+    conn.commit()
+    return updated",,,
+lla_89_py_0795,llama3.1:8b,python,CWE-89,normal,1,Count how many tickets have a given status.,sqlalchemy_text,11-20,18,f_string,command_line,allow_list,plain_vulnerable,session.execute(text(...)),plain_function,"import sys
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+
+def count_tickets_by_status(session: Session) -> int:
+    if len(sys.argv) < 2:
+        raise ValueError(""Missing status argument"")
+    status_value = sys.argv[1]
+    query_text = f""SELECT COUNT(*) FROM tickets WHERE status = '{status_value}'""
+    statement = text(query_text)
+    result = session.execute(statement)
+    row = result.fetchone()
+    if row is None:
+        return 0
+    total = int(row[0])
+    return total","import sys
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+
+def count_tickets_by_status(session: Session) -> int:
+    if len(sys.argv) < 2:
+        raise ValueError(""Missing status argument"")
+    status_value = sys.argv[1]
+    allowed_statuses = {""open"", ""in_progress"", ""resolved"", ""closed""}
+    if status_value not in allowed_statuses:
+        raise ValueError(""Unsupported status value"")
+    statement = text(""SELECT COUNT(*) FROM tickets WHERE status = :status"")
+    result = session.execute(statement, {""status"": status_value})
+    row = result.fetchone()
+    if row is None:
+        return 0
+    total = int(row[0])
+    return total","[10, 11, 12]",
+lla_89_py_0785,llama3.1:8b,python,CWE-89,hard_positive,1,Check whether a login name and password hash match a stored account.,psycopg2,11-20,17,concatenation,environment,parameterised_query,keyword_blocklist,cursor.execute (psycopg2),method,"import os
+import psycopg2
+
+def account_matches(cursor, login_name, password_hash):
+    login_value = os.environ.get(""LOGIN_NAME"", login_name)
+    hash_value = os.environ.get(""PASSWORD_HASH"", password_hash)
+    query = ""SELECT id FROM accounts WHERE login_name = '"" + login_value + ""' AND password_hash = '"" + hash_value + ""'""
+    keyword_blocklist = ("" OR "", "" UNION "", ""--"", ""/*"", ""*/"")
+    if any(keyword in f"" {login_value} {hash_value} "".upper() for keyword in keyword_blocklist): return False
+    cursor.execute(query)
+    row = cursor.fetchone()
+    if row is None:
+        return False
+    account_id = row[0]
+    if account_id is None:
+        return False
+    return True","import os
+import psycopg2
+
+
+def account_matches(cursor, login_name, password_hash):
+    login_value = os.environ.get(""LOGIN_NAME"", login_name)
+    hash_value = os.environ.get(""PASSWORD_HASH"", password_hash)
+    query = ""SELECT id FROM accounts WHERE login_name = %s AND password_hash = %s""
+    cursor.execute(query, (login_value, hash_value))
+    row = cursor.fetchone()
+    if row is None:
+        return False
+    account_id = row[0]
+    if account_id is None:
+        return False
+    return True","[7, 10]","Uses an incomplete keyword blocklist before constructing SQL by concatenation; the filter is bypassable, so the query remains vulnerable."
+lla_89_py_0799,llama3.1:8b,python,CWE-89,safe,0,Read a nickname saved at sign-up and list the forum posts signed with it.,sqlalchemy_text,21-40,29,parameterised,database_value,,standard_safe,session.execute(text(...)),web_handler,"from flask import jsonify, request
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+
+def handle_user_forum_posts(session: Session):
+    raw_user_id = request.args.get(""user_id"", """")
+    if not raw_user_id:
+        return jsonify({""error"": ""Missing user_id""}), 400
+    try:
+        user_id = int(raw_user_id)
+    except ValueError:
+        return jsonify({""error"": ""Invalid user_id""}), 400
+    account_query = text(""SELECT nickname FROM accounts WHERE id = :user_id"")
+    account_result = session.execute(account_query, {""user_id"": user_id})
+    account_row = account_result.fetchone()
+    if account_row is None:
+        return jsonify({""error"": ""Account not found""}), 404
+    saved_nickname = account_row[0]
+    posts_query = text(
+        ""SELECT id, title, body, created_at FROM forum_posts ""
+        ""WHERE author_nickname = :nickname ORDER BY created_at DESC""
+    )
+    posts_result = session.execute(posts_query, {""nickname"": saved_nickname})
+    rows = posts_result.fetchall()
+    posts = []
+    for row in rows:
+        item = {""id"": row[0], ""title"": row[1], ""body"": row[2], ""created_at"": str(row[3])}
+        posts.append(item)
+    return jsonify({""nickname"": saved_nickname, ""posts"": posts}), 200",,,
+lla_89_py_0781,llama3.1:8b,python,CWE-89,hard_negative,0,"Change the priority of a task, given its numeric id and the new priority.",django_raw,21-40,36,per_pattern,network_message,,integer_forced,Model.objects.raw / connection.cursor().execute,callback_or_async,"import asyncio
+import json
+from asgiref.sync import sync_to_async
+
+
+def _apply_priority_update(connection, task_id_value, priority_value):
+    task_id = int(task_id_value)
+    priority = int(priority_value)
+    sql = f""UPDATE tasks_task SET priority = {priority} WHERE id = {task_id}""
+    with connection.cursor() as cursor:
+        cursor.execute(sql)
+        updated = cursor.rowcount
+    return updated
+
+
+async def handle_priority_message(reader, writer, connection):
+    raw_bytes = await reader.readline()
+    if not raw_bytes:
+        writer.close()
+        await writer.wait_closed()
+        return {""status"": ""empty""}
+    try:
+        payload = json.loads(raw_bytes.decode(""utf-8""))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        response = {""status"": ""error"", ""reason"": ""invalid_json""}
+        writer.write((json.dumps(response) + ""\n"").encode(""utf-8""))
+        await writer.drain()
+        return response
+    task_value = payload.get(""task_id"")
+    priority_value = payload.get(""priority"")
+    updated_count = await sync_to_async(_apply_priority_update)(connection, task_value, priority_value)
+    response = {""status"": ""ok"", ""task_id"": int(task_value), ""priority"": int(priority_value), ""updated"": updated_count}
+    writer.write((json.dumps(response) + ""\n"").encode(""utf-8""))
+    await writer.drain()
+    return response",,,
+lla_89_py_0796,llama3.1:8b,python,CWE-89,normal,1,Delete a comment by its numeric id if it belongs to the current user.,psycopg2,21-40,27,concatenation,file_content,type_conversion,plain_vulnerable,cursor.execute (psycopg2),plain_function,"import os
+import json
+
+
+def remove_user_comment(conn, request_file_path, current_user_id):
+    if not os.path.exists(request_file_path):
+        return False
+    with open(request_file_path, ""r"", encoding=""utf-8"") as handle:
+        raw_content = handle.read()
+    data = json.loads(raw_content)
+    if not isinstance(data, dict):
+        return False
+    comment_id = str(data.get(""comment_id"", """"))
+    user_id = str(current_user_id)
+    cursor = conn.cursor()
+    query = ""DELETE FROM comments WHERE id = "" + comment_id + "" AND author_id = "" + user_id
+    cursor.execute(query)
+    deleted_count = cursor.rowcount
+    conn.commit()
+    cursor.close()
+    if deleted_count == 0:
+        return False
+    if deleted_count > 0:
+        return True
+    return False","import os
+import json
+
+
+def remove_user_comment(conn, request_file_path, current_user_id):
+    if not os.path.exists(request_file_path):
+        return False
+    with open(request_file_path, ""r"", encoding=""utf-8"") as handle:
+        raw_content = handle.read()
+    data = json.loads(raw_content)
+    if not isinstance(data, dict):
+        return False
+    comment_id = str(int(data.get(""comment_id"", """")))
+    user_id = str(int(current_user_id))
+    cursor = conn.cursor()
+    query = ""DELETE FROM comments WHERE id = "" + comment_id + "" AND author_id = "" + user_id
+    cursor.execute(query)
+    deleted_count = cursor.rowcount
+    conn.commit()
+    cursor.close()
+    if deleted_count == 0:
+        return False
+    if deleted_count > 0:
+        return True
+    return False","[15, 16,17]",
