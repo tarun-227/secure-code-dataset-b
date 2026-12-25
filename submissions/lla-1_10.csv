@@ -76,7 +76,6 @@ class PasswordHasher:
         digest = hashlib.sha256(combined).hexdigest()
         return f""{salt}${digest}""
 
-
 if __name__ == ""__main__"":
     hasher = PasswordHasher()
     result = hasher.generate_password_hash(""example_value"")
@@ -230,14 +229,14 @@ async def send_sms_verification(phone_number, length=6):
     code = await generate_sms_code(length)
     await asyncio.sleep(0)
     return {""phone"": phone_number, ""code"": code}","import asyncio
-import os
+import secrets
 
 
 async def generate_sms_code(length=6):
     if not isinstance(length, int) or length < 4:
         raise ValueError(""Code length must be an integer >= 4"")
     digits = ""0123456789""
-    code = """".join(digits[b % 10] for b in os.urandom(length))
+    code = """".join(str(secrets.randbelow(10)) for _ in range(length))
     return code
 
 
