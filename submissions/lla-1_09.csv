@@ -1,3 +1,4 @@
+
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 lla_338_py_0588,llama3.1:8b,python,CWE-338,normal,1,Generate a one-time password for a bank transfer.,otp,1-5,4,python_random_module,not_applicable,secrets_module,plain_vulnerable,random.choice / random.randint,method,"import random
 
@@ -120,11 +121,12 @@ lla_338_py_0589,llama3.1:8b,python,CWE-338,normal,1,Generate a secret for webhoo
 class Webhook:
     def generate_secret(self):
         secret = ''.join(random.choice('abcdefghijklmnopqrstuvwxyz0123456789') for _ in range(32))
-        return secret","import secrets
+        return secret","import random
 
 class Webhook:
     def generate_secret(self):
-        secret = ''.join(secrets.choice('abcdefghijklmnopqrstuvwxyz0123456789') for _ in range(32))
+        secure_random = random.SystemRandom()
+        secret = ''.join(secure_random.choice('abcdefghijklmnopqrstuvwxyz0123456789') for _ in range(32))
         return secret",[5],
 lla_338_py_0577,llama3.1:8b,python,CWE-338,hard_negative,0,Add noise to sensor readings in a simulation.,non_security,11-20,14,per_pattern,not_applicable,,non_security_simulation,random.choice / random.randint,helper_called_by_caller,"import random
 import logging
@@ -182,12 +184,13 @@ def get_password():
     return create_service_account_password()
 
 password = get_password()
-print(password)","import secrets
+print(password)","import random
 import string
 
 def generate_password(length=15):
     chars = string.ascii_letters + string.digits
-    password = ''.join(secrets.choice(chars) for _ in range(length))
+    secure_random = random.SystemRandom()
+    password = ''.join(secure_random.choice(chars) for _ in range(length))
     return password
 
 def create_service_account_password():
