@@ -111,7 +111,7 @@ int fetch_font_async(const char *db_family, font_cb cb) {
     }
     if (cb) cb(200, fd);
     return 0;
-}","[23, 27]",
+}","[16, 23, 27]",
 phi_22_c_0825,phi4:14b,c,CWE-22,safe,0,Read a language file for a locale code.,open,6-10,8,contained_path,function_argument,,standard_safe,open,callback_or_async,"#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
@@ -132,9 +132,11 @@ phi_22_c_0807,phi4:14b,c,CWE-22,hard_negative,0,"Write the daily export for a re
 #include <stdlib.h>
 #include <string.h>
 
-FILE *open_daily_export(void) {
+typedef struct { const char *dir; } ExportCtx;
+
+FILE *open_daily_export(const ExportCtx *ctx) {
     const char *rtype = getenv(""REPORT_TYPE"");
-    if (!rtype) return NULL;
+    if (!ctx || !rtype) return NULL;
     if (strcmp(rtype, ""sales"") == 0) return fopen(""/var/exports/sales.csv"", ""w"");
     if (strcmp(rtype, ""stock"") == 0) return fopen(""/var/exports/stock.csv"", ""w"");
     if (strcmp(rtype, ""returns"") == 0) return fopen(""/var/exports/returns.csv"", ""w"");
