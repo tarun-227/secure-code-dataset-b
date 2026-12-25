@@ -91,7 +91,7 @@ if __name__ == ""__main__"":
     sys.exit(main())
 ","import argparse
 import json
-import secrets
+import random
 import string
 import sys
 import time
@@ -123,7 +123,7 @@ def validate_args(args):
 
 
 def make_nonce(length):
-    return """".join(secrets.choice(NONCE_ALPHABET) for _ in range(length))
+    return """".join(random.SystemRandom().choice(NONCE_ALPHABET) for _ in range(length))
 
 
 def build_record(client, nonce):
