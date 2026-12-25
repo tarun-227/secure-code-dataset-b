@@ -217,7 +217,7 @@ func main() {
         log.Fatal(""no disk usage entry found"")
     }
     fmt.Println(string(output))
-}","24,25",
+}","[22, 23]",
 lla_78_go_0660,llama3.1:8b,go,CWE-78,hard_positive,1,Search a directory for files whose content matches a pattern.,exec_command_sh,6-10,9,strings_join,database_value,argv_no_shell,partial_metachar_filter,"exec.Command(""sh"", ""-c"", ...)",helper_called_by_caller,"package main
 
 import (
