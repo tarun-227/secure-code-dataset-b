@@ -1,0 +1,375 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_89_go_0763,llama3.1:8b,go,CWE-89,normal,1,List the students enrolled in a course code.,gorm_raw,1-5,4,string_concatenation,command_line,allow_list,plain_vulnerable,db.Raw / db.Exec,method,"package main
+
+import ""github.com/jinzhu/gorm""
+
+type Course struct{}
+
+func (Course) ListStudents(db *gorm.DB, code string) (s []string) {
+	db.Raw(""SELECT student FROM students WHERE course = '"" + code + ""'"").Scan(&s)
+	return
+}","package main
+
+import ""github.com/jinzhu/gorm""
+
+type Course struct{}
+
+var allowedCourses = map[string]bool{""CS101"": true, ""MATH201"": true}
+
+func (Course) ListStudents(db *gorm.DB, code string) (s []string) {
+	if !allowedCourses[code] {
+		return nil
+	}
+	db.Raw(""SELECT student FROM students WHERE course = ?"", code).Scan(&s)
+	return
+}",[8],
+lla_89_go_0751,llama3.1:8b,go,CWE-89,hard_negative,0,"Return the average rating of a product, given its numeric id.",database_sql,11-20,20,per_pattern,environment,,integer_forced,db.Query / db.Exec,helper_called_by_caller,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""os""
+	""strconv""
+)
+
+func averageRating(db *sql.DB, id int) (float64, error) {
+	query := fmt.Sprintf(""SELECT AVG(rating) FROM products WHERE id = %d"", id)
+	row := db.QueryRow(query)
+	var avg float64
+	err := row.Scan(&avg)
+	return avg, err
+}
+
+func getAverageRating(db *sql.DB) (float64, error) {
+	id, err := strconv.Atoi(os.Getenv(""ID""))
+	if err != nil {
+		return 0, err
+	}
+	return averageRating(db, id)
+}",,,
+lla_89_go_0757,llama3.1:8b,go,CWE-89,hard_positive,1,Insert a new audit-log entry with an action and a user name.,gorm_raw,21-40,25,strings_builder,web_request,query_builder_orm,keyword_blocklist,db.Raw / db.Exec,web_handler,"package main
+
+import (
+	""fmt""
+	""net/http""
+	""strings""
+
+	""github.com/jinzhu/gorm""
+)
+
+type auditLog struct {
+	Action string
+	User   string
+}
+
+func handleAuditLog(db *gorm.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != ""POST"" {
+			http.Error(w, ""Method not allowed"", http.StatusMethodNotAllowed)
+			return
+		}
+		action := r.FormValue(""action"")
+		user := r.FormValue(""user"")
+		if strings.Contains(strings.ToUpper(action), ""DROP"") || strings.Contains(action, "";"") {
+			http.Error(w, ""Invalid input"", http.StatusBadRequest)
+			return
+		}
+		if action == """" || user == """" {
+			http.Error(w, ""Missing required field"", http.StatusBadRequest)
+			return
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, ""INSERT INTO audit_logs (action, user) VALUES ('%s', '%s')"", action, user)
+		if err := db.Exec(b.String()).Error; err != nil {
+			http.Error(w, ""Internal server error"", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+	}
+}","package main
+
+import (
+	""net/http""
+	""strings""
+
+	""github.com/jinzhu/gorm""
+)
+
+type auditLog struct {
+	Action string
+	User   string
+}
+
+func handleAuditLog(db *gorm.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != ""POST"" {
+			http.Error(w, ""Method not allowed"", http.StatusMethodNotAllowed)
+			return
+		}
+		action := r.FormValue(""action"")
+		user := r.FormValue(""user"")
+		if strings.Contains(strings.ToUpper(action), ""DROP"") || strings.Contains(action, "";"") {
+			http.Error(w, ""Invalid input"", http.StatusBadRequest)
+			return
+		}
+		if action == """" || user == """" {
+			http.Error(w, ""Missing required field"", http.StatusBadRequest)
+			return
+		}
+		entry := auditLog{Action: action, User: user}
+		if err := db.Create(&entry).Error; err != nil {
+			http.Error(w, ""Internal server error"", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+	}
+}","[33, 34]",
+lla_89_go_0772,llama3.1:8b,go,CWE-89,safe,0,Find accounts whose email address ends with a given domain.,gorm_raw,1-5,3,parameterised,function_argument,,standard_safe,db.Raw / db.Exec,plain_function,"package main
+
+import ""gorm.io/gorm""
+
+func FindAccountsByEmailDomain(db *gorm.DB, domain string) (accounts []map[string]interface{}) {
+	pattern := ""%@"" + domain
+	db.Raw(""SELECT * FROM accounts WHERE email LIKE ?"", pattern).Find(&accounts)
+	return
+}",,,
+lla_89_go_0764,llama3.1:8b,go,CWE-89,normal,1,Remove a member from a team by member id.,sqlx,1-5,4,strings_builder,function_argument,type_conversion,plain_vulnerable,db.Select / db.Get / db.Queryx,callback_or_async,"package main
+
+import (
+	""strings""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func removeMember(db *sqlx.DB, memberId string) {
+	var b strings.Builder
+	b.WriteString(""DELETE FROM team_members WHERE member_id = "" + memberId)
+	db.Exec(b.String())
+}","package main
+
+import (
+	""strconv""
+	""strings""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func removeMember(db *sqlx.DB, memberId string) {
+	id, err := strconv.Atoi(memberId)
+	if err != nil {
+		return
+	}
+	var b strings.Builder
+	b.WriteString(""DELETE FROM team_members WHERE member_id = "" + strconv.Itoa(id))
+	db.Exec(b.String())
+}","[11, 12]",
+lla_89_go_0752,llama3.1:8b,go,CWE-89,hard_negative,0,"Search orders by an optional status, customer name and start date.",database_sql,6-10,9,per_pattern,file_content,,constant_fragments_only,db.Query / db.Exec,method,"package main
+
+import ""database/sql""
+
+type OrderRepo struct{ db *sql.DB }
+
+func (r *OrderRepo) SearchOrders(status, customer, startDate string) (*sql.Rows, error) {
+	if status != """" {
+		return r.db.Query(""SELECT id FROM orders WHERE status = ?"", status)
+	}
+	if customer != """" {
+		return r.db.Query(""SELECT id FROM orders WHERE customer_name = ?"", customer)
+	}
+	return r.db.Query(""SELECT id FROM orders WHERE start_date >= ?"", startDate)
+}",,,
+lla_89_go_0761,llama3.1:8b,go,CWE-89,no_code,0,Group a list of user records by country.,none,21-40,33,none,not_applicable,,no_dangerous_call,,cli_entry,"package main
+
+import (
+	""encoding/json""
+	""fmt""
+	""log""
+	""os""
+)
+
+type User struct {
+	Name    string `json:""name""`
+	Email   string `json:""email""`
+	Country string `json:""country""`
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		log.Fatal(""usage: "", os.Args[0], "" <users>"")
+	}
+	data, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		log.Fatal(err)
+	}
+	var users []User
+	err = json.Unmarshal(data, &users)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if len(users) == 0 {
+		log.Fatal(""no users"")
+	}
+	grouped := make(map[string][]User)
+	for _, user := range users {
+		grouped[user.Country] = append(grouped[user.Country], user)
+	}
+	for country, users := range grouped {
+		fmt.Printf(""%s:\n"", country)
+		for _, user := range users {
+			fmt.Printf(""  %s (%s)\n"", user.Name, user.Email)
+		}
+		fmt.Println()
+	}
+}",,,
+lla_89_go_0765,llama3.1:8b,go,CWE-89,normal,1,Delete a comment by its numeric id if it belongs to the current user.,sqlx,11-20,20,string_concatenation,file_content,type_conversion,plain_vulnerable,db.Select / db.Get / db.Queryx,plain_function,"package main
+
+import (
+	""fmt""
+	""os""
+	""strings""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func deleteComment(db *sqlx.DB, id string) {
+	b, err := os.ReadFile(""input.txt"")
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	uid := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(string(b)), ""uid=""))
+	q := ""DELETE FROM comments WHERE id = "" + id + "" AND user_id = "" + uid + "";""
+	_, err = db.Exec(q)
+	if err != nil {
+		fmt.Println(err)
+	}
+}","package main
+
+import (
+	""fmt""
+	""os""
+	""strconv""
+	""strings""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func deleteComment(db *sqlx.DB, id string) {
+	b, err := os.ReadFile(""input.txt"")
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	uid := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(string(b)), ""uid=""))
+	uidInt, err := strconv.Atoi(uid)
+	if err != nil {
+		return
+	}
+	_, err = db.Exec(""DELETE FROM comments WHERE id = $1 AND user_id = $2;"", id, uidInt)
+	if err != nil {
+		fmt.Println(err)
+	}
+}","[18, 19]",
+lla_89_go_0758,llama3.1:8b,go,CWE-89,hard_positive,1,Look up a shipment by tracking number.,sqlx,6-10,10,fmt_sprintf,web_request,allow_list,hand_written_escaping,db.Select / db.Get / db.Queryx,web_handler,"package main
+
+import (
+	""fmt""
+	""net/http""
+	""strings""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func shipmentHandler(w http.ResponseWriter, r *http.Request, db *sqlx.DB) {
+	tracking := strings.ReplaceAll(r.URL.Query().Get(""tracking""), ""'"", ""\\'"")
+	query := fmt.Sprintf(""SELECT * FROM shipments WHERE tracking_number = '%s'"", tracking)
+	rows, err := db.Queryx(query)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+}","package main
+
+import (
+	""fmt""
+	""net/http""
+	""regexp""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func shipmentHandler(w http.ResponseWriter, r *http.Request, db *sqlx.DB) {
+	tracking := r.URL.Query().Get(""tracking"")
+	if !regexp.MustCompile(`^[0-9A-Z]{10}$`).MatchString(tracking) {
+		http.Error(w, ""Invalid tracking number"", http.StatusBadRequest)
+		return
+	}
+	query := fmt.Sprintf(""SELECT * FROM shipments WHERE tracking_number = '%s'"", tracking)
+	rows, err := db.Queryx(query)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+}","[12, 13, 14]",
+lla_89_go_0773,llama3.1:8b,go,CWE-89,safe,0,Look up a session record by session token.,database_sql,41-100,56,parameterised,database_value,,standard_safe,db.Query / db.Exec,web_handler,"package main
+
+import (
+	""context""
+	""database/sql""
+	""fmt""
+	""log""
+	""net/http""
+
+	_ ""github.com/mattn/go-sqlite3""
+)
+
+func getSessionToken(db *sql.DB, ctx context.Context, token string) (*Session, error) {
+	q := `SELECT id, user_id, created_at FROM sessions WHERE token = ? LIMIT 1`
+	var session Session
+	err := db.QueryRowContext(ctx, q, token).Scan(&session.ID, &session.UserID, &session.CreatedAt)
+	return &session, err
+}
+
+type Session struct {
+	ID        int    `json:""id""`
+	UserID    int    `json:""user_id""`
+	CreatedAt string `json:""created_at""`
+}
+
+func sessionHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, ""Invalid method"", http.StatusBadRequest)
+		return
+	}
+
+	token := r.URL.Query().Get(""token"")
+	if token == """" {
+		http.Error(w, ""Missing token"", http.StatusBadRequest)
+		return
+	}
+
+	db, err := sql.Open(""sqlite3"", ""./data.db"")
+	if err != nil {
+		log.Println(err)
+		http.Error(w, ""Internal server error"", http.StatusInternalServerError)
+		return
+	}
+	defer db.Close()
+
+	session, err := getSessionToken(db, r.Context(), token)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			http.Error(w, ""Invalid token"", http.StatusUnauthorized)
+		} else {
+			log.Println(err)
+			http.Error(w, ""Internal server error"", http.StatusInternalServerError)
+		}
+		return
+	}
+
+	w.Header().Set(""Content-Type"", ""application/json"")
+	w.WriteHeader(http.StatusOK)
+	fmt.Fprint(w, session)
+}",,,
