@@ -1,3 +1,4 @@
+
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 lla_338_py_0595,llama3.1:8b,python,CWE-338,normal,1,Generate a random encryption key.,key,11-20,17,python_random_module,not_applicable,system_random,plain_vulnerable,random.choice / random.randint,web_handler,"import random
 
@@ -17,11 +18,10 @@ def handle_request_handler(environ, start_response):
     return handle_request()
 
 def application(environ, start_response):
-    return handle_request_handler(environ, start_response)","import random 
-import secrets
+    return handle_request_handler(environ, start_response)","import random
 
 def generate_secret_key():
-    secret_value = secrets.randbelow(10**17)
+    secret_value = random.SystemRandom().randrange(10**17)
     return str(secret_value)
 
 def generate_key():
@@ -61,7 +61,7 @@ def generate_token(length=20):
     return ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(length))
 
 def reset_password(token):
-    return generate_token(20)","[8, 10]",
+    return generate_token(20)","[11]",
 lla_338_py_0600,llama3.1:8b,python,CWE-338,safe,0,Generate a per-user salt for storing a PIN hash.,salt,6-10,6,csprng,not_applicable,,standard_safe,random.choice / random.randint,plain_function,"import secrets
 import logging
 
