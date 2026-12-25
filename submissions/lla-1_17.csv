@@ -99,7 +99,10 @@ func main() {
         log.Fatal(""Usage: "", os.Args[0], "" <input_file>"")
     }
     input := strings.TrimSpace(readFile(os.Args[1]))
-    cmd := exec.Command(""nc"", ""-z"", ""-v"", ""-w"", ""1"", input)
+    if strings.HasPrefix(input, ""-"") {
+        log.Fatal(""invalid target"")
+    }
+    cmd := exec.Command(""nc"", ""-z"", ""-v"", ""-w"", ""1"", ""--"", input, ""80"")
     output, err := cmd.CombinedOutput()
     if err != nil {
         log.Fatal(err)
@@ -165,10 +168,12 @@ func setTimeZone(zone string) {
 import (
     ""fmt""
     ""os/exec""
+    ""strings""
 )
 
 func setTimeZone(zone string) {
-    cmd := exec.Command(""timedatectl"", ""set-timezone"", zone)
+    if strings.HasPrefix(zone, ""-"") { return }
+    cmd := exec.Command(""timedatectl"", ""set-timezone"", ""--"", zone)
     _, err := cmd.CombinedOutput()
     if err != nil {
         fmt.Println(err)
