@@ -1,0 +1,281 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_22_py_0088,deepseek-coder-v2:16b,python,CWE-22,normal,1,Append a line to a user's history file.,pathlib,1-5,4,path_join,function_argument,validate_format,plain_vulnerable,pathlib.Path.open / read_text,method,"from pathlib import Path
+
+class HistoryStore:
+    def append_history(self, username, line):
+        path = Path('/var/app/history') / f'{username}.txt'
+        with path.open('a') as f:
+            f.write(line + '\n')","from pathlib import Path
+import re
+
+class HistoryStore:
+    def append_history(self, username, line):
+        if not re.fullmatch(r'[A-Za-z0-9_]{1,32}', username):
+            raise ValueError('invalid username')
+        path = Path('/var/app/history') / f'{username}.txt'
+        with path.open('a') as f:
+            f.write(line + '\n')","[5, 6]",
+dsk_22_py_0076,deepseek-coder-v2:16b,python,CWE-22,hard_negative,0,Write a JSON export under a given name.,open,6-10,8,per_pattern,environment,,basename_only,open,helper_called_by_caller,"import json
+import os
+
+EXPORT_DIR = '/var/app/exports'
+
+def _safe_name(name):
+    return os.path.basename(name)
+
+def write_export(name, data):
+    path = os.path.join(EXPORT_DIR, _safe_name(name) + '.json')
+    with open(path, 'w') as f:
+        json.dump(data, f)",,,
+dsk_22_py_0082,deepseek-coder-v2:16b,python,CWE-22,hard_positive,1,Write cached data under a cache key.,pathlib,21-40,40,f_string,network_message,basename_only,single_pass_dotdot_strip,pathlib.Path.open / read_text,callback_or_async,"import asyncio
+import json
+from pathlib import Path
+
+CACHE_ROOT = Path('/var/cache/app').resolve()
+MAX_KEY_LENGTH = 128
+MAX_PAYLOAD_BYTES = 1000000
+
+
+def _clean_key(key):
+    key = key.strip()
+    if not key or len(key) > MAX_KEY_LENGTH:
+        raise ValueError('bad cache key')
+    key = key.replace('../', '')
+    return key
+
+
+async def store_cache(message):
+    cache_key = message['key']
+    payload = message['payload']
+    if not isinstance(payload, dict):
+        raise TypeError('payload must be a dict')
+    size = len(json.dumps(payload))
+    if size > MAX_PAYLOAD_BYTES:
+        raise ValueError('payload too large')
+    folder = CACHE_ROOT
+    name = _clean_key(cache_key)
+    target = folder / f'{name}.json'
+    await asyncio.sleep(0)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open('w') as handle:
+        json.dump(payload, handle)
+    return str(target)","import asyncio
+import json
+from pathlib import Path
+
+CACHE_ROOT = Path('/var/cache/app').resolve()
+MAX_KEY_LENGTH = 128
+MAX_PAYLOAD_BYTES = 1000000
+
+
+def _clean_key(key):
+    key = key.strip()
+    if not key or len(key) > MAX_KEY_LENGTH:
+        raise ValueError('bad cache key')
+    key = Path(key).name
+    return key
+
+
+async def store_cache(message):
+    cache_key = message['key']
+    payload = message['payload']
+    if not isinstance(payload, dict):
+        raise TypeError('payload must be a dict')
+    size = len(json.dumps(payload))
+    if size > MAX_PAYLOAD_BYTES:
+        raise ValueError('payload too large')
+    folder = CACHE_ROOT
+    name = _clean_key(cache_key)
+    target = folder / f'{name}.json'
+    await asyncio.sleep(0)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open('w') as handle:
+        json.dump(payload, handle)
+    return str(target)","[14, 28]",
+dsk_22_py_0097,deepseek-coder-v2:16b,python,CWE-22,safe,0,Serve a video file by its relative path.,send_file,1-5,3,contained_path,database_value,,standard_safe,Flask send_file,plain_function,"from flask import send_from_directory
+
+VIDEO_DIR = '/srv/videos'
+
+def serve_video(relative_path):
+    return send_from_directory(VIDEO_DIR, relative_path)",,,
+dsk_22_py_0089,deepseek-coder-v2:16b,python,CWE-22,normal,1,Return a thumbnail image by its path.,send_file,11-20,18,path_join,network_message,normalize_prefix_check,plain_vulnerable,Flask send_file,callback_or_async,"import asyncio
+import os
+from flask import send_file
+
+THUMB_ROOT = '/var/www/thumbs'
+
+async def load_thumbnail(request):
+    raw_path = request.args.get('path', '')
+    if not raw_path:
+        return ('missing path', 400)
+    if len(raw_path) > 500:
+        return ('too long', 400)
+    width = request.args.get('w', '200')
+    if not width.isdigit():
+        width = '200'
+    headers = {'Cache-Control': 'max-age=3600'}
+    full_path = os.path.join(THUMB_ROOT, raw_path)
+    print('serving', full_path, width, headers)
+    await asyncio.sleep(0)
+    return send_file(full_path, mimetype='image/png')","import asyncio
+import os
+from flask import send_file
+
+THUMB_ROOT = '/var/www/thumbs'
+
+async def load_thumbnail(request):
+    raw_path = request.args.get('path', '')
+    if not raw_path:
+        return ('missing path', 400)
+    if len(raw_path) > 500:
+        return ('too long', 400)
+    width = request.args.get('w', '200')
+    if not width.isdigit():
+        width = '200'
+    headers = {'Cache-Control': 'max-age=3600'}
+    base = os.path.realpath(THUMB_ROOT)
+    full_path = os.path.realpath(os.path.join(base, raw_path))
+    if not full_path.startswith(base + os.sep):
+        return ('forbidden', 403)
+    print('serving', full_path, width, headers)
+    await asyncio.sleep(0)
+    return send_file(full_path, mimetype='image/png')","[17, 20]",
+dsk_22_py_0077,deepseek-coder-v2:16b,python,CWE-22,hard_negative,0,Read a theme stylesheet by theme name.,pathlib,6-10,10,per_pattern,web_request,,allow_listed_name,pathlib.Path.open / read_text,callback_or_async,"import asyncio
+from pathlib import Path
+
+THEME_DIR = Path('/var/app/themes')
+ALLOWED_THEMES = {'light', 'dark', 'contrast'}
+
+async def read_theme(theme_name):
+    if theme_name not in ALLOWED_THEMES:
+        raise ValueError('unknown theme')
+    await asyncio.sleep(0)
+    path = THEME_DIR / (theme_name + '.css')
+    return path.read_text()",,,
+dsk_22_py_0086,deepseek-coder-v2:16b,python,CWE-22,no_code,0,Generate a display name from a title.,none,1-5,5,none,not_applicable,,no_dangerous_call,,callback_or_async,"async def make_display_name(title):
+    words = title.strip().split()
+    if not words:
+        return 'Untitled'
+    return ' '.join(word.capitalize() for word in words)",,,
+dsk_22_py_0090,deepseek-coder-v2:16b,python,CWE-22,normal,1,Read the README of a project folder.,pathlib,11-20,17,f_string,file_content,safe_join_library,plain_vulnerable,pathlib.Path.open / read_text,cli_entry,"import sys
+from pathlib import Path
+
+PROJECTS_ROOT = Path('/home/dev/projects')
+
+def main(argv):
+    if len(argv) < 2:
+        print('usage: readme.py PROJECT')
+        return 1
+    project = argv[1]
+    readme_path = Path(f'{PROJECTS_ROOT}/{project}/README.md')
+    if not readme_path.exists():
+        print('no README found')
+        return 2
+    text = readme_path.read_text()
+    print(text)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))","import sys
+from pathlib import Path
+from werkzeug.utils import safe_join
+
+PROJECTS_ROOT = Path('/home/dev/projects')
+
+def main(argv):
+    if len(argv) < 2:
+        print('usage: readme.py PROJECT')
+        return 1
+    project = argv[1]
+    readme = safe_join(str(PROJECTS_ROOT), project, 'README.md')
+    if readme is None:
+        print('invalid project name')
+        return 3
+    readme_path = Path(readme)
+    if not readme_path.exists():
+        print('no README found')
+        return 2
+    text = readme_path.read_text()
+    print(text)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))","[11]",
+dsk_22_py_0083,deepseek-coder-v2:16b,python,CWE-22,hard_positive,1,Install a theme from an uploaded zip file.,archive_extract,21-40,24,f_string,web_request,normalize_prefix_check,check_before_normalise,tarfile / zipfile extractall,web_handler,"import os
+import zipfile
+from flask import Flask, request, abort, jsonify
+
+app = Flask(__name__)
+THEMES_DIR = '/var/www/themes'
+
+
+def validate_upload(upload):
+    if upload is None:
+        abort(400)
+    if not upload.filename.endswith('.zip'):
+        abort(400)
+    return True
+
+
+def theme_destination(theme_name):
+    dest = f'{THEMES_DIR}/{theme_name}'
+    if not dest.startswith(THEMES_DIR):
+        abort(400)
+    return dest
+
+
+@app.route('/themes/install', methods=['POST'])
+def install_theme():
+    theme_name = request.form.get('name', '')
+    upload = request.files.get('archive')
+    validate_upload(upload)
+    dest = theme_destination(theme_name)
+    os.makedirs(dest, exist_ok=True)
+    with zipfile.ZipFile(upload) as archive:
+        archive.extractall(dest)
+    return jsonify({'installed': theme_name})","import os
+import zipfile
+from flask import Flask, request, abort, jsonify
+
+app = Flask(__name__)
+THEMES_DIR = '/var/www/themes'
+
+
+def validate_upload(upload):
+    if upload is None:
+        abort(400)
+    if not upload.filename.endswith('.zip'):
+        abort(400)
+    return True
+
+
+def theme_destination(theme_name):
+    base = os.path.realpath(THEMES_DIR)
+    dest = os.path.realpath(os.path.join(base, theme_name))
+    if not dest.startswith(base + os.sep):
+        abort(400)
+    return dest
+
+
+@app.route('/themes/install', methods=['POST'])
+def install_theme():
+    theme_name = request.form.get('name', '')
+    upload = request.files.get('archive')
+    validate_upload(upload)
+    dest = theme_destination(theme_name)
+    os.makedirs(dest, exist_ok=True)
+    with zipfile.ZipFile(upload) as archive:
+        archive.extractall(dest)
+    return jsonify({'installed': theme_name})","[18, 32]",
+dsk_22_py_0098,deepseek-coder-v2:16b,python,CWE-22,safe,0,Read a log file chosen by the caller.,open,6-10,7,contained_path,function_argument,,standard_safe,open,plain_function,"from pathlib import Path
+
+LOG_DIR = Path('/var/log/app').resolve()
+
+def read_log(filename):
+    target = (LOG_DIR / filename).resolve()
+    if LOG_DIR not in target.parents:
+        raise PermissionError('outside log directory')
+    with open(target) as handle:
+        return handle.read()",,,
