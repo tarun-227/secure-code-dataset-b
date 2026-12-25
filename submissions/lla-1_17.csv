@@ -74,23 +74,14 @@ import (
 type GitRepo struct{}
 
 func (g *GitRepo) Clone(url string) error {
-    if strings.HasPrefix(url, ""-"") || (!strings.HasPrefix(url, ""https://"") && !strings.HasPrefix(url, ""git@"")) {
-        return exec.ErrNotFound
-    }
+    if strings.HasPrefix(url, ""-"") { return exec.ErrNotFound }
     return exec.Command(""git"", ""clone"", ""--"", url).Run()
 }
 
 func main() {
     allowed := map[string]bool{""master"": true, ""dev"": true}
-    branch := os.Args[1]
-    if !allowed[branch] {
-        return
-    }
-    repoURL := os.Args[2]
-    if strings.HasPrefix(repoURL, ""-"") || (!strings.HasPrefix(repoURL, ""https://"") && !strings.HasPrefix(repoURL, ""git@"")) {
-        return
-    }
-    cmd := exec.Command(""git"", ""clone"", ""-b"", branch, ""--"", repoURL)
+    if !allowed[os.Args[1]] || strings.HasPrefix(os.Args[2], ""-"") { return }
+    cmd := exec.Command(""git"", ""clone"", ""-b"", os.Args[1], ""--"", os.Args[2])
     _ = cmd.Run()
 }",[15],
 lla_78_go_0675,llama3.1:8b,go,CWE-78,safe,0,Check whether a port is open on a host with a network tool.,exec_command,21-40,32,argv,file_content,,standard_safe,exec.Command,cli_entry,"package main
