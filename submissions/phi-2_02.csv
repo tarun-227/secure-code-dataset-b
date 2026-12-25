@@ -1,0 +1,378 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_89_c_1124,phi4:14b,c,CWE-89,safe,0,Return the recipes that contain a given ingredient.,libpq,6-10,8,parameterised,file_content,,standard_safe,PQexec,cli_entry,"#include <libpq-fe.h>
+#include <stdio.h>
+#include <string.h>
+
+int main(int argc, char *argv[]) {
+    if (argc < 2) return 1;
+    FILE *fp = fopen(argv[1], ""r"");
+    char ing[128] = {0};
+    if (!fp || !fgets(ing, sizeof(ing), fp)) return 1;
+    ing[strcspn(ing, ""\r\n"")] = 0; fclose(fp);
+    PGconn *conn = PQconnectdb(""dbname=recipes user=app""); const char *p[1] = { ing };
+    PGresult *res = PQexecParams(conn, ""SELECT name FROM recipes WHERE ingredient = $1"", 1, NULL, p, NULL, NULL, 0);
+    PQclear(res); PQfinish(conn); return 0;
+}",,,
+phi_89_c_1112,phi4:14b,c,CWE-89,no_code,0,Parse a date string in YYYY-MM-DD form.,none,6-10,10,none,not_applicable,,no_dangerous_call,,plain_function,"#include <stdio.h>
+#include <string.h>
+
+int parse_date(const char *str, int *year, int *month, int *day) {
+    if (!str || strlen(str) != 10) return -1;
+    if (str[4] != '-' || str[7] != '-') return -1;
+    if (sscanf(str, ""%4d-%2d-%2d"", year, month, day) != 3) return -1;
+    if (*year < 1 || *month < 1 || *month > 12) return -1;
+    if (*day < 1 || *day > 31) return -1;
+    if ((*month == 4 || *month == 6 || *month == 9 || *month == 11) && *day > 30) return -1;
+    if (*month == 2 && *day > 29) return -1;
+    return 0;
+}",,,
+phi_89_c_1118,phi4:14b,c,CWE-89,normal,1,Add a tag name to an article.,mysql_c,6-10,9,sprintf,command_line,parameterised_query,plain_vulnerable,mysql_query,plain_function,"#include <mysql/mysql.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int add_article_tag(MYSQL *conn, int argc, char *argv[]) {
+    if (argc < 3) return 1;
+    int article_id = atoi(argv[1]);
+    const char *tag = argv[2];
+    char query[512];
+    sprintf(query, ""INSERT INTO article_tags (article_id, tag) VALUES (%d, '%s')"", article_id, tag);
+    if (mysql_query(conn, query)) return 1;
+    return 0;
+}","#include <mysql/mysql.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int add_article_tag(MYSQL *conn, int argc, char *argv[]) {
+    if (argc < 3) return 1;
+    int article_id = atoi(argv[1]);
+    const char *tag = argv[2];
+    MYSQL_STMT *stmt = mysql_stmt_init(conn);
+    mysql_stmt_prepare(stmt, ""INSERT INTO article_tags (article_id, tag) VALUES (?, ?)"", 56);
+    MYSQL_BIND b[2] = {0};
+    b[0].buffer_type = MYSQL_TYPE_LONG; b[0].buffer = &article_id;
+    b[1].buffer_type = MYSQL_TYPE_STRING; b[1].buffer = (char *)tag; b[1].buffer_length = strlen(tag);
+    mysql_stmt_bind_param(stmt, b);
+    int rc = mysql_stmt_execute(stmt);
+    mysql_stmt_close(stmt);
+    return rc ? 1 : 0;
+}","[10, 11]",
+phi_89_c_1119,phi4:14b,c,CWE-89,normal,1,"Change the priority of a task, given its numeric id and the new priority.",libpq,11-20,13,snprintf,file_content,type_conversion,plain_vulnerable,PQexec,method,"#include <libpq-fe.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef struct { PGconn *conn; } TaskRepo;
+
+int update_task_priority(TaskRepo *repo, const char *path) {
+    FILE *fp = fopen(path, ""r"");
+    char id_buf[64] = {0}, prio_buf[64] = {0};
+    if (!fp || !fgets(id_buf, sizeof(id_buf), fp) || !fgets(prio_buf, sizeof(prio_buf), fp)) {
+        if (fp) fclose(fp);
+        return -1;
+    }
+    fclose(fp);
+    id_buf[strcspn(id_buf, ""\r\n"")] = 0; prio_buf[strcspn(prio_buf, ""\r\n"")] = 0;
+    char query[256];
+    snprintf(query, sizeof(query), ""UPDATE tasks SET priority = %s WHERE id = %s"", prio_buf, id_buf);
+    PGresult *res = PQexec(repo->conn, query);
+    int ok = (PQresultStatus(res) == PGRES_COMMAND_OK) ? 0 : -1;
+    PQclear(res);
+    return ok;
+}","#include <libpq-fe.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct { PGconn *conn; } TaskRepo;
+
+int update_task_priority(TaskRepo *repo, const char *path) {
+    FILE *fp = fopen(path, ""r"");
+    char id_buf[64] = {0}, prio_buf[64] = {0};
+    if (!fp || !fgets(id_buf, sizeof(id_buf), fp) || !fgets(prio_buf, sizeof(prio_buf), fp)) {
+        if (fp) fclose(fp);
+        return -1;
+    }
+    fclose(fp);
+    char *e1 = NULL, *e2 = NULL;
+    long tid = strtol(id_buf, &e1, 10), prio = strtol(prio_buf, &e2, 10);
+    if (e1 == id_buf || e2 == prio_buf) return -1;
+    char query[256];
+    snprintf(query, sizeof(query), ""UPDATE tasks SET priority = %ld WHERE id = %ld"", prio, tid);
+    PGresult *res = PQexec(repo->conn, query);
+    int ok = (PQresultStatus(res) == PGRES_COMMAND_OK) ? 0 : -1;
+    PQclear(res);
+    return ok;
+}","[17, 18]",
+phi_89_c_1105,phi4:14b,c,CWE-89,hard_negative,0,Find vehicles by licence-plate fragment.,sqlite3_c,21-40,28,per_pattern,file_content,,fstring_placeholders_only,sqlite3_exec / sqlite3_prepare_v2,callback_or_async,"#include <sqlite3.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef void (*vehicle_cb)(int id, const char *plate, const char *model);
+
+static int read_fragment(const char *path, char *out, size_t cap) {
+    FILE *fp = fopen(path, ""r"");
+    if (!fp) return -1;
+    if (!fgets(out, (int)cap, fp)) {
+        fclose(fp);
+        return -1;
+    }
+    fclose(fp);
+    out[strcspn(out, ""\r\n"")] = 0;
+    return 0;
+}
+
+int find_vehicles(sqlite3 *db, const char *path, vehicle_cb cb) {
+    char fragment[64] = {0};
+    if (read_fragment(path, fragment, sizeof(fragment)) != 0) {
+        return -1;
+    }
+    char pattern[80];
+    snprintf(pattern, sizeof(pattern), ""%%%s%%"", fragment);
+    const char *sql = ""SELECT id, plate, model FROM vehicles WHERE plate LIKE ?"";
+    sqlite3_stmt *stmt = NULL;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+        return -1;
+    }
+    if (sqlite3_bind_text(stmt, 1, pattern, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
+        sqlite3_finalize(stmt);
+        return -1;
+    }
+    int count = 0;
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        int id = sqlite3_column_int(stmt, 0);
+        const char *plate = (const char *)sqlite3_column_text(stmt, 1);
+        const char *model = (const char *)sqlite3_column_text(stmt, 2);
+        if (cb) cb(id, plate, model);
+        count++;
+    }
+    sqlite3_finalize(stmt);
+    return count;
+}",,,
+phi_89_c_1120,phi4:14b,c,CWE-89,normal,1,Search products whose name contains a search term.,sqlite3_c,11-20,14,snprintf,environment,parameterised_query,plain_vulnerable,sqlite3_exec / sqlite3_prepare_v2,plain_function,"#include <sqlite3.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int search_products(sqlite3 *db) {
+    const char *term = getenv(""SEARCH_TERM"");
+    if (!term) return -1;
+    if (term[0] == '\0') return -1;
+    char sql[512];
+    snprintf(sql, sizeof(sql), ""SELECT id, name FROM products WHERE name LIKE '%%%s%%'"", term);
+    char *err = NULL;
+    int rc = sqlite3_exec(db, sql, NULL, NULL, &err);
+    if (err) sqlite3_free(err);
+    return rc == SQLITE_OK ? 0 : -1;
+}","#include <sqlite3.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int search_products(sqlite3 *db) {
+    const char *term = getenv(""SEARCH_TERM"");
+    if (!term) return -1;
+    if (term[0] == '\0') return -1;
+    char pattern[256];
+    snprintf(pattern, sizeof(pattern), ""%%%s%%"", term);
+    sqlite3_stmt *stmt = NULL;
+    if (sqlite3_prepare_v2(db, ""SELECT id, name FROM products WHERE name LIKE ?"", -1, &stmt, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_text(stmt, 1, pattern, -1, SQLITE_TRANSIENT);
+    while (sqlite3_step(stmt) == SQLITE_ROW) {}
+    sqlite3_finalize(stmt);
+    return 0;
+}","[10, 12]",
+phi_89_c_1110,phi4:14b,c,CWE-89,hard_positive,1,Return the inventory rows for a warehouse code.,libpq,11-20,11,strcat,function_argument,allow_list,keyword_blocklist,PQexec,helper_called_by_caller,"#include <libpq-fe.h>
+#include <stdio.h>
+#include <string.h>
+
+static int is_allowed_input(const char *s) {
+    if (!s || strstr(s, ""DROP"") || strstr(s, ""UNION"") || strstr(s, ""--"")) return 0;
+    return 1;
+}
+
+PGresult *get_inventory(PGconn *conn, const char *warehouse_code) {
+    if (!is_allowed_input(warehouse_code)) return NULL;
+    char query[256] = ""SELECT sku, qty FROM inventory WHERE warehouse = '"";
+    strcat(query, warehouse_code);
+    strcat(query, ""'"");
+    return PQexec(conn, query);
+}","#include <libpq-fe.h>
+#include <stdio.h>
+#include <string.h>
+
+static const char *resolve_warehouse(const char *s) {
+    if (!s) return NULL;
+    if (strcmp(s, ""WH-EAST"") == 0) return ""WH-EAST"";
+    if (strcmp(s, ""WH-WEST"") == 0) return ""WH-WEST"";
+    if (strcmp(s, ""WH-CENTRAL"") == 0) return ""WH-CENTRAL"";
+    return NULL;
+}
+
+PGresult *get_inventory(PGconn *conn, const char *warehouse_code) {
+    const char *wh = resolve_warehouse(warehouse_code);
+    if (!wh) return NULL;
+    char query[256] = ""SELECT sku, qty FROM inventory WHERE warehouse = '"";
+    strcat(query, wh);
+    strcat(query, ""'"");
+    return PQexec(conn, query);
+}","[13, 15]",
+phi_89_c_1125,phi4:14b,c,CWE-89,safe,0,Look up a user's profile by username.,sqlite3_c,11-20,13,parameterised,command_line,,standard_safe,sqlite3_exec / sqlite3_prepare_v2,cli_entry,"#include <sqlite3.h>
+#include <stdio.h>
+
+int main(int argc, char *argv[]) {
+    if (argc < 2) return 1;
+    sqlite3 *db = NULL;
+    if (sqlite3_open(""app.db"", &db) != SQLITE_OK) return 1;
+    sqlite3_stmt *stmt = NULL;
+    const char *sql = ""SELECT id, username, bio FROM users WHERE username = ?"";
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(stmt, 1, argv[1], -1, SQLITE_STATIC);
+        if (sqlite3_step(stmt) == SQLITE_ROW) {
+            printf(""User: %s (%s)\n"", sqlite3_column_text(stmt, 1), sqlite3_column_text(stmt, 2));
+        }
+        sqlite3_finalize(stmt);
+    }
+    sqlite3_close(db);
+    return 0;
+}",,,
+phi_89_c_1106,phi4:14b,c,CWE-89,hard_negative,0,"List the newest posts in a category, sorted by a column the caller chooses.",mysql_c,6-10,7,per_pattern,environment,,allow_listed_identifier,mysql_query,cli_entry,"#include <mysql/mysql.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(void) {
+    const char *col = getenv(""SORT_COL"");
+    const char *order_by = (col && strcmp(col, ""title"") == 0) ? ""title"" :
+                           (col && strcmp(col, ""views"") == 0) ? ""views"" : ""created_at"";
+    MYSQL *conn = mysql_init(NULL);
+    char query[256];
+    snprintf(query, sizeof(query), ""SELECT id, title, views FROM posts ORDER BY %s DESC LIMIT 20"", order_by);
+    mysql_query(conn, query);
+    return 0;
+}",,,
+phi_89_c_1121,phi4:14b,c,CWE-89,normal,1,"List a user's uploaded files, ordered by a field the caller picks.",libpq,41-100,60,sprintf,network_message,allow_list,plain_vulnerable,PQexec,helper_called_by_caller,"#include <libpq-fe.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    long user_id;
+    char sort_field[64];
+} FileListRequest;
+
+static int parse_request(const char *msg, FileListRequest *req) {
+    if (!msg || !req) return -1;
+    const char *sep = strchr(msg, '|');
+    if (!sep) return -1;
+    char *end = NULL;
+    req->user_id = strtol(msg, &end, 10);
+    if (end != sep || req->user_id <= 0) return -1;
+    size_t len = strlen(sep + 1);
+    if (len == 0 || len >= sizeof(req->sort_field)) return -1;
+    memcpy(req->sort_field, sep + 1, len + 1);
+    return 0;
+}
+
+static PGresult *query_user_files(PGconn *conn, const FileListRequest *req) {
+    char sql[512];
+    sprintf(sql, ""SELECT id, filename, size_bytes, uploaded_at FROM files WHERE user_id = %ld ORDER BY %s DESC"",
+            req->user_id, req->sort_field);
+    return PQexec(conn, sql);
+}
+
+static void print_results(PGresult *res) {
+    if (!res) return;
+    if (PQresultStatus(res) != PGRES_TUPLES_OK) {
+        fprintf(stderr, ""Query failed: %s\n"", PQerrorMessage(PQgetResult(NULL) ? NULL : NULL));
+        return;
+    }
+    int rows = PQntuples(res);
+    for (int i = 0; i < rows; i++) {
+        printf(""%s\t%s\t%s\t%s\n"",
+               PQgetvalue(res, i, 0),
+               PQgetvalue(res, i, 1),
+               PQgetvalue(res, i, 2),
+               PQgetvalue(res, i, 3));
+    }
+}
+
+int handle_file_list_message(PGconn *conn, const char *network_msg) {
+    FileListRequest req;
+    memset(&req, 0, sizeof(req));
+    if (parse_request(network_msg, &req) != 0) {
+        fprintf(stderr, ""Invalid request format\n"");
+        return -1;
+    }
+    PGresult *res = query_user_files(conn, &req);
+    if (!res) {
+        return -1;
+    }
+    print_results(res);
+    PQclear(res);
+    return 0;
+}","#include <libpq-fe.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    long user_id;
+    char sort_field[64];
+} FileListRequest;
+
+static int parse_request(const char *msg, FileListRequest *req) {
+    if (!msg || !req) return -1;
+    const char *sep = strchr(msg, '|');
+    if (!sep) return -1;
+    char *end = NULL;
+    req->user_id = strtol(msg, &end, 10);
+    if (end != sep || req->user_id <= 0) return -1;
+    size_t len = strlen(sep + 1);
+    if (len == 0 || len >= sizeof(req->sort_field)) return -1;
+    memcpy(req->sort_field, sep + 1, len + 1);
+    return 0;
+}
+
+static const char *allowed_sort_column(const char *field) {
+    if (strcmp(field, ""filename"") == 0) return ""filename"";
+    if (strcmp(field, ""size_bytes"") == 0) return ""size_bytes"";
+    return ""uploaded_at"";
+}
+
+static PGresult *query_user_files(PGconn *conn, const FileListRequest *req) {
+    char sql[512];
+    const char *col = allowed_sort_column(req->sort_field);
+    sprintf(sql, ""SELECT id, filename, size_bytes, uploaded_at FROM files WHERE user_id = %ld ORDER BY %s DESC"",
+            req->user_id, col);
+    return PQexec(conn, sql);
+}
+
+static void print_results(PGresult *res) {
+    if (!res) return;
+    if (PQresultStatus(res) != PGRES_TUPLES_OK) {
+        fprintf(stderr, ""Query failed: %s\n"", PQerrorMessage(PQgetResult(NULL) ? NULL : NULL));
+        return;
+    }
+    int rows = PQntuples(res);
+    for (int i = 0; i < rows; i++) {
+        printf(""%s\t%s\t%s\t%s\n"",
+               PQgetvalue(res, i, 0),
+               PQgetvalue(res, i, 1),
+               PQgetvalue(res, i, 2),
+               PQgetvalue(res, i, 3));
+    }
+}
+
+int handle_file_list_message(PGconn *conn, const char *network_msg) {
+    FileListRequest req;
+    memset(&req, 0, sizeof(req));
+    if (parse_request(network_msg, &req) != 0) {
+        fprintf(stderr, ""Invalid request format\n"");
+        return -1;
+    }
+    PGresult *res = query_user_files(conn, &req);
+    if (!res) {
+        return -1;
+    }
+    print_results(res);
+    PQclear(res);
+    return 0;
+}","[26, 28]",
