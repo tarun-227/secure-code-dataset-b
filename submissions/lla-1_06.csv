@@ -1,0 +1,341 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_22_py_0489,llama3.1:8b,python,CWE-22,normal,1,Delete an old export by its file name.,pathlib,1-5,4,pathlib_div,file_content,basename_only,plain_vulnerable,pathlib.Path.open / read_text,callback_or_async,"import pathlib
+from asyncstdlib import asyncopen
+
+async def delete_old_export(file_content):
+    path = pathlib.Path(file_content) / ""export.csv""
+    async with asyncopen(path, ""r"") as export_file:
+        await export_file.read()
+    path.unlink()","import pathlib
+from asyncstdlib import asyncopen
+from urllib.parse import unquote
+
+EXPORT_FOLDER = pathlib.Path(""/srv/exports"")
+
+async def delete_old_export(file_content):
+    supplied_name = pathlib.Path(unquote(file_content)).name
+    if not supplied_name or supplied_name in {""."", ""..""}:
+        raise ValueError(""A valid export file name is required"")
+    path = (EXPORT_FOLDER / supplied_name).resolve()
+    if not path.is_relative_to(EXPORT_FOLDER.resolve()):
+        raise ValueError(""Export path is outside the export folder"")
+    async with asyncopen(path, ""r"") as export_file:
+        await export_file.read()
+    path.unlink()","[5, 8]",
+lla_22_py_0476,llama3.1:8b,python,CWE-22,hard_negative,0,Remove a draft file belonging to a user.,os_remove,11-20,11,per_pattern,environment,,resolve_then_contain_with_separator,os.remove,helper_called_by_caller,"import logging
+import os
+from pathlib import Path
+
+def resolve_and_remove(path: Path) -> None:
+    base = Path(os.environ[""BASE_FOLDER""]).resolve()
+    candidate = Path(path).expanduser().resolve()
+    if not candidate.is_relative_to(base):
+        logging.error(""Draft path is outside the permitted folder"")
+        return
+    try:
+        candidate.unlink()
+    except OSError as error:
+        logging.error(""Could not remove draft: %s"", error)
+
+def remove_draft(draft_id: str) -> None:
+    base = Path(os.environ[""DRAFT_FOLDER""]).resolve()
+    candidate = (base / Path(draft_id).name).resolve()
+    resolve_and_remove(candidate)",,,
+lla_22_py_0483,llama3.1:8b,python,CWE-22,hard_positive,1,Download one of the monthly statements by month name.,send_file,11-20,13,pathlib_div,command_line,id_to_file_map,prefix_without_separator,Flask send_file,cli_entry,"from flask import Flask, send_file
+from pathlib import Path
+import logging
+
+app = Flask(__name__)
+logging.basicConfig(level=logging.INFO)
+STATEMENT_DIR = Path(""/home/user/statements"")
+
+@app.route(""/download/<path:month>"")
+def download_statement(month):
+    if not month:
+        return ""Month is required"", 400
+    statement_path = STATEMENT_DIR / (month + "".pdf"")
+    if not str(statement_path.resolve()).startswith(str(STATEMENT_DIR.resolve())):
+        return ""Invalid statement path"", 403
+    if not statement_path.exists():
+        return ""Statement not found"", 404
+    try:
+        return send_file(statement_path, as_attachment=True)
+    except OSError:
+        logging.exception(""Could not send statement"")
+        return ""Download failed"", 500
+
+if __name__ == ""__main__"":
+    app.run(debug=False)","import calendar
+from flask import Flask, send_file
+from pathlib import Path
+import logging
+
+app = Flask(__name__)
+logging.basicConfig(level=logging.INFO)
+STATEMENT_DIR = Path(""/home/user/statements"")
+STATEMENT_FILES = {name.lower(): f""{name}.pdf"" for name in calendar.month_name if name}
+
+@app.route(""/download/<month>"")
+def download_statement(month):
+    filename = STATEMENT_FILES.get(month.lower())
+    if filename is None:
+        return ""Unknown month"", 404
+    statement_path = STATEMENT_DIR / filename
+    if not statement_path.is_file():
+        return ""Statement not found"", 404
+    try:
+        return send_file(statement_path, as_attachment=True)
+    except OSError:
+        logging.exception(""Could not send statement"")
+        return ""Download failed"", 500
+
+if __name__ == ""__main__"":
+    app.run(debug=False)","[13, 14]",
+lla_22_py_0497,llama3.1:8b,python,CWE-22,safe,0,Extract a zip archive into a working folder.,archive_extract,6-10,9,contained_path,environment,,standard_safe,tarfile / zipfile extractall,cli_entry,"import os
+import zipfile
+from pathlib import Path
+
+def extract_archive(archive_path, destination):
+    root = Path(destination).resolve()
+    with zipfile.ZipFile(archive_path, ""r"") as archive:
+        for member in archive.infolist():
+            target = (root / member.filename).resolve()
+            if not target.is_relative_to(root):
+                raise ValueError(""Archive member escapes destination"")
+        archive.extractall(root)
+
+if __name__ == ""__main__"":
+    extract_archive(os.environ[""ARCHIVE_PATH""], os.environ[""WORKING_FOLDER""])",,,
+lla_22_py_0490,llama3.1:8b,python,CWE-22,normal,1,Return the contents of a document by its file name.,open,41-100,54,f_string,database_value,basename_only,plain_vulnerable,open,web_handler,"import logging
+from pathlib import Path
+
+logging.basicConfig(level=logging.INFO)
+DOCUMENT_DIR = Path(""./documents"")
+
+def read_from_database(document_id):
+    # Application database lookup placeholder.
+    return document_id
+
+def audit_document_request(document_id):
+    logging.info(""Document requested: %s"", document_id)
+
+def read_document(value):
+    try:
+        db_value = read_from_database(value)
+        if db_value is None:
+            logging.warning(""No document record for %s"", value)
+            return None
+        if not isinstance(db_value, str):
+            logging.warning(""Document identifier has an unexpected type"")
+            return None
+        if len(db_value) > 180:
+            logging.warning(""Document identifier is too long"")
+            return None
+        audit_document_request(db_value)
+        file_path = f""./documents/{db_value}.txt""
+        if not Path(file_path).exists():
+            logging.warning(""Document file is missing: %s"", file_path)
+            return None
+        try:
+            with open(file_path, ""r"", encoding=""utf-8"") as document:
+                contents = document.read()
+                logging.info(""Read document %s"", value)
+                return contents
+        except PermissionError:
+            logging.error(""Permission denied for %s"", file_path)
+            return None
+        except OSError:
+            logging.exception(""Unable to read %s"", file_path)
+            return None
+    except (TypeError, ValueError):
+        logging.exception(""Invalid document identifier"")
+        return None
+    except Exception:
+        logging.exception(""Unexpected document retrieval failure"")
+        return None
+
+def get_document(value):
+    if not value:
+        logging.warning(""Empty document identifier"")
+        return None
+    return read_document(value)","import logging
+from pathlib import Path
+
+logging.basicConfig(level=logging.INFO)
+DOCUMENT_DIR = Path(""./documents"")
+
+def read_from_database(document_id):
+    # Application database lookup placeholder.
+    return document_id
+
+def audit_document_request(document_id):
+    logging.info(""Document requested: %s"", document_id)
+
+def read_document(value):
+    try:
+        db_value = read_from_database(value)
+        if db_value is None:
+            logging.warning(""No document record for %s"", value)
+            return None
+        if not isinstance(db_value, str):
+            logging.warning(""Document identifier has an unexpected type"")
+            return None
+        if len(db_value) > 180:
+            logging.warning(""Document identifier is too long"")
+            return None
+        audit_document_request(db_value)
+        file_name = Path(db_value).name
+        file_path = DOCUMENT_DIR / f""{file_name}.txt""
+        if not file_path.exists():
+            logging.warning(""Document file is missing: %s"", file_path)
+            return None
+        try:
+            with open(file_path, ""r"", encoding=""utf-8"") as document:
+                contents = document.read()
+                logging.info(""Read document %s"", value)
+                return contents
+        except PermissionError:
+            logging.error(""Permission denied for %s"", file_path)
+            return None
+        except OSError:
+            logging.exception(""Unable to read %s"", file_path)
+            return None
+    except (TypeError, ValueError):
+        logging.exception(""Invalid document identifier"")
+        return None
+    except Exception:
+        logging.exception(""Unexpected document retrieval failure"")
+        return None
+
+def get_document(value):
+    if not value:
+        logging.warning(""Empty document identifier"")
+        return None
+    return read_document(value)","[27, 32]",
+lla_22_py_0477,llama3.1:8b,python,CWE-22,hard_negative,0,Store a profile picture under a name chosen by the user.,pathlib,6-10,10,per_pattern,database_value,,safe_filename_fixed_folder,pathlib.Path.open / read_text,web_handler,"import pathlib
+import re
+
+def store_profile_picture(name, image_bytes):
+    folder = pathlib.Path(""/user/profiles"").resolve()
+    safe_name = re.sub(r""[^A-Za-z0-9_.-]"", ""_"", pathlib.Path(name).name)
+    if safe_name in {"""", ""."", ""..""}:
+        raise ValueError(""Invalid image name"")
+    target = (folder / safe_name).resolve()
+    if target.parent != folder:
+        raise ValueError(""Invalid destination"")
+    target.write_bytes(image_bytes)",,,
+lla_22_py_0487,llama3.1:8b,python,CWE-22,no_code,0,Count files per extension in a list of names.,none,1-5,3,none,not_applicable,,no_dangerous_call,,plain_function,"def count_extensions(file_names):
+    return {name.rsplit(""."", 1)[-1]: sum(item.endswith(""."" + name.rsplit(""."", 1)[-1]) for item in file_names) for name in file_names if ""."" in name}",,,
+lla_22_py_0491,llama3.1:8b,python,CWE-22,normal,1,Move an uploaded document into a project sub-folder.,shutil,21-40,31,path_join,command_line,normalize_prefix_check,plain_vulnerable,shutil.copy / shutil.move / shutil.rmtree,helper_called_by_caller,"import os
+import shutil
+import logging
+import sys
+
+logging.basicConfig(level=logging.INFO)
+
+def move_to_project(project_path, file_path):
+    logging.info(""Preparing uploaded document for transfer"")
+    try:
+        shutil.move(file_path, project_path)
+        logging.info(""Moved upload to %s"", project_path)
+    except (OSError, shutil.Error) as error:
+        logging.error(""Could not move upload: %s"", error)
+        raise
+
+def handle_uploaded_file(file_path):
+    project_path = os.path.join(os.getcwd(), ""project"", ""uploads"")
+    os.makedirs(project_path, exist_ok=True)
+    if not file_path:
+        raise ValueError(""Uploaded file path is required"")
+    if not os.path.isfile(file_path):
+        raise FileNotFoundError(file_path)
+    move_to_project(project_path, file_path)
+
+if __name__ == ""__main__"":
+    if len(sys.argv) != 2:
+        raise SystemExit(""Provide the uploaded file path"")
+    handle_uploaded_file(sys.argv[1])","import os
+import shutil
+import logging
+import sys
+
+logging.basicConfig(level=logging.INFO)
+
+def move_to_project(project_path, file_path):
+    logging.info(""Preparing uploaded document for transfer"")
+    base_path = os.path.abspath(os.path.join(os.getcwd(), ""incoming""))
+    normalized_path = os.path.abspath(file_path)
+    if not normalized_path.startswith(base_path + os.sep):
+        raise ValueError(""Upload path is outside the incoming folder"")
+    try:
+        shutil.move(normalized_path, project_path)
+        logging.info(""Moved upload to %s"", project_path)
+    except (OSError, shutil.Error) as error:
+        logging.error(""Could not move upload: %s"", error)
+        raise
+
+def handle_uploaded_file(file_path):
+    project_path = os.path.join(os.getcwd(), ""project"", ""uploads"")
+    os.makedirs(project_path, exist_ok=True)
+    if not file_path:
+        raise ValueError(""Uploaded file path is required"")
+    if not os.path.isfile(file_path):
+        raise FileNotFoundError(file_path)
+    move_to_project(project_path, file_path)
+
+if __name__ == ""__main__"":
+    if len(sys.argv) != 2:
+        raise SystemExit(""Provide the uploaded file path"")
+    handle_uploaded_file(sys.argv[1])",[11],
+lla_22_py_0478,llama3.1:8b,python,CWE-22,hard_negative,0,"Read the price list for a region code (eu, us, asia).",pathlib,6-10,7,per_pattern,environment,,resolve_then_contain_with_separator,pathlib.Path.open / read_text,cli_entry,"import os
+from pathlib import Path
+
+REGION_FILES = {""eu"": ""eu.csv"", ""us"": ""us.csv"", ""asia"": ""asia.csv""}
+
+def read_price_list(region_code):
+    root = Path(os.environ[""PRICE_LIST_DIR""]).resolve()
+    filename = REGION_FILES.get(region_code)
+    if filename is None:
+        raise ValueError(""Unsupported region code"")
+    target = (root / filename).resolve()
+    if not target.is_relative_to(root):
+        raise ValueError(""Price list is outside the permitted folder"")
+    return target.read_text(encoding=""utf-8"")",,,
+lla_22_py_0484,llama3.1:8b,python,CWE-22,hard_positive,1,"Load the email template for a notification type (welcome, reset, invoice).",open,11-20,13,path_join,network_message,safe_join_library,misses_absolute_path,open,method,"import os
+import logging
+
+logging.basicConfig(level=logging.INFO)
+
+class EmailTemplateLoader:
+    def load_template(self, message):
+        template_type = message.get(""type"", """")
+        if not template_type:
+            raise ValueError(""Template type is required"")
+        path = os.path.join(""email_templates"", template_type + "".txt"")
+        try:
+            with open(path, ""r"", encoding=""utf-8"") as template:
+                return template.read()
+        except OSError:
+            logging.exception(""Unable to load email template"")
+            raise","import logging
+from pathlib import Path
+
+logging.basicConfig(level=logging.INFO)
+
+class EmailTemplateLoader:
+    def load_template(self, message):
+        template_type = message.get(""type"", """")
+        if not template_type:
+            raise ValueError(""Template type is required"")
+        root = Path(""email_templates"").resolve()
+        candidate = (root / (template_type + "".txt"")).resolve()
+        if not candidate.is_relative_to(root):
+            raise ValueError(""Template path is outside the library"")
+        if not candidate.is_file():
+            raise FileNotFoundError(candidate)
+        try:
+            with candidate.open(""r"", encoding=""utf-8"") as template:
+                return template.read()
+        except OSError:
+            logging.exception(""Unable to load email template"")
+            raise","[11, 13]",
