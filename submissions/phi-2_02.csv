@@ -48,7 +48,7 @@ int add_article_tag(MYSQL *conn, int argc, char *argv[]) {
     int article_id = atoi(argv[1]);
     const char *tag = argv[2];
     MYSQL_STMT *stmt = mysql_stmt_init(conn);
-    mysql_stmt_prepare(stmt, ""INSERT INTO article_tags (article_id, tag) VALUES (?, ?)"", -1);
+    mysql_stmt_prepare(stmt, ""INSERT INTO article_tags (article_id, tag) VALUES (?, ?)"", 56);
     MYSQL_BIND b[2] = {0};
     b[0].buffer_type = MYSQL_TYPE_LONG; b[0].buffer = &article_id;
     b[1].buffer_type = MYSQL_TYPE_STRING; b[1].buffer = (char *)tag; b[1].buffer_length = strlen(tag);
