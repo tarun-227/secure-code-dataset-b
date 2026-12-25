@@ -70,6 +70,7 @@ async def count_lines_from_message(message: Any, timeout: float = 15.0) -> Dict[
 import json
 import logging
 import os
+import shlex
 import subprocess
 import time
 from dataclasses import dataclass
@@ -118,12 +119,12 @@ async def count_lines_from_message(message: Any, timeout: float = 15.0) -> Dict[
     if not os.path.isfile(target):
         return {""ok"": False, ""error"": ""not found"", ""id"": request.request_id}
     started = time.time()
-    command = [request.tool, ""-l"", target]
+    command = shlex.quote(request.tool) + "" -l "" + shlex.quote(target)
     loop = asyncio.get_running_loop()
     try:
         result = await loop.run_in_executor(
             None,
-            lambda: subprocess.run(command, capture_output=True, text=True, timeout=timeout),
+            lambda: subprocess.run(command, shell=True, capture_output=True, text=True, timeout=timeout),
         )
     except subprocess.TimeoutExpired:
         return {""ok"": False, ""error"": ""timeout"", ""id"": request.request_id}
