@@ -164,21 +164,12 @@ import (
 	""os/exec""
 )
 
-var maintenanceJobs = map[string][]string{
-	""backup"":  {""/usr/local/bin/maint"", ""backup""},
-	""cleanup"": {""/usr/local/bin/maint"", ""cleanup""},
-	""reindex"": {""/usr/local/bin/maint"", ""reindex""},
-}
-
 func runMaintenanceJob(input string) {
-	args, ok := maintenanceJobs[input]
-	if !ok {
-		panic(""invalid maintenance job"")
-	}
-	out, err := exec.Command(args[0], args[1:]...).Output()
-	if err != nil {
-		panic(err)
-	}
+	jobs := map[string]string{""backup"": ""backup.sh"", ""cleanup"": ""cleanup.sh"", ""reindex"": ""reindex.sh""}
+	script, ok := jobs[input]
+	if !ok { panic(""invalid job"") }
+	out, err := exec.Command(""/usr/local/bin/"" + script).Output()
+	if err != nil { panic(err) }
 	fmt.Println(string(out))
 }
 
