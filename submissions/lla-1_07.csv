@@ -1,0 +1,271 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_22_py_0498,llama3.1:8b,python,CWE-22,safe,0,Read the help page for a command name chosen from the menu.,open,11-20,12,contained_path,command_line,,standard_safe,open,helper_called_by_caller,"import argparse
+import logging
+from pathlib import Path
+
+def resolve_path(base_dir, command):
+    base = Path(base_dir).resolve()
+    target = (base / (command + "".txt"")).resolve()
+    target.relative_to(base)
+    return target
+
+def read_help(base_dir, command):
+    try:
+        return resolve_path(base_dir, command).read_text(encoding=""utf-8"")
+    except (ValueError, OSError) as error:
+        logging.error(""Help lookup failed: %s"", error)
+        return None
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(""base_dir"")
+    parser.add_argument(""command"")
+    args = parser.parse_args()
+    read_help(args.base_dir, args.command)",,,
+lla_22_py_0492,llama3.1:8b,python,CWE-22,normal,1,"Write the daily export for a report type (sales, stock, returns).",open,6-10,8,concatenation,web_request,validate_format,plain_vulnerable,open,web_handler,"import os
+import json
+
+def handle_request(environ, start_response):
+    query_string = environ.get(""QUERY_STRING"", """")
+    file_path = query_string + "".csv""
+    export_rows = [""sales"", ""stock"", ""returns""]
+    with open(file_path, ""w"", encoding=""utf-8"") as file:
+        for item in export_rows:
+            file.write(item + ""\n"")
+    return ""Export created"", 200","import os
+import re
+import json
+
+def handle_request(environ, start_response):
+    query_string = environ.get(""QUERY_STRING"", """")
+    if not re.fullmatch(r""(sales|stock|returns)"", query_string):
+        return ""Error: Invalid report type"", 400
+    file_path = os.path.join(""exports"", query_string + "".csv"")
+    export_rows = [""sales"", ""stock"", ""returns""]
+    with open(file_path, ""w"", encoding=""utf-8"") as file:
+        for item in export_rows:
+            file.write(item + ""\n"")
+    return ""Export created"", 200","[6, 8]",
+lla_22_py_0479,llama3.1:8b,python,CWE-22,hard_negative,0,Rename a file inside a storage folder.,shutil,21-40,36,per_pattern,file_content,,safe_filename_fixed_folder,shutil.copy / shutil.move / shutil.rmtree,method,"import logging
+import os
+import re
+import shutil
+
+class Storage:
+    def __init__(self, folder):
+        self.folder = os.path.abspath(folder)
+
+    def safe_filename(self, name):
+        cleaned = os.path.basename(name.strip().replace(""\\\\"", ""/""))
+        cleaned = re.sub(r""[^\w.-]"", ""_"", cleaned)
+        if cleaned in ("""", ""."", ""..""):
+            raise ValueError(""Invalid filename"")
+        return cleaned
+
+    def rename_file(self, record_id, new_name):
+        try:
+            filename = self.safe_filename(new_name)
+            source_path = os.path.join(self.folder, ""original.txt"")
+            destination_path = os.path.join(self.folder, filename)
+            if not os.path.isfile(source_path):
+                logging.warning(""Original file for %s was not found"", record_id)
+                return False
+            if os.path.exists(destination_path):
+                logging.warning(""Destination already exists: %s"", filename)
+                return False
+            shutil.move(source_path, destination_path)
+            logging.info(""Renamed stored file for %s"", record_id)
+            return True
+        except (OSError, ValueError) as error:
+            logging.error(""Rename failed for %s: %s"", record_id, error)
+            return False
+
+    def rename_file_from_content(self, record_id):
+        source_path = os.path.join(self.folder, ""new_name.txt"")
+        with open(source_path, ""r"", encoding=""utf-8"") as file:
+            new_name = file.read().strip()
+        return self.rename_file(record_id, new_name)",,,
+lla_22_py_0493,llama3.1:8b,python,CWE-22,normal,1,Read a template by name and fill in values.,open,21-40,24,concatenation,web_request,id_to_file_map,plain_vulnerable,open,web_handler,"import logging
+from urllib.parse import parse_qs
+
+log = logging.getLogger(__name__)
+
+def read_template(path):
+    try:
+        with open(path, ""r"", encoding=""utf-8"") as file:
+            return file.read()
+    except OSError as error:
+        log.error(""Template read failed: %s"", error)
+        return None
+
+def handler(environ, start_response):
+    query = parse_qs(environ.get(""QUERY_STRING"", """"))
+    template_name = query.get(""template"", [""""])[0]
+    if not template_name:
+        start_response(""400 Bad Request"", [])
+        return []
+    template_path = ""templates/"" + template_name + "".txt""
+    data = read_template(template_path)
+    if data is None:
+        start_response(""404 Not Found"", [])
+        return []
+    values = {key: items[0] for key, items in query.items() if key != ""template""}
+    content = data.format(**values)
+    start_response(""200 OK"", [(""Content-Type"", ""text/plain"")])
+    return [content.encode(""utf-8"")]","import logging
+from urllib.parse import parse_qs
+
+log = logging.getLogger(__name__)
+
+def read_template(path):
+    try:
+        with open(path, ""r"", encoding=""utf-8"") as file:
+            return file.read()
+    except OSError as error:
+        log.error(""Template read failed: %s"", error)
+        return None
+
+def handler(environ, start_response):
+    query = parse_qs(environ.get(""QUERY_STRING"", """"))
+    template_name = query.get(""template"", [""""])[0]
+    if not template_name:
+        start_response(""400 Bad Request"", [])
+        return []
+    template_paths = {""welcome"": ""templates/welcome.txt"", ""invoice"": ""templates/invoice.txt""}
+    if template_name not in template_paths:
+        start_response(""404 Not Found"", [])
+        return []
+    template_path = template_paths[template_name]
+    data = read_template(template_path)
+    if data is None:
+        start_response(""404 Not Found"", [])
+        return []
+    values = {key: items[0] for key, items in query.items() if key != ""template""}
+    content = data.format(**values)
+    start_response(""200 OK"", [(""Content-Type"", ""text/plain"")])
+    return [content.encode(""utf-8"")]","[20, 21]",
+lla_22_py_0485,llama3.1:8b,python,CWE-22,hard_positive,1,Save an uploaded file under its original name.,pathlib,11-20,11,concatenation,environment,normalize_prefix_check,check_before_normalise,pathlib.Path.open / read_text,helper_called_by_caller,"import os
+import pathlib
+
+def save_file(content):
+    base_dir = os.environ.get(""BASE_DIR"", ""uploads"")
+    file_name = os.environ[""FILE_PATH""]
+    raw_path = base_dir + ""/"" + file_name
+    if not raw_path.startswith(base_dir):
+        raise ValueError(""Invalid upload path"")
+    target = pathlib.Path(raw_path).resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding=""utf-8"")
+
+def handle_upload(content):
+    return save_file(content)","import os
+import pathlib
+
+def save_file(content):
+    base_dir = pathlib.Path(os.environ.get(""BASE_DIR"", ""uploads"")).resolve()
+    file_name = os.environ[""FILE_PATH""]
+    target = (base_dir / file_name).resolve()
+    target.relative_to(base_dir)
+    target.write_text(content, encoding=""utf-8"")
+
+def handle_upload(content):
+    return save_file(content)","[7, 10, 12]",
+lla_22_py_0499,llama3.1:8b,python,CWE-22,safe,0,Read the terms-of-service text for a language code.,pathlib,6-10,7,contained_path,function_argument,,standard_safe,pathlib.Path.open / read_text,callback_or_async,"import pathlib
+from typing import Optional
+
+async def read_terms_of_service(language_code: str, base_folder: pathlib.Path) -> Optional[str]:
+    base = base_folder.resolve()
+    target = (base / ""terms-of-service"" / (language_code + "".txt"")).resolve()
+    try:
+        target.relative_to(base)
+        return target.read_text(encoding=""utf-8"")
+    except (ValueError, FileNotFoundError, OSError):
+        return None",,,
+lla_22_py_0480,llama3.1:8b,python,CWE-22,hard_negative,0,Move a file from the inbox folder to an archive folder.,shutil,11-20,15,per_pattern,network_message,,basename_only,shutil.copy / shutil.move / shutil.rmtree,callback_or_async,"import logging
+import os
+import shutil
+
+logger = logging.getLogger(__name__)
+
+async def move_file_to_archive(file_path):
+    try:
+        file_name = os.path.basename(file_path.replace(""\\\\"", ""/""))
+        if file_name in ("""", ""."", ""..""):
+            return False
+        source_path = os.path.join(""inbox"", file_name)
+        archive_path = os.path.join(""archive"", file_name)
+        if not os.path.isfile(source_path):
+            logger.error(""Inbox file not found: %s"", file_name)
+            return False
+        shutil.move(source_path, archive_path)
+        logger.info(""Archived %s"", file_name)
+        return True
+    except OSError as error:
+        logger.error(""Archive move failed: %s"", error)
+        return False",,,
+lla_22_py_0494,llama3.1:8b,python,CWE-22,normal,1,Unpack a tar archive into a project folder.,archive_extract,6-10,8,concatenation,command_line,normalize_prefix_check,plain_vulnerable,tarfile / zipfile extractall,plain_function,"import sys
+import tarfile
+
+def extract_archive():
+    archive_path = sys.argv[1] + "".tar""
+    project_path = ""projects/"" + sys.argv[2]
+    mode = ""r""
+    archive = tarfile.open(archive_path, mode)
+    archive.extractall(project_path)
+    archive.close()
+    return project_path","import sys
+import tarfile
+from pathlib import Path
+
+def extract_archive():
+    archive_path = sys.argv[1] + "".tar""
+    base_dir = Path(""projects"").resolve()
+    project_path = (base_dir / sys.argv[2]).resolve()
+    project_path.relative_to(base_dir)
+    with tarfile.open(archive_path, ""r"") as archive:
+        archive.extractall(project_path, filter=""data"")","[6, 9]",The destination is resolved and constrained to the projects directory; the data extraction filter also blocks unsafe archive member paths.
+lla_22_py_0488,llama3.1:8b,python,CWE-22,no_code,0,Sort file records by modification time.,none,21-40,39,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"import logging
+from datetime import datetime
+
+logging.basicConfig(level=logging.INFO)
+
+def sort_by_modification_time(records):
+    if not isinstance(records, list):
+        raise TypeError(""Records must be supplied as a list"")
+    valid_records = []
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        if ""name"" not in record or ""modified_at"" not in record:
+            continue
+        valid_records.append(record)
+    return sorted(valid_records, key=lambda item: item[""modified_at""])
+
+def main():
+    records = [
+        {""name"": ""notes.txt"", ""modified_at"": datetime(2026, 1, 2)},
+        {""name"": ""report.csv"", ""modified_at"": datetime(2026, 1, 1)},
+        {""name"": ""image.png"", ""modified_at"": datetime(2026, 1, 3)},
+    ]
+    for record in sort_by_modification_time(records):
+        logging.info(""%s: %s"", record[""name""], record[""modified_at""])
+
+if __name__ == ""__main__"":
+    main()",,,Sorts caller-provided in-memory records only; it does not access the filesystem.
+lla_22_py_0481,llama3.1:8b,python,CWE-22,hard_negative,0,Download a report from the reports folder.,send_file,11-20,14,per_pattern,environment,,allow_listed_name,Flask send_file,method,"import logging
+import os
+from flask import send_from_directory
+
+class ReportDownloader:
+    ALLOWED_REPORTS = {""report1.pdf"", ""report2.pdf"", ""report3.pdf""}
+
+    def download_report(self):
+        report_name = os.environ.get(""REPORT_NAME"")
+        if report_name not in self.ALLOWED_REPORTS:
+            logging.error(""Invalid report name: %s"", report_name)
+            return None
+        report_path = os.path.join(""reports"", report_name)
+        if not os.path.isfile(report_path):
+            logging.error(""Report not found: %s"", report_name)
+            return None
+        return send_from_directory(""reports"", report_name, as_attachment=True)",,,
