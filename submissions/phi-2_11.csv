@@ -1,0 +1,231 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_338_c_0920,phi4:14b,c,CWE-338,normal,1,Generate a per-user salt for storing a PIN hash.,salt,11-20,11,libc_rand,not_applicable,dev_urandom,plain_vulnerable,rand / srand,callback_or_async,"#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+#define SALT_LENGTH 16
+
+void generate_salt(char *salt) {
+    if (salt == NULL) return;
+    srand((unsigned int)time(NULL));
+    for (int i = 0; i < SALT_LENGTH; i++) {
+        salt[i] = (char)(rand() % 256);
+    }
+    salt[SALT_LENGTH] = '\0';
+}
+
+void async_generate_salt(char *salt, void (*callback)(const char *)) {
+    if (salt == NULL || callback == NULL) return;
+    generate_salt(salt);
+    callback(salt);
+}","#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+#define SALT_LENGTH 16
+
+void generate_salt(char *salt) {
+    if (salt == NULL) return;
+    int fd = open(""/dev/urandom"", O_RDONLY);
+    if (fd < 0) exit(EXIT_FAILURE);
+    if (read(fd, salt, SALT_LENGTH) != SALT_LENGTH) { close(fd); exit(EXIT_FAILURE); }
+    close(fd);
+    salt[SALT_LENGTH] = '\0';
+}
+
+void async_generate_salt(char *salt, void (*callback)(const char *)) {
+    if (salt == NULL || callback == NULL) return;
+    generate_salt(salt);
+    callback(salt);
+}","[9, 11]",
+phi_338_c_0910,phi4:14b,c,CWE-338,hard_positive,1,Create a key for signing cookies.,key,21-40,37,libc_rand,not_applicable,csprng_library,weak_generator_in_helper,rand / srand,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define KEY_LENGTH 32
+
+void generate_key(char *key) {
+    for (int i = 0; i < KEY_LENGTH; i++) {
+        key[i] = rand() % 256;
+    }
+    key[KEY_LENGTH] = '\0';
+}
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        fprintf(stderr, ""Usage: %s <output_file>\n"", argv[0]);
+        return 1;
+    }
+
+    srand(time(NULL));
+    char key[KEY_LENGTH + 1];
+    generate_key(key);
+
+    FILE *file = fopen(argv[1], ""w"");
+    if (!file) {
+        perror(""Error opening file"");
+        return 1;
+    }
+
+    fprintf(file, ""%s"", key);
+    fclose(file);
+
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define KEY_LENGTH 32
+
+void generate_key(char *key) {
+    arc4random_buf(key, KEY_LENGTH);
+    key[KEY_LENGTH] = '\0';
+}
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        fprintf(stderr, ""Usage: %s <output_file>\n"", argv[0]);
+        return 1;
+    }
+
+    char key[KEY_LENGTH + 1];
+    generate_key(key);
+
+    FILE *file = fopen(argv[1], ""w"");
+    if (!file) {
+        perror(""Error opening file"");
+        return 1;
+    }
+
+    fprintf(file, ""%s"", key);
+    fclose(file);
+
+    return 0;
+}","[10, 21]",
+phi_338_c_0925,phi4:14b,c,CWE-338,safe,0,Generate a share-link token for a private file.,token,11-20,14,csprng,not_applicable,,standard_safe,rand / srand,helper_called_by_caller,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TOKEN_LENGTH 16
+
+void generate_token(char *token) {
+    const char cs[] = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+    size_t cs_len = sizeof(cs) - 1;
+    for (int i = 0; i < TOKEN_LENGTH; i++) {
+        token[i] = cs[arc4random_uniform((uint32_t)cs_len)];
+    }
+    token[TOKEN_LENGTH] = '\0';
+}
+
+void create_share_link_token(char *token) {
+    if (!token) {
+        return;
+    }
+    generate_token(token);
+}",,,
+phi_338_c_0906,phi4:14b,c,CWE-338,hard_negative,0,Reconnect to a message broker after a random pause.,non_security,41-100,42,per_pattern,not_applicable,,retry_jitter,rand / srand,callback_or_async,"#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include <unistd.h>
+#include <pthread.h>
+#include <string.h>
+
+#define MAX_RECONNECT_ATTEMPTS 5
+
+// Function to generate a secure random number
+void secure_random(int *num, int lower, int upper) {
+    FILE *fp;
+    fp = fopen(""/dev/urandom"", ""rb"");
+    if (fp == NULL) {
+        perror(""Failed to open /dev/urandom"");
+        exit(EXIT_FAILURE);
+    }
+    unsigned int random_value;
+    fread(&random_value, sizeof(unsigned int), 1, fp);
+    fclose(fp);
+    *num = lower + (random_value % (upper - lower + 1));
+}
+
+// Callback function to reconnect
+void reconnect_callback(void *arg) {
+    int attempts = *((int *)arg);
+    if (attempts > MAX_RECONNECT_ATTEMPTS) {
+        printf(""Max reconnect attempts reached.\n"");
+        return;
+    }
+
+    int delay;
+    secure_random(&delay, 1, 5);
+    printf(""Reconnecting in %d seconds...\n"", delay);
+
+    sleep(delay);
+
+    // Simulate reconnection logic
+    printf(""Attempting to reconnect...\n"");
+    // Here you would add the actual reconnection logic
+
+    if (rand() % 2 == 0) { // Simulate a 50% chance of failure
+        printf(""Reconnection failed.\n"");
+        attempts++;
+        reconnect_callback(&attempts);
+    } else {
+        printf(""Reconnected successfully.\n"");
+    }
+}
+
+// Helper function to initialize reconnection
+void initiate_reconnection() {
+    int attempts = 1;
+    reconnect_callback(&attempts);
+}
+
+// Entry point for the asynchronous reconnection
+void start_reconnection_process() {
+    srand(time(NULL));
+    initiate_reconnection();
+}
+
+// Example of starting the process
+void example_usage() {
+    start_reconnection_process();
+}",,,
+phi_338_c_0921,phi4:14b,c,CWE-338,normal,1,Generate a session identifier.,session,6-10,7,libc_rand,not_applicable,dev_urandom,plain_vulnerable,rand / srand,method,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+typedef struct {
+    char session_id[9];
+} Context;
+
+void generate_session_id(Context *ctx) {
+    srand(time(NULL)); // Seed the random number generator
+    for (int i = 0; i < 8; i++) {
+        ctx->session_id[i] = 'a' + rand() % 26; // Generate random lowercase letter
+    }
+    ctx->session_id[8] = '\0'; // Null-terminate the string
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+typedef struct {
+    char session_id[9];
+} Context;
+
+void generate_session_id(Context *ctx) {
+    int fd = open(""/dev/urandom"", O_RDONLY);
+    if (fd < 0) {
+        exit(EXIT_FAILURE);
+    }
+    if (read(fd, ctx->session_id, 8) != 8) {
+        exit(EXIT_FAILURE);
+    }
+    close(fd);
+    ctx->session_id[8] = '\0'; // Null-terminate the string
+}","[11, 12, 13]",
