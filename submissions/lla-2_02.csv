@@ -61,6 +61,7 @@ PGresult *get_statistics(PGconn *db, const char *column) {
 PGresult *get_statistics_column(PGconn *db, const char *column_name) { return get_statistics(db, column_name); }",,,
 lla_89_c_0719,llama3.1:8b,c,CWE-89,normal,1,Archive messages older than a given number of days.,mysql_c,41-100,47,snprintf,web_request,type_conversion,plain_vulnerable,mysql_query,web_handler,"#include <mysql/mysql.h>
 #include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 
 #define MAX_INPUT_LENGTH 1024
@@ -179,7 +180,7 @@ int main() {
     }
 
     return 0;
-}","[26,28]",
+}","[27,29]",
 lla_89_c_0706,llama3.1:8b,c,CWE-89,hard_negative,0,Count how many tickets have a given status.,sqlite3_c,21-40,23,per_pattern,database_value,,query_builder_bound,sqlite3_exec / sqlite3_prepare_v2,web_handler,"#include <sqlite3.h>
 #include <stdlib.h>
 #include <stdio.h>
