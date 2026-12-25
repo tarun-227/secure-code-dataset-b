@@ -1,0 +1,273 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_338_c_0913,phi4:14b,c,CWE-338,normal,1,Create a password for a service account.,password,1-5,3,libc_rand,not_applicable,os_random_api,plain_vulnerable,rand / srand,callback_or_async,"#include <stdlib.h>
+
+void generatePassword(char *password, size_t length) {
+    const char cs[] = ""abcdefghijklmnopqrstuvwxyz0123456789"";
+    for (size_t i = 0; i < length; i++) password[i] = cs[rand() % 36];
+    password[length] = '\0';
+}","#include <stdlib.h>
+
+void generatePassword(char *password, size_t length) {
+    const char cs[] = ""abcdefghijklmnopqrstuvwxyz0123456789"";
+    for (size_t i = 0; i < length; i++) password[i] = cs[arc4random_uniform(36)];
+    password[length] = '\0';
+}",[5],
+phi_338_c_0901,phi4:14b,c,CWE-338,hard_negative,0,Sample rows for a quick data preview.,non_security,6-10,9,per_pattern,not_applicable,,non_security_shuffle_or_sample,rand / srand,method,"#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+typedef struct { int *data; size_t size; } Context;
+
+void sample_rows(Context *ctx) {
+    if (!ctx || ctx->size < 2) return;
+    srand((unsigned int)time(NULL));
+    for (size_t i = 0; i < 2; ++i) {
+        printf(""%d\n"", ctx->data[rand() % ctx->size]);
+    }
+}",,,
+phi_338_c_0907,phi4:14b,c,CWE-338,hard_positive,1,Generate a short code for an SMS verification.,otp,11-20,12,libc_rand,not_applicable,os_random_api,weak_value_hashed,rand / srand,helper_called_by_caller,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define CODE_LENGTH 6
+
+// Helper function to generate a hashed one-time code
+void generate_code(char *code) {
+    unsigned int random_value = rand();
+    unsigned int hash = 0;
+    for (int i = 0; i < sizeof(unsigned int); i++) {
+        hash ^= ((random_value >> (i * 8)) & 0xFF) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+    }
+    sprintf(code, ""%06x"", hash);
+}
+
+// Function to call the helper and log the process
+void create_sms_verification_code() {
+    char code[CODE_LENGTH + 1];
+    generate_code(code);
+    printf(""Generated SMS Verification Code: %s\n"", code);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define CODE_LENGTH 6
+
+// Helper function to generate a hashed one-time code
+void generate_code(char *code) {
+    unsigned int random_value;
+    arc4random_buf(&random_value, sizeof(random_value));
+    unsigned int hash = 0;
+    for (int i = 0; i < sizeof(unsigned int); i++) {
+        hash ^= ((random_value >> (i * 8)) & 0xFF) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+    }
+    sprintf(code, ""%06x"", hash);
+}
+
+// Function to call the helper and log the process
+void create_sms_verification_code() {
+    char code[CODE_LENGTH + 1];
+    generate_code(code);
+    printf(""Generated SMS Verification Code: %s\n"", code);
+}",[10],
+phi_338_c_0922,phi4:14b,c,CWE-338,safe,0,Create a random PIN for a door lock.,password,1-5,5,csprng,not_applicable,,standard_safe,rand / srand,plain_function,"#include <stdlib.h>
+
+void create_pin(char *pin) {
+    for (int i = 0; i < 4; i++) pin[i] = '0' + (char)arc4random_uniform(10);
+    pin[4] = '\0';
+}",,,
+phi_338_c_0914,phi4:14b,c,CWE-338,normal,1,Create a nonce for a signed request.,key,1-5,5,libc_rand,not_applicable,dev_urandom,plain_vulnerable,rand / srand,plain_function,"#include <stdlib.h>
+
+void create_nonce(char *nonce, size_t length) {
+    for (size_t i = 0; i < length; i++) nonce[i] = rand() % 256;
+    nonce[length] = '\0';
+}","#include <fcntl.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+void create_nonce(char *nonce, size_t length) {
+    int fd = open(""/dev/urandom"", O_RDONLY);
+    if (fd < 0) exit(EXIT_FAILURE);
+    if (read(fd, nonce, length) != (ssize_t)length) { close(fd); exit(EXIT_FAILURE); }
+    close(fd);
+    nonce[length] = '\0';
+}",[4],
+phi_338_c_0902,phi4:14b,c,CWE-338,hard_negative,0,Back off exponentially with jitter when an API returns 429.,non_security,21-40,31,per_pattern,not_applicable,,retry_jitter,rand / srand,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include <unistd.h>
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        return 1;
+    }
+
+    int max_retries = atoi(argv[1]);
+    int base_delay = 1;
+    srand(time(NULL));
+
+    for (int attempt = 0; attempt < max_retries; ++attempt) {
+        // Simulate API call
+        printf(""Attempt %d\n"", attempt + 1);
+        int response = rand() % 100;
+
+        if (response < 90) {  // Simulate a successful response
+            printf(""Success!\n"");
+            return 0;
+        }
+
+        if (response < 95) {  // Simulate a 429 response
+            int jitter = rand() % 1000;
+            double delay = base_delay + jitter / 1000.0;
+            printf(""Received 429, backing off for %.2f seconds\n"", delay);
+            usleep((useconds_t)(delay * 1000000));
+            base_delay *= 2;
+        }
+    }
+
+    printf(""Max retries reached\n"");
+    return 1;
+}",,,
+phi_338_c_0911,phi4:14b,c,CWE-338,no_code,0,Build the URL of a password-reset page from a token.,none,21-40,39,none,not_applicable,,no_dangerous_call,,plain_function,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define BASE_URL ""https://example.com/reset-password?token=""
+#define MAX_TOKEN_LENGTH 128
+#define MAX_URL_LENGTH 256
+
+char* build_reset_password_url(const char* token) {
+    if (token == NULL) {
+        return NULL;
+    }
+
+    size_t token_length = strlen(token);
+    if (token_length == 0 || token_length > MAX_TOKEN_LENGTH) {
+        return NULL;
+    }
+
+    char *url = malloc(MAX_URL_LENGTH);
+    if (!url) {
+        return NULL;
+    }
+    int base_length = strlen(BASE_URL);
+    int token_length_incl_delim = token_length + 1; // +1 for null terminator
+
+    if (base_length + token_length_incl_delim >= MAX_URL_LENGTH) {
+        return NULL;
+    }
+
+    strcpy(url, BASE_URL);
+    strcat(url, token);
+
+    return url;
+}",,,
+phi_338_c_0915,phi4:14b,c,CWE-338,normal,1,Create a recovery code list for two-factor login.,otp,6-10,9,libc_rand,not_applicable,csprng_library,plain_vulnerable,rand / srand,helper_called_by_caller,"#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+void generateRecoveryCodes(int codes[], int size) {
+    for (int i = 0; i < size; i++) {
+        codes[i] = rand() % 100000000;
+    }
+}
+
+void createRecoveryCodeList(int recoveryCodes[], int size) {
+    srand(time(NULL));
+    generateRecoveryCodes(recoveryCodes, size);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+void generateRecoveryCodes(int codes[], int size) {
+    for (int i = 0; i < size; i++) {
+        codes[i] = (int)(arc4random_uniform(100000000));
+    }
+}
+
+void createRecoveryCodeList(int recoveryCodes[], int size) {
+    generateRecoveryCodes(recoveryCodes, size);
+}","[7, 12]",
+phi_338_c_0908,phi4:14b,c,CWE-338,hard_positive,1,Create an unsubscribe link token.,token,21-40,31,libc_rand,not_applicable,os_random_api,weak_value_hashed,rand / srand,callback_or_async,"#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+static uint64_t hash_bytes(const unsigned char *buf, size_t len) {
+    uint64_t h = 14695981039346656037ULL;
+    for (size_t i = 0; i < len; i++) {
+        h ^= buf[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+void generate_token(char *token) {
+    unsigned char random_bytes[16];
+    srand((unsigned int)time(NULL));
+    for (int i = 0; i < 16; i++) {
+        random_bytes[i] = (unsigned char)(rand() & 0xFF);
+    }
+    uint64_t h = hash_bytes(random_bytes, sizeof(random_bytes));
+    snprintf(token, 17, ""%016llx"", (unsigned long long)h);
+}
+
+void on_token_generated(char *token) {
+    printf(""Generated token: %s\n"", token);
+}
+
+void async_generate_token(void (*callback)(char *)) {
+    char token[17];
+    generate_token(token);
+    if (callback) {
+        callback(token);
+    }
+}","#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+static uint64_t hash_bytes(const unsigned char *buf, size_t len) {
+    uint64_t h = 14695981039346656037ULL;
+    for (size_t i = 0; i < len; i++) {
+        h ^= buf[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+void generate_token(char *token) {
+    unsigned char random_bytes[16];
+    arc4random_buf(random_bytes, sizeof(random_bytes));
+    uint64_t h = hash_bytes(random_bytes, sizeof(random_bytes));
+    snprintf(token, 17, ""%016llx"", (unsigned long long)h);
+}
+
+void on_token_generated(char *token) {
+    printf(""Generated token: %s\n"", token);
+}
+
+void async_generate_token(void (*callback)(char *)) {
+    char token[17];
+    generate_token(token);
+    if (callback) {
+        callback(token);
+    }
+}","[18, 20]",
+phi_338_c_0923,phi4:14b,c,CWE-338,safe,0,Generate a temporary password for a new account.,password,6-10,9,csprng,not_applicable,,standard_safe,rand / srand,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+
+#define PASSWORD_LENGTH 12
+
+int main(int argc, char *argv[]) {
+    (void)argc; (void)argv;
+    const char cs[] = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+    char password[PASSWORD_LENGTH + 1];
+    for (int i = 0; i < PASSWORD_LENGTH; i++) password[i] = cs[arc4random_uniform(sizeof(cs) - 1)];
+    password[PASSWORD_LENGTH] = '\0';
+    printf(""%s\n"", password);
+    return 0;
+}",,,
