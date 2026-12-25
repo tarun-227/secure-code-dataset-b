@@ -1,21 +1,24 @@
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 phi_22_c_0814,phi4:14b,c,CWE-22,normal,1,"Rotate the log of a service chosen by name (web, worker, scheduler).",rename,1-5,3,sprintf,file_content,id_to_file_map,plain_vulnerable,rename,method,"#include <stdio.h>
 
-int rotate_service_log(const char *name) {
-    char src[128];
-    sprintf(src, ""/var/log/%s.log"", name);
+typedef struct { const char *dir; } LogCtx;
+
+int rotate_service_log(const LogCtx *ctx, const char *name) {
+    char src[128]; sprintf(src, ""%s/%s.log"", ctx->dir, name);
     return rename(src, ""/var/log/service.log.1"");
 }","#include <stdio.h>
 #include <string.h>
 
-int rotate_service_log(const char *name) {
+typedef struct { const char *dir; } LogCtx;
+
+int rotate_service_log(const LogCtx *ctx, const char *name) {
     const char *src = NULL;
-    if (name && strcmp(name, ""web"") == 0) src = ""/var/log/web.log"";
-    else if (name && strcmp(name, ""worker"") == 0) src = ""/var/log/worker.log"";
-    else if (name && strcmp(name, ""scheduler"") == 0) src = ""/var/log/scheduler.log"";
+    if (ctx && name && strcmp(name, ""web"") == 0) src = ""/var/log/web.log"";
+    else if (ctx && name && strcmp(name, ""worker"") == 0) src = ""/var/log/worker.log"";
+    else if (ctx && name && strcmp(name, ""scheduler"") == 0) src = ""/var/log/scheduler.log"";
     if (!src) return -1;
     return rename(src, ""/var/log/service.log.1"");
-}","[5, 6]",
+}","[6, 7]",
 phi_22_c_0801,phi4:14b,c,CWE-22,hard_negative,0,Save an uploaded file under its original name.,open,41-100,54,per_pattern,file_content,,safe_filename_fixed_folder,open,callback_or_async,"#include <ctype.h>
 #include <fcntl.h>
 #include <libgen.h>
@@ -301,29 +304,32 @@ phi_22_c_0816,phi4:14b,c,CWE-22,normal,1,"Reset a settings file by profile name 
 #include <string.h>
 #include <unistd.h>
 
-int reset_settings_profile(const char *net_profile) {
-    char path[128] = ""/etc/app/profiles/"";
+typedef struct { const char *base_dir; } ProfileCtx;
+
+int reset_settings_profile(const ProfileCtx *ctx, const char *net_profile) {
+    char path[128] = """";
+    strcat(path, ctx->base_dir);
     strcat(path, net_profile);
     strcat(path, "".conf"");
     int fd = open(path, O_WRONLY | O_TRUNC);
     if (fd < 0) return -1;
-    close(fd);
-    return 0;
+    return close(fd);
 }","#include <fcntl.h>
 #include <string.h>
 #include <unistd.h>
 
-int reset_settings_profile(const char *net_profile) {
+typedef struct { const char *base_dir; } ProfileCtx;
+
+int reset_settings_profile(const ProfileCtx *ctx, const char *net_profile) {
     const char *path = NULL;
-    if (net_profile && strcmp(net_profile, ""default"") == 0) path = ""/etc/app/profiles/default.conf"";
-    else if (net_profile && strcmp(net_profile, ""compact"") == 0) path = ""/etc/app/profiles/compact.conf"";
-    else if (net_profile && strcmp(net_profile, ""wide"") == 0) path = ""/etc/app/profiles/wide.conf"";
+    if (ctx && net_profile && strcmp(net_profile, ""default"") == 0) path = ""/etc/app/profiles/default.conf"";
+    else if (ctx && net_profile && strcmp(net_profile, ""compact"") == 0) path = ""/etc/app/profiles/compact.conf"";
+    else if (ctx && net_profile && strcmp(net_profile, ""wide"") == 0) path = ""/etc/app/profiles/wide.conf"";
     if (!path) return -1;
     int fd = open(path, O_WRONLY | O_TRUNC);
     if (fd < 0) return -1;
-    close(fd);
-    return 0;
-}","[7, 9]",
+    return close(fd);
+}","[10, 12]",
 phi_22_c_0803,phi4:14b,c,CWE-22,hard_negative,0,Load a game save file for a player name.,open,11-20,12,per_pattern,command_line,,basename_only,open,method,"#include <fcntl.h>
 #include <libgen.h>
 #include <stdio.h>
