@@ -33,7 +33,7 @@ def encrypt_file():
 if __name__ == ""__main__"":
     sys.exit(encrypt_file())
 ","import os
-import subprocess
+import shlex
 import sys
 
 def encrypt_file():
@@ -49,8 +49,8 @@ def encrypt_file():
         return 1
     print(""Encrypting "" + input_path + "" for "" + recipient)
     parts = [""gpg"", ""--batch"", ""--yes"", ""--encrypt"", ""--recipient"", recipient, ""--output"", output_path, input_path]
-    cmd = parts
-    status = subprocess.run(cmd).returncode
+    cmd = "" "".join(shlex.quote(part) for part in parts)
+    status = os.system(cmd)
     if status != 0:
         print(""gpg failed with status "" + str(status))
         return 1
