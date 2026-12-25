@@ -97,7 +97,7 @@ FILE* loadAvatarImage(const std::string& input) {
     std::filesystem::path filePath = base / basename / ""avatar.jpg"";
     FILE* file = fopen(filePath.string().c_str(), ""rb"");
     return file;
-}","[8, 11]",
+}","[7, 8, 11]",
 lla_22_cpp_0450,llama3.1:8b,cpp,CWE-22,safe,0,Return a font file by family name.,fopen,11-20,11,contained_path,function_argument,,standard_safe,fopen,method,"#include <cstdio>
 #include <filesystem>
 #include <stdexcept>
