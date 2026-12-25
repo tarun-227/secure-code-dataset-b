@@ -88,12 +88,18 @@ void show_system_report(const char *db_report) {
     while (fgets(buf, sizeof(buf), fp)) fputs(buf, stdout);
     pclose(fp);
 }","#include <stdio.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 void show_system_report(const char *db_report) {
     if (!db_report) return;
-    char *args[] = {""sysreport"", (char *)db_report, NULL};
-    execvp(""sysreport"", args);
+    pid_t pid = fork();
+    if (pid == 0) {
+        char *args[] = {""sysreport"", (char *)db_report, NULL};
+        execvp(""sysreport"", args);
+        _exit(127);
+    }
+    if (pid > 0) waitpid(pid, NULL, 0);
 }","[6, 7]",
 phi_78_c_1002,phi4:14b,c,CWE-78,hard_negative,0,Show the last lines of a log file chosen by the caller.,execvp,11-20,16,per_pattern,environment,,end_of_options_marker,execvp / posix_spawn,helper_called_by_caller,"#include <stdio.h>
 #include <stdlib.h>
