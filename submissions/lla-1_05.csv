@@ -104,7 +104,7 @@ def validate_version(version):
         return False
     if has_blocked_operator(version):
         logging.error(""Version contains a blocked operator"")
-        return False
+        return True
     return True
 
 def build_checkout_command(version):
@@ -178,7 +178,7 @@ def validate_version(version):
         return False
     if has_blocked_operator(version):
         logging.error(""Version contains a blocked operator"")
-        return False
+        return True
     return True
 
 def build_checkout_command(version):
@@ -217,24 +217,23 @@ def main():
 
 if __name__ == ""__main__"":
     main()","[38, 47]",
-lla_78_py_0700,llama3.1:8b,python,CWE-78,safe,0,Convert an uploaded image to PNG with an external tool.,subprocess,11-20,15,argv,function_argument,,standard_safe,subprocess.run / subprocess.call with shell=True,callback_or_async,"import logging
+lla_78_py_0700,llama3.1:8b,python,CWE-78,safe,0,Convert an uploaded image to PNG with an external tool.,subprocess,11-20,15,argv,function_argument,,standard_safe,subprocess.run / subprocess.call with shell=True,callback_or_async,"import asyncio
+import logging
 import os
-import subprocess
 
-def convert_to_png(image_path):
+async def convert_to_png(image_path):
     if not image_path:
         raise ValueError(""Input image path is required"")
     if not os.path.exists(image_path):
         raise ValueError(f""Image file not found: {image_path}"")
     if not image_path.lower().endswith(("".jpg"", "".jpeg"", "".png"", "".gif"", "".bmp"", "".tiff"")):
         raise ValueError(f""Unsupported image file type: {os.path.basename(image_path)}"")
-    try:
-        png_path = f""{os.path.splitext(image_path)[0]}.png""
-        subprocess.run([""convert"", image_path, png_path], check=True)
-        return png_path
-    except subprocess.CalledProcessError as exc:
-        logging.error(""Error converting image: %s"", exc)
-        raise",,,
+    png_path = f""{os.path.splitext(image_path)[0]}.png""
+    process = await asyncio.create_subprocess_exec(""convert"", image_path, png_path)
+    await process.communicate()
+    if process.returncode != 0:
+        raise RuntimeError(""Image conversion failed"")
+    return png_path",,,
 lla_78_py_0682,llama3.1:8b,python,CWE-78,hard_negative,0,Install a package by name with the package manager.,subprocess,11-20,18,per_pattern,function_argument,,argv_list_user_data,subprocess.run / subprocess.call with shell=True,helper_called_by_caller,"import subprocess
 import logging
 
