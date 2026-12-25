@@ -1,20 +1,23 @@
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
-lla_22_cpp_0439,llama3.1:8b,cpp,CWE-22,normal,1,Read the sample data file for a demo chosen by name.,fopen,1-5,3,path_operator,network_message,id_to_file_map,plain_vulnerable,fopen,plain_function,"#include <fstream>
+lla_22_cpp_0439,llama3.1:8b,cpp,CWE-22,normal,1,Read the sample data file for a demo chosen by name.,fopen,1-5,3,path_operator,network_message,id_to_file_map,plain_vulnerable,fopen,plain_function,"#include <cstdio>
 #include <filesystem>
+#include <string>
 
-std::ifstream readDemoData(const std::string& demoName) {
-    std::filesystem::path filePath = demoName / ""data.txt"";
-    return std::ifstream(filePath.string());
-}","#include <fstream>
+FILE* readDemoData(const std::string& demoName) {
+    std::filesystem::path filePath = std::filesystem::path(""demos"") / demoName / ""data.txt"";
+    return fopen(filePath.string().c_str(), ""r"");
+}","#include <cstdio>
 #include <filesystem>
+#include <map>
+#include <string>
 
-enum class DemoName { DEMO1, DEMO2, DEMO3 };
-
-std::ifstream readDemoData(const DemoName& demoName) {
-    std::filesystem::path filePath = std::filesystem::current_path() / ""demos"" / demoName;
-    filePath /= ""data.txt"";
-    return std::ifstream(filePath.string());
-}",[5],
+FILE* readDemoData(const std::string& demoName) {
+    static const std::map<std::string, std::string> demoFiles = {{""intro"", ""intro-demo""}, {""basic"", ""basic-demo""}, {""advanced"", ""advanced-demo""}};
+    auto it = demoFiles.find(demoName);
+    if (it == demoFiles.end()) return nullptr;
+    std::filesystem::path filePath = std::filesystem::path(""demos"") / it->second / ""data.txt"";
+    return fopen(filePath.string().c_str(), ""r"");
+}",[6],
 lla_22_cpp_0426,llama3.1:8b,cpp,CWE-22,hard_negative,0,Return the contents of a document by its file name.,fstream,11-20,14,per_pattern,database_value,,basename_only,std::ifstream / std::ofstream,web_handler,"#include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -128,7 +131,6 @@ int main(int argc, char* argv[]) {
 #include <stdexcept>
 #include <nlohmann/json.hpp>
 #include <filesystem>
-#include <string>
 
 namespace fs = std::filesystem;
 using json = nlohmann::json;
@@ -150,6 +152,12 @@ int main(int argc, char* argv[]) {
     file.close();
 
     std::string exportName = argv[1];
+    std::string basename = fs::path(exportName).filename().string();
+    if (basename.empty() || basename == ""."" || basename == "".."") {
+        std::cerr << ""Invalid export name\n"";
+        return 1;
+    }
+    exportName = basename;
     std::string filePath = ""/path/to/exported/"" + exportName + "".json"";
     fs::path path(filePath);
 
@@ -158,18 +166,15 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    fs::path base = fs::path(""/path/to/exported/"").lexically_normal();
-    fs::path target = base / exportName / ""json"";
-
     try {
-        fs::remove(target);
+        fs::remove(path);
     } catch (const fs::filesystem_error& e) {
         std::cerr << ""Error removing file: "" << e.what() << ""\n"";
         return 1;
     }
 
     return 0;
-}","[27, 28, 36]",
+}","[27, 36]",
 lla_22_cpp_0427,llama3.1:8b,cpp,CWE-22,hard_negative,0,Delete a cached thumbnail for an image path.,std_filesystem,21-40,22,per_pattern,function_argument,,resolve_then_contain_with_separator,"std::filesystem (copy, remove, ...)",helper_called_by_caller,"#include <filesystem>
 #include <iostream>
 #include <string>
@@ -322,16 +327,13 @@ int main(int argc, char** argv) {
 
     std::string backup_file = argv[1];
 
-    std::filesystem::path base_folder = std::filesystem::path(argv[0]).parent_path();
-    std::string restore_folder = (base_folder / ""restore"").string();
-    std::filesystem::path file_path = (base_folder / restore_folder / backup_file).lexically_normal();
-
-    if (file_path.is_relative()) {
+    std::string restore_folder = ""/restore"";
+    std::filesystem::path file_path = (std::filesystem::path(restore_folder) / backup_file).lexically_normal();
+    if (file_path.string().rfind(restore_folder + ""/"", 0) != 0) {
         std::cerr << ""Error: "" << backup_file << "" is outside the base folder"" << std::endl;
         return 1;
     }
-
-    std::filesystem::copy(file_path, file_path.parent_path() / backup_file, std::filesystem::copy_options::overwrite_existing);
+    std::filesystem::copy(file_path, file_path, std::filesystem::copy_options::overwrite_existing);
 
     std::filesystem::remove(file_path);
 
