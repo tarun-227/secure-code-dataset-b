@@ -1,4 +1,4 @@
-sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+﻿sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 dsk_22_c_0023,deepseek-coder-v2:16b,c,CWE-22,safe,0,Return a thumbnail image by its path.,open,6-10,10,contained_path,command_line,,standard_safe,open,plain_function,"#include <fcntl.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -266,32 +266,29 @@ void read_file(const char *filename) {
         putchar(ch);
     }
     fclose(file);
-}","[13, 18]",
-dsk_22_c_0024,deepseek-coder-v2:16b,c,CWE-22,safe,0,Return the size of a file in the uploads folder.,fopen,11-20,14,contained_path,network_message,,standard_safe,fopen,callback_or_async,"#include <stdio.h>
+}","[14, 19]",
+dsk_22_c_0024,deepseek-coder-v2:16b,c,CWE-22,safe,0,Return the size of a file in the uploads folder.,fopen,11-20,14,contained_path,network_message,,standard_safe,fopen,callback_or_async,"#define _XOPEN_SOURCE 700
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
-#include <dirent.h>
-#include <errno.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <sys/types.h>
-#include <unistd.h>
+#include <limits.h>
 
-#define BASE_FOLDER ""/safe/path/""
+#define BASE_FOLDER ""/safe/path""
 
 size_t get_file_size(const char *file_name) {
-    char file_path[256];
-    snprintf(file_path, sizeof(file_path), ""%s%s"", BASE_FOLDER, file_name);
-
-    struct stat file_stat;
-    if (stat(file_path, &file_stat) == -1) {
-        perror(""stat"");
-        return 0;
-    }
-
-    return file_stat.st_size;
-}",,,
+    char file_path[PATH_MAX], resolved_base[PATH_MAX], resolved_file[PATH_MAX];
+    int written = snprintf(file_path, sizeof(file_path), ""%s/%s"", BASE_FOLDER, file_name ? file_name : """");
+    if (!file_name || !*file_name || written < 0 || (size_t)written >= sizeof(file_path)) return 0;
+    if (!realpath(BASE_FOLDER, resolved_base) || !realpath(file_path, resolved_file)) return 0;
+    size_t base_len = strlen(resolved_base);
+    if (strncmp(resolved_file, resolved_base, base_len) != 0 || resolved_file[base_len] != '/') return 0;
+    FILE *file = fopen(resolved_file, ""rb"");
+    if (!file) return 0;
+    if (fseek(file, 0, SEEK_END) != 0) { fclose(file); return 0; }
+    long size = ftell(file);
+    fclose(file);
+    return size < 0 ? 0 : (size_t)size;
+}",,,"Manual correction: added canonical path resolution, directory-boundary validation, and fopen-based size retrieval."
 dsk_22_c_0005,deepseek-coder-v2:16b,c,CWE-22,hard_negative,0,Remove a draft file belonging to a user.,unlink,6-10,8,per_pattern,function_argument,,resolve_then_contain_with_separator,unlink,plain_function,"#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
