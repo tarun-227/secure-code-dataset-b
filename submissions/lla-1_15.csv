@@ -162,12 +162,20 @@ import (
 	""fmt""
 	""os""
 	""os/exec""
-	""strings""
 )
 
+var maintenanceJobs = map[string][]string{
+	""backup"":  {""/usr/local/bin/maint"", ""backup""},
+	""cleanup"": {""/usr/local/bin/maint"", ""cleanup""},
+	""reindex"": {""/usr/local/bin/maint"", ""reindex""},
+}
+
 func runMaintenanceJob(input string) {
-	cmd := strings.Split(input, "" "")
-	out, err := exec.Command(cmd[0], cmd[1:]...).Output()
+	args, ok := maintenanceJobs[input]
+	if !ok {
+		panic(""invalid maintenance job"")
+	}
+	out, err := exec.Command(args[0], args[1:]...).Output()
 	if err != nil {
 		panic(err)
 	}
