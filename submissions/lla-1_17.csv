@@ -1,0 +1,181 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_78_go_0670,llama3.1:8b,go,CWE-78,normal,1,"Restart one of the web, database or cache services.",exec_command_sh,11-20,11,string_concatenation,web_request,allow_list,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",web_handler,"package main
+
+import (
+    ""fmt""
+    ""net/http""
+    ""os/exec""
+)
+
+func restartService(service string) {
+    cmd := exec.Command(""sh"", ""-c"", ""systemctl restart ""+service)
+    if err := cmd.Run(); err != nil {
+        fmt.Println(err)
+    }
+}
+
+func handler(w http.ResponseWriter, r *http.Request) {
+    service := r.URL.Query().Get(""service"")
+    restartService(service)
+}
+
+func main() {
+    http.HandleFunc(""/"", handler)
+    http.ListenAndServe("":8080"", nil)
+}","package main
+
+import (
+    ""net/http""
+    ""os/exec""
+)
+
+func restartService(service string) {
+    allowed := map[string]bool{""web"": true, ""database"": true, ""cache"": true}
+    if !allowed[service] {
+        return
+    }
+    cmd := exec.Command(""systemctl"", ""restart"", service)
+    _ = cmd.Run()
+}
+
+func handler(w http.ResponseWriter, r *http.Request) {
+    service := r.URL.Query().Get(""service"")
+    restartService(service)
+}
+
+func main() {
+    http.HandleFunc(""/"", handler)
+    http.ListenAndServe("":8080"", nil)
+}","[10, 11]",
+lla_78_go_0661,llama3.1:8b,go,CWE-78,hard_positive,1,Clone a git repository from a URL.,exec_command,6-10,6,argv_list,command_line,allow_list,argument_injection_dash,exec.Command,method,"package main
+
+import (
+    ""os""
+    ""os/exec""
+)
+
+type GitRepo struct{}
+
+func (g *GitRepo) Clone(url string) error {
+    return exec.Command(""git"", ""clone"", url).Run()
+}
+
+func main() {
+    cmd := exec.Command(""git"", ""clone"", ""-b"", os.Args[1], os.Args[2])
+    _ = cmd.Run()
+}","package main
+
+import (
+    ""os""
+    ""os/exec""
+    ""strings""
+)
+
+type GitRepo struct{}
+
+func (g *GitRepo) Clone(url string) error {
+    if strings.HasPrefix(url, ""-"") { return exec.ErrNotFound }
+    return exec.Command(""git"", ""clone"", ""--"", url).Run()
+}
+
+func main() {
+    allowed := map[string]bool{""master"": true, ""dev"": true}
+    if !allowed[os.Args[1]] || strings.HasPrefix(os.Args[2], ""-"") { return }
+    cmd := exec.Command(""git"", ""clone"", ""-b"", os.Args[1], ""--"", os.Args[2])
+    _ = cmd.Run()
+}",[15],
+lla_78_go_0675,llama3.1:8b,go,CWE-78,safe,0,Check whether a port is open on a host with a network tool.,exec_command,21-40,32,argv,file_content,,standard_safe,exec.Command,cli_entry,"package main
+
+import (
+    ""fmt""
+    ""log""
+    ""os""
+    ""os/exec""
+    ""strings""
+)
+
+func main() {
+    if len(os.Args) != 2 {
+        log.Fatal(""Usage: "", os.Args[0], "" <input_file>"")
+    }
+    input := strings.TrimSpace(readFile(os.Args[1]))
+    if strings.HasPrefix(input, ""-"") {
+        log.Fatal(""invalid target"")
+    }
+    cmd := exec.Command(""nc"", ""-z"", ""-v"", ""-w"", ""1"", ""--"", input, ""80"")
+    output, err := cmd.CombinedOutput()
+    if err != nil {
+        log.Fatal(err)
+    }
+    if strings.Contains(string(output), ""open"") {
+        fmt.Println(""Port is open"")
+    } else {
+        fmt.Println(""Port is not open"")
+    }
+}
+
+func readFile(filename string) string {
+    data, err := os.ReadFile(filename)
+    if err != nil {
+        log.Fatal(err)
+    }
+    return string(data)
+}",,,
+lla_78_go_0657,llama3.1:8b,go,CWE-78,hard_negative,0,Ping a host given by the user and return the output.,exec_command,11-20,15,per_pattern,database_value,,end_of_options_marker,exec.Command,cli_entry,"package main
+
+import (
+    ""database/sql""
+    ""fmt""
+    ""log""
+    ""os/exec""
+)
+
+func main() {
+    db, err := sql.Open(""database"", ""credentials"")
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer db.Close()
+
+    var host string
+    err = db.QueryRow(""SELECT host FROM data"").Scan(&host)
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    cmd := exec.Command(""ping"", ""--"", host)
+    output, err := cmd.CombinedOutput()
+    if err != nil {
+        fmt.Println(err)
+    }
+    fmt.Println(string(output))
+}",,,
+lla_78_go_0671,llama3.1:8b,go,CWE-78,normal,1,Set the system time zone to a zone name such as Europe/Paris.,exec_command_sh,6-10,9,fmt_sprintf,file_content,argv_no_shell,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",plain_function,"package main
+
+import (
+    ""fmt""
+    ""os/exec""
+)
+
+func setTimeZone(zone string) {
+    shCmd := fmt.Sprintf(""timedatectl set-timezone %s"", zone)
+    _, err := exec.Command(""sh"", ""-c"", shCmd).Output()
+    if err != nil {
+        fmt.Println(err)
+    }
+}","package main
+
+import (
+    ""fmt""
+    ""os/exec""
+    ""strings""
+)
+
+func setTimeZone(zone string) {
+    if strings.HasPrefix(zone, ""-"") { return }
+    cmd := exec.Command(""timedatectl"", ""set-timezone"", ""--"", zone)
+    _, err := cmd.CombinedOutput()
+    if err != nil {
+        fmt.Println(err)
+    }
+}","[9, 10]",
