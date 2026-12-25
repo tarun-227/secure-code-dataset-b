@@ -1,0 +1,228 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_89_py_0788,llama3.1:8b,python,CWE-89,normal,1,"List the newest posts in a category, sorted by a column the caller chooses.",sqlalchemy_text,1-5,4,percent_format,network_message,allow_list,plain_vulnerable,session.execute(text(...)),callback_or_async,"import json
+from sqlalchemy import text 
+
+
+async def list_newest_posts(session, message):
+    payload = json.loads(message)
+    query = ""SELECT * FROM posts WHERE category = '%s' ORDER BY %s DESC"" % (payload[""category""], payload[""sort_by""])
+    result = await session.execute(text(query))
+    return result.fetchall()","import json
+from sqlalchemy import text
+
+
+async def list_newest_posts(session, message):
+    payload = json.loads(message)
+    allowed_columns = {""created_at"", ""updated_at"", ""title"", ""id""}
+    sort_by = payload[""sort_by""]
+    if sort_by not in allowed_columns:
+        raise ValueError(""Invalid sort column"")
+    query = f""SELECT * FROM posts WHERE category = :category ORDER BY {sort_by} DESC""
+    result = await session.execute(text(query), {""category"": payload[""category""]})
+    return result.fetchall()","[7,8]",
+lla_89_py_0783,llama3.1:8b,python,CWE-89,hard_positive,1,Reset the failed-login counter for an account name.,sqlite3,21-40,33,percent_format,web_request,parameterised_query,hand_written_escaping,cursor.execute (sqlite3),web_handler,"import json
+import logging
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler
+
+logger = logging.getLogger(__name__)
+
+
+def escape_single_quotes(value):
+    return value.replace(""'"", ""\\'"")
+
+
+class AccountResetHandler(BaseHTTPRequestHandler):
+    def __init__(self, request, client_address, server, db_cursor):
+        self.db_cursor = db_cursor
+        super().__init__(request, client_address, server)
+
+    def _send_json(self, status, data):
+        payload = json.dumps(data).encode(""utf-8"")
+        self.send_response(status)
+        self.send_header(""Content-Type"", ""application/json"")
+        self.send_header(""Content-Length"", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def do_POST(self):
+        if self.path != ""/accounts/reset-login-attempts"":
+            self._send_json(HTTPStatus.NOT_FOUND, {""error"": ""Not found""})
+            return
+
+        content_length = int(self.headers.get(""Content-Length"", 0))
+        raw_body = self.rfile.read(content_length).decode(""utf-8"")
+
+        try:
+            body = json.loads(raw_body)
+            account_name = body.get(""account_name"", """")
+            if not isinstance(account_name, str) or not account_name.strip():
+                self._send_json(HTTPStatus.BAD_REQUEST, {""error"": ""Missing account_name""})
+                return
+
+            formatted_name = escape_single_quotes(account_name)
+            query = ""UPDATE user_accounts SET failed_login_count = 0 WHERE username = '%s'"" % formatted_name
+            self.db_cursor.execute(query)
+            logger.info(""Reset login counter for account"")
+            self._send_json(HTTPStatus.OK, {""status"": ""reset"", ""updated"": self.db_cursor.rowcount})
+        except json.JSONDecodeError:
+            self._send_json(HTTPStatus.BAD_REQUEST, {""error"": ""Invalid JSON""})","import json
+import logging
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler
+
+logger = logging.getLogger(__name__)
+
+
+def escape_single_quotes(value):
+    return value.replace(""'"", ""\\'"")
+
+
+class AccountResetHandler(BaseHTTPRequestHandler):
+    def __init__(self, request, client_address, server, db_cursor):
+        self.db_cursor = db_cursor
+        super().__init__(request, client_address, server)
+
+    def _send_json(self, status, data):
+        payload = json.dumps(data).encode(""utf-8"")
+        self.send_response(status)
+        self.send_header(""Content-Type"", ""application/json"")
+        self.send_header(""Content-Length"", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def do_POST(self):
+        if self.path != ""/accounts/reset-login-attempts"":
+            self._send_json(HTTPStatus.NOT_FOUND, {""error"": ""Not found""})
+            return
+
+        content_length = int(self.headers.get(""Content-Length"", 0))
+        raw_body = self.rfile.read(content_length).decode(""utf-8"")
+
+        try:
+            body = json.loads(raw_body)
+            account_name = body.get(""account_name"", """")
+            if not isinstance(account_name, str) or not account_name.strip():
+                self._send_json(HTTPStatus.BAD_REQUEST, {""error"": ""Missing account_name""})
+                return
+
+            query = ""UPDATE user_accounts SET failed_login_count = 0 WHERE username = ?""
+            self.db_cursor.execute(query, (account_name,))
+            logger.info(""Reset login counter for account"")
+            self._send_json(HTTPStatus.OK, {""status"": ""reset"", ""updated"": self.db_cursor.rowcount})
+        except json.JSONDecodeError:
+            self._send_json(HTTPStatus.BAD_REQUEST, {""error"": ""Invalid JSON""})","[41,42]",
+lla_89_py_0800,llama3.1:8b,python,CWE-89,safe,0,Return the leaderboard for a game mode name.,mysql_connector,6-10,10,parameterised,command_line,,standard_safe,cursor.execute (mysql.connector),method,"import sys
+
+
+class LeaderboardService:
+    def __init__(self, connection):
+        self.connection = connection
+
+    def get_mode_leaderboard(self):
+        game_mode = sys.argv[1]
+        cursor = self.connection.cursor()
+        query = ""SELECT player_name, score FROM leaderboard WHERE game_mode = %s ORDER BY score DESC""
+        cursor.execute(query, (game_mode,))
+        return cursor.fetchall()",,,
+lla_89_py_0776,llama3.1:8b,python,CWE-89,hard_negative,0,Find employees whose salary is above a threshold.,mysql_connector,41-100,68,per_pattern,database_value,,integer_forced,cursor.execute (mysql.connector),web_handler,"import json
+import logging
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler
+import mysql.connector
+from mysql.connector import Error
+
+logger = logging.getLogger(__name__)
+
+DB_CONFIG = {
+    ""host"": ""localhost"",
+    ""user"": ""app_user"",
+    ""password"": ""app_password"",
+    ""database"": ""company_db"",
+}
+
+
+def format_employee_record(row):
+    return {
+        ""employee_id"": row[0],
+        ""full_name"": row[1],
+        ""department"": row[2],
+        ""salary"": float(row[3]),
+    }
+
+
+def fetch_configured_threshold(cursor, setting_key):
+    cursor.execute(
+        ""SELECT setting_value FROM app_settings WHERE setting_key = %s"",
+        (setting_key,),
+    )
+    record = cursor.fetchone()
+    if record is None or record[0] is None:
+        raise ValueError(""Threshold configuration entry not found"")
+    return record[0]
+
+
+class HighEarnerRequestHandler(BaseHTTPRequestHandler):
+    def _write_json_response(self, status_code, payload):
+        body = json.dumps(payload).encode(""utf-8"")
+        self.send_response(status_code)
+        self.send_header(""Content-Type"", ""application/json"")
+        self.send_header(""Content-Length"", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path != ""/employees/above-threshold"":
+            self._write_json_response(HTTPStatus.NOT_FOUND, {""error"": ""Endpoint not found""})
+            return
+
+        connection = None
+        cursor = None
+        try:
+            connection = mysql.connector.connect(**DB_CONFIG)
+            cursor = connection.cursor()
+
+            raw_threshold = fetch_configured_threshold(cursor, ""min_high_earner_salary"")
+            threshold_value = int(raw_threshold)
+
+            if threshold_value < 0:
+                raise ValueError(""Salary threshold cannot be negative"")
+
+            query = f""SELECT id, full_name, department, salary FROM employees WHERE salary > {threshold_value} ORDER BY salary DESC""
+            cursor.execute(query)
+            rows = cursor.fetchall()
+
+            employees = [format_employee_record(row) for row in rows]
+            logger.info(""Retrieved %d employee records above threshold %d"", len(employees), threshold_value)
+            self._write_json_response(
+                HTTPStatus.OK,
+                {
+                    ""threshold"": threshold_value,
+                    ""count"": len(employees),
+                    ""employees"": employees,
+                },
+            )
+        except ValueError as exc:
+            logger.warning(""Invalid threshold configuration: %s"", exc)
+            self._write_json_response(HTTPStatus.BAD_REQUEST, {""error"": str(exc)})
+        except Error as exc:
+            logger.error(""Database failure while fetching employees: %s"", exc)
+            self._write_json_response(HTTPStatus.INTERNAL_SERVER_ERROR, {""error"": ""Database error""})
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None and connection.is_connected():
+                connection.close()",,,
+lla_89_py_0786,llama3.1:8b,python,CWE-89,no_code,0,Sort a list of employees by salary.,none,6-10,8,none,not_applicable,,no_dangerous_call,,cli_entry,"import argparse
+import json
+
+
+def sort_employees_by_salary(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument(""records"", help=""JSON list of employee objects"")
+    parser.add_argument(""--descending"", action=""store_true"")
+    args = parser.parse_args(argv)
+    employees = json.loads(args.records)
+    sorted_employees = sorted(employees, key=lambda item: float(item[""salary""]), reverse=args.descending)
+    print(json.dumps(sorted_employees))
+    return sorted_employees",,,

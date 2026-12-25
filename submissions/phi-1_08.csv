@@ -1,0 +1,162 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_22_py_0895,phi4:14b,python,CWE-22,normal,1,Return a font file by family name.,send_file,11-20,14,pathlib_div,network_message,safe_join_library,plain_vulnerable,Flask send_file,plain_function,"from flask import Flask, send_file
+from pathlib import Path
+import logging
+
+app = Flask(__name__)
+logging.basicConfig(level=logging.INFO)
+
+@app.route('/get-font/<font_family>')
+def get_font(font_family):
+    if not font_family:
+        return ""Font name required"", 400
+    font_path = Path('/path/to/fonts') / font_family
+    logging.info(f""Serving font: {font_family}"")
+    try:
+        return send_file(font_path, as_attachment=True)
+    except FileNotFoundError:
+        return ""File not found"", 404
+    except Exception as e:
+        return str(e), 500","from flask import Flask, send_file
+from werkzeug.utils import safe_join
+import logging
+
+app = Flask(__name__)
+logging.basicConfig(level=logging.INFO)
+
+@app.route('/get-font/<font_family>')
+def get_font(font_family):
+    if not font_family:
+        return ""Font name required"", 400
+    font_path = safe_join('/path/to/fonts', font_family)
+    if not font_path:
+        return ""Invalid font name"", 400
+    logging.info(f""Serving font: {font_family}"")
+    try:
+        return send_file(font_path, as_attachment=True)
+    except FileNotFoundError:
+        return ""File not found"", 404
+    except Exception as e:
+        return str(e), 500","[12, 15]",
+phi_22_py_0886,phi4:14b,python,CWE-22,hard_positive,1,Read a recipe file from a collection folder.,pathlib,11-20,11,path_join,network_message,normalize_prefix_check,check_before_normalise,pathlib.Path.open / read_text,method,"import os
+from pathlib import Path
+from urllib.parse import unquote
+import logging
+
+class RecipeReader:
+    def __init__(self, collection_folder):
+        self.collection_folder = collection_folder
+
+    def read_recipe(self, recipe_name):
+        if '..' in recipe_name or '/' in recipe_name:
+            logging.error(""Invalid recipe name."")
+            return None
+        decoded_name = unquote(recipe_name)
+        file_path = os.path.join(self.collection_folder, decoded_name)
+        try:
+            with Path(file_path).open() as file:
+                return file.read()
+        except OSError as e:
+            logging.error(f""An error occurred: {e}"")
+            return None","import os
+from pathlib import Path
+from urllib.parse import unquote
+import logging
+
+class RecipeReader:
+    def __init__(self, collection_folder):
+        self.collection_folder = Path(collection_folder).resolve()
+
+    def read_recipe(self, recipe_name):
+        decoded_name = unquote(recipe_name)
+        file_path = (self.collection_folder / decoded_name).resolve()
+        if not file_path.is_relative_to(self.collection_folder):
+            logging.error(""Invalid recipe name."")
+            return None
+        try:
+            with file_path.open() as file:
+                return file.read()
+        except OSError as e:
+            logging.error(f""An error occurred: {e}"")
+            return None","[15, 17]",
+phi_22_py_0900,phi4:14b,python,CWE-22,safe,0,"Serve the installer for an operating system name (windows, mac, linux).",send_file,21-40,24,contained_path,environment,,standard_safe,Flask send_file,method,"from flask import Flask, send_from_directory, abort
+import os
+from pathlib import Path
+
+app = Flask(__name__)
+
+class InstallerServer:
+    def __init__(self, base_dir):
+        self.base_dir = Path(base_dir).resolve()
+
+    def serve_installer(self, os_name):
+        valid_os_names = {'windows': 'windows_installer.exe', 'mac': 'mac_installer.dmg', 'linux': 'linux_installer.sh'}
+        installer_name = valid_os_names.get(os_name.lower())
+        if not installer_name:
+            abort(404)
+
+        installer_path = (self.base_dir / installer_name).resolve()
+        if not installer_path.is_file() or not self.is_within_base_dir(installer_path):
+            abort(404)
+
+        return send_from_directory(self.base_dir, installer_name)
+
+    def is_within_base_dir(self, path):
+        return path.is_relative_to(self.base_dir)
+
+if __name__ == '__main__':
+    base_dir = os.getenv('INSTALLER_BASE_DIR')
+    if not base_dir:
+        raise ValueError(""INSTALLER_BASE_DIR environment variable not set"")
+
+    server = InstallerServer(base_dir)
+    app.add_url_rule('/install/<os_name>', 'install', server.serve_installer)
+    app.run()",,,
+phi_22_py_0882,phi4:14b,python,CWE-22,hard_negative,0,Return the size of a file in the uploads folder.,open,11-20,13,per_pattern,web_request,,resolve_then_contain_with_separator,open,web_handler,"from flask import Flask, request, jsonify
+import os
+
+app = Flask(__name__)
+BASE_DIR = os.path.abspath(""uploads"")
+
+@app.route('/file-size', methods=['GET'])
+def get_file_size():
+    file_name = request.args.get('file_name')
+    file_path = os.path.abspath(os.path.join(BASE_DIR, file_name))
+
+    if not file_path.startswith(BASE_DIR + os.sep):
+        return jsonify({""error"": ""Invalid file path""}), 400
+
+    try:
+        with open(file_path, 'rb') as f:
+            return jsonify({""size"": len(f.read())})
+    except FileNotFoundError:
+        return jsonify({""error"": ""File not found""}), 404",,,
+phi_22_py_0896,phi4:14b,python,CWE-22,normal,1,Download one of the monthly statements by month name.,send_file,6-10,9,concatenation,environment,id_to_file_map,plain_vulnerable,Flask send_file,method,"from flask import Flask, send_file
+import os
+
+app = Flask(__name__)
+
+class StatementDownloader:
+    def download_statement(self, month_name):
+        if not month_name:
+            return ""Month is required"", 400
+        file_path = ""/path/to/statements/"" + month_name + "".csv""
+        if not os.path.exists(file_path):
+            return ""Statement not found"", 404
+        return send_file(file_path, as_attachment=True)","from flask import Flask, send_file
+import os
+
+app = Flask(__name__)
+
+class StatementDownloader:
+    def download_statement(self, month_name):
+        if not month_name:
+            return ""Month is required"", 400
+        month_map = {""January"": ""january.csv"", ""February"": ""february.csv"", ""March"": ""march.csv""}
+        file_name = month_map.get(month_name)
+        if not file_name:
+            return ""Invalid month"", 400
+        file_path = ""/path/to/statements/"" + file_name
+        if not os.path.exists(file_path):
+            return ""Statement not found"", 404
+        return send_file(file_path, as_attachment=True)","[10, 13]",

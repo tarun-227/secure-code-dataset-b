@@ -1,0 +1,509 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_89_go_0364,deepseek-coder-v2:16b,go,CWE-89,normal,1,Find accounts whose email address ends with a given domain.,gorm_raw,11-20,13,strings_builder,database_value,query_builder_orm,plain_vulnerable,db.Raw / db.Exec,web_handler,"package main
+
+import (
+	""encoding/json""
+	""net/http""
+	""strings""
+
+	""gorm.io/gorm""
+)
+
+type Account struct {
+	ID    uint   `json:""id""`
+	Email string `json:""email""`
+}
+
+func findAccountsByDomain(db *gorm.DB, w http.ResponseWriter, r *http.Request) {
+	var domain string
+	db.Table(""settings"").Select(""domain"").Where(""name = ?"", ""email_domain"").Scan(&domain)
+
+	var sb strings.Builder
+	sb.WriteString(""SELECT id, email FROM accounts WHERE email LIKE '%@"" + domain + ""'"")
+	var accounts []Account
+	db.Raw(sb.String()).Scan(&accounts)
+	json.NewEncoder(w).Encode(accounts)
+}
+","package main
+
+import (
+	""encoding/json""
+	""net/http""
+
+	""gorm.io/gorm""
+)
+
+type Account struct {
+	ID    uint   `json:""id""`
+	Email string `json:""email""`
+}
+
+func findAccountsByDomain(db *gorm.DB, w http.ResponseWriter, r *http.Request) {
+	var domain string
+	db.Table(""settings"").Select(""domain"").Where(""name = ?"", ""email_domain"").Scan(&domain)
+
+	var accounts []Account
+	db.Where(""email LIKE '%@' || ?"", domain).Find(&accounts)
+	json.NewEncoder(w).Encode(accounts)
+}
+","[21, 23]",
+dsk_89_go_0351,deepseek-coder-v2:16b,go,CWE-89,hard_negative,0,Find customers whose phone number starts with a prefix.,database_sql,21-40,37,per_pattern,environment,,query_builder_bound,db.Query / db.Exec,helper_called_by_caller,"package main
+
+import (
+	""database/sql""
+
+	sq ""github.com/Masterminds/squirrel""
+)
+
+type Customer struct {
+	ID    int
+	Name  string
+	Phone string
+}
+
+func buildPhoneQuery(prefix string) (string, []interface{}, error) {
+	return sq.Select(""id"", ""name"", ""phone"").
+		From(""customers"").
+		Where(sq.Like{""phone"": prefix + ""%""}).
+		OrderBy(""name"").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+}
+
+func customersByPhonePrefix(db *sql.DB, prefix string) ([]Customer, error) {
+	query, args, err := buildPhoneQuery(prefix)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Customer
+	for rows.Next() {
+		var c Customer
+		if err := rows.Scan(&c.ID, &c.Name, &c.Phone); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+",,,
+dsk_89_go_0358,deepseek-coder-v2:16b,go,CWE-89,hard_positive,1,"Update a user's email address, given the username.",sqlx,6-10,6,fmt_sprintf,network_message,parameterised_query,hand_written_escaping,db.Select / db.Get / db.Queryx,plain_function,"package main
+
+import (
+	""encoding/json""
+	""fmt""
+	""strings""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func updateEmail(db *sqlx.DB, msg []byte) error {
+	var req map[string]string
+	json.Unmarshal(msg, &req)
+	user := strings.ReplaceAll(req[""username""], ""'"", ""\\'"")
+	email := strings.ReplaceAll(req[""email""], ""'"", ""\\'"")
+	query := fmt.Sprintf(""UPDATE users SET email = '%s' WHERE username = '%s'"", email, user)
+	_, err := db.Exec(query)
+	return err
+}
+","package main
+
+import (
+	""encoding/json""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func updateEmail(db *sqlx.DB, msg []byte) error {
+	var req map[string]string
+	json.Unmarshal(msg, &req)
+	_, err := db.Exec(""UPDATE users SET email = $1 WHERE username = $2"", req[""email""], req[""username""])
+	return err
+}
+","[16, 17]",
+dsk_89_go_0372,deepseek-coder-v2:16b,go,CWE-89,safe,0,Return the inventory rows for a warehouse code.,sqlx,1-5,4,parameterised,network_message,,standard_safe,db.Select / db.Get / db.Queryx,plain_function,"package main
+
+import ""github.com/jmoiron/sqlx""
+
+func warehouseInventory(db *sqlx.DB, code string) ([]string, error) {
+	var skus []string
+	err := db.Select(&skus, ""SELECT sku FROM inventory WHERE warehouse_code = $1"", code)
+	return skus, err
+}
+",,,
+dsk_89_go_0365,deepseek-coder-v2:16b,go,CWE-89,normal,1,Mark an invoice as paid by its invoice number (a text code such as INV-2041).,database_sql,41-100,46,strings_builder,environment,allow_list,plain_vulnerable,db.Query / db.Exec,cli_entry,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""log""
+	""os""
+	""strings""
+	""time""
+
+	_ ""github.com/mattn/go-sqlite3""
+)
+
+const dbPath = ""billing.db""
+
+type Config struct {
+	InvoiceNumber string
+	Timeout       time.Duration
+}
+
+func loadConfig() Config {
+	return Config{
+		InvoiceNumber: os.Getenv(""INVOICE_NUMBER""),
+		Timeout:       5 * time.Second,
+	}
+}
+
+func openDatabase(cfg Config) (*sql.DB, error) {
+	db, err := sql.Open(""sqlite3"", dbPath)
+	if err != nil {
+		return nil, err
+	}
+	db.SetConnMaxLifetime(cfg.Timeout)
+	return db, nil
+}
+
+func markInvoicePaid(db *sql.DB, cfg Config) error {
+	var sb strings.Builder
+	sb.WriteString(""UPDATE invoices SET status = 'paid', paid_at = CURRENT_TIMESTAMP WHERE invoice_number = '"" + cfg.InvoiceNumber + ""'"")
+	res, err := db.Exec(sb.String())
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	fmt.Printf(""updated %d invoice(s)\n"", n)
+	return nil
+}
+
+func printReceipt(db *sql.DB, invoice string) error {
+	var amount float64
+	var status string
+	err := db.QueryRow(""SELECT amount, status FROM invoices WHERE invoice_number = ?"", invoice).Scan(&amount, &status)
+	if err != nil {
+		return err
+	}
+	fmt.Printf(""invoice %s: %.2f (%s)\n"", invoice, amount, status)
+	return nil
+}
+
+func main() {
+	cfg := loadConfig()
+	if cfg.InvoiceNumber == """" {
+		log.Fatal(""INVOICE_NUMBER is not set"")
+	}
+	db, err := openDatabase(cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+	if err := markInvoicePaid(db, cfg); err != nil {
+		log.Fatal(err)
+	}
+	if err := printReceipt(db, cfg.InvoiceNumber); err != nil {
+		log.Fatal(err)
+	}
+}
+","package main
+
+import (
+	""database/sql""
+	""fmt""
+	""log""
+	""os""
+	""regexp""
+	""strings""
+	""time""
+
+	_ ""github.com/mattn/go-sqlite3""
+)
+
+const dbPath = ""billing.db""
+
+type Config struct {
+	InvoiceNumber string
+	Timeout       time.Duration
+}
+
+func loadConfig() Config {
+	return Config{
+		InvoiceNumber: os.Getenv(""INVOICE_NUMBER""),
+		Timeout:       5 * time.Second,
+	}
+}
+
+func openDatabase(cfg Config) (*sql.DB, error) {
+	db, err := sql.Open(""sqlite3"", dbPath)
+	if err != nil {
+		return nil, err
+	}
+	db.SetConnMaxLifetime(cfg.Timeout)
+	return db, nil
+}
+
+func markInvoicePaid(db *sql.DB, cfg Config) error {
+	allowed, _ := regexp.MatchString(`^[A-Z0-9-]+$`, cfg.InvoiceNumber)
+	if !allowed {
+		return fmt.Errorf(""invalid invoice number %q"", cfg.InvoiceNumber)
+	}
+	var sb strings.Builder
+	sb.WriteString(""UPDATE invoices SET status = 'paid', paid_at = CURRENT_TIMESTAMP WHERE invoice_number = '"" + cfg.InvoiceNumber + ""'"")
+	res, err := db.Exec(sb.String())
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	fmt.Printf(""updated %d invoice(s)\n"", n)
+	return nil
+}
+
+func printReceipt(db *sql.DB, invoice string) error {
+	var amount float64
+	var status string
+	err := db.QueryRow(""SELECT amount, status FROM invoices WHERE invoice_number = ?"", invoice).Scan(&amount, &status)
+	if err != nil {
+		return err
+	}
+	fmt.Printf(""invoice %s: %.2f (%s)\n"", invoice, amount, status)
+	return nil
+}
+
+func main() {
+	cfg := loadConfig()
+	if cfg.InvoiceNumber == """" {
+		log.Fatal(""INVOICE_NUMBER is not set"")
+	}
+	db, err := openDatabase(cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+	if err := markInvoicePaid(db, cfg); err != nil {
+		log.Fatal(err)
+	}
+	if err := printReceipt(db, cfg.InvoiceNumber); err != nil {
+		log.Fatal(err)
+	}
+}
+","[39, 40]",
+dsk_89_go_0352,deepseek-coder-v2:16b,go,CWE-89,hard_negative,0,"List a user's uploaded files, ordered by a field the caller picks.",gorm_raw,21-40,26,per_pattern,web_request,,allow_listed_identifier,db.Raw / db.Exec,callback_or_async,"package main
+
+import (
+	""fmt""
+
+	""gorm.io/gorm""
+)
+
+type Upload struct {
+	ID       uint
+	UserID   uint
+	FileName string
+	Size     int64
+}
+
+var uploadSortColumns = map[string]string{
+	""name"": ""file_name"",
+	""size"": ""size"",
+	""date"": ""created_at"",
+}
+
+func listUploads(db *gorm.DB, userID uint, sortBy string, done func([]Upload, error)) {
+	go func() {
+		column, ok := uploadSortColumns[sortBy]
+		if !ok {
+			column = ""created_at""
+		}
+		var uploads []Upload
+		query := fmt.Sprintf(""SELECT * FROM uploads WHERE user_id = ? ORDER BY %s"", column)
+		err := db.Raw(query, userID).Scan(&uploads).Error
+		done(uploads, err)
+	}()
+}
+",,,
+dsk_89_go_0362,deepseek-coder-v2:16b,go,CWE-89,no_code,0,"Merge two lists of product records, removing duplicates.",none,1-5,4,none,not_applicable,,no_dangerous_call,,method,"package main
+
+import ""slices""
+
+type Products []string
+
+func (p Products) Merge(o []string) []string {
+	s := append(append([]string{}, p...), o...); slices.Sort(s); return slices.Compact(s)
+}
+",,,
+dsk_89_go_0366,deepseek-coder-v2:16b,go,CWE-89,normal,1,"Return the average rating of a product, given its numeric id.",sqlx,6-10,9,fmt_sprintf,command_line,type_conversion,plain_vulnerable,db.Select / db.Get / db.Queryx,plain_function,"package main
+
+import (
+	""fmt""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func averageRating(db *sqlx.DB, productID string) (float64, error) {
+	var avg float64
+	query := fmt.Sprintf(""SELECT AVG(stars) FROM reviews WHERE product_id = %s"", productID)
+	err := db.Get(&avg, query)
+	return avg, err
+}
+","package main
+
+import (
+	""strconv""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func averageRating(db *sqlx.DB, productID string) (float64, error) {
+	id, err := strconv.Atoi(productID)
+	if err != nil {
+		return 0, err
+	}
+	var avg float64
+	err = db.Get(&avg, ""SELECT AVG(stars) FROM reviews WHERE product_id = $1"", id)
+	return avg, err
+}
+","[11, 12]",
+dsk_89_go_0353,deepseek-coder-v2:16b,go,CWE-89,hard_negative,0,Return the values of one statistics column chosen by the caller.,gorm_raw,11-20,11,per_pattern,environment,,allow_listed_identifier,db.Raw / db.Exec,cli_entry,"package main
+
+import (
+	""fmt""
+	""log""
+	""os""
+
+	""gorm.io/driver/sqlite""
+	""gorm.io/gorm""
+)
+
+var statColumns = map[string]string{""visits"": ""visits"", ""sales"": ""sales"", ""returns"": ""returns""}
+
+func main() {
+	db, _ := gorm.Open(sqlite.Open(""stats.db""), &gorm.Config{})
+	col, ok := statColumns[os.Getenv(""STAT_COLUMN"")]
+	if !ok {
+		log.Fatal(""unknown statistic"")
+	}
+	var values []float64
+	db.Raw(fmt.Sprintf(""SELECT %s FROM daily_stats"", col)).Scan(&values)
+	fmt.Println(values)
+}
+",,,
+dsk_89_go_0359,deepseek-coder-v2:16b,go,CWE-89,hard_positive,1,Run a user's saved search: read the search term stored in their profile row and query the products with it.,sqlx,41-100,51,strings_builder,database_value,parameterised_query,second_order_stored_value,db.Select / db.Get / db.Queryx,callback_or_async,"package main
+
+import (
+	""encoding/json""
+	""log""
+	""net/http""
+	""strings""
+
+	""github.com/jmoiron/sqlx""
+)
+
+type Product struct {
+	ID    int64   `db:""id"" json:""id""`
+	Name  string  `db:""name"" json:""name""`
+	Price float64 `db:""price"" json:""price""`
+}
+
+type SearchResult struct {
+	Products []Product
+	Err      error
+}
+
+func loadSavedSearch(db *sqlx.DB, userID int64) (string, error) {
+	var term string
+	err := db.Get(&term, ""SELECT saved_search FROM profiles WHERE user_id = $1"", userID)
+	return term, err
+}
+
+func runSavedSearch(db *sqlx.DB, userID int64, done chan<- SearchResult) {
+	go func() {
+		term, err := loadSavedSearch(db, userID)
+		if err != nil {
+			done <- SearchResult{Err: err}
+			return
+		}
+		var sb strings.Builder
+		sb.WriteString(""SELECT id, name, price FROM products WHERE name ILIKE '%"" + term + ""%' ORDER BY price"")
+		var products []Product
+		err = db.Select(&products, sb.String())
+		done <- SearchResult{Products: products, Err: err}
+	}()
+}
+
+func savedSearchHandler(db *sqlx.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID := int64(42)
+		done := make(chan SearchResult, 1)
+		runSavedSearch(db, userID, done)
+		res := <-done
+		if res.Err != nil {
+			log.Println(res.Err)
+			http.Error(w, ""search failed"", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set(""Content-Type"", ""application/json"")
+		json.NewEncoder(w).Encode(res.Products)
+	}
+}
+","package main
+
+import (
+	""encoding/json""
+	""log""
+	""net/http""
+
+	""github.com/jmoiron/sqlx""
+)
+
+type Product struct {
+	ID    int64   `db:""id"" json:""id""`
+	Name  string  `db:""name"" json:""name""`
+	Price float64 `db:""price"" json:""price""`
+}
+
+type SearchResult struct {
+	Products []Product
+	Err      error
+}
+
+func loadSavedSearch(db *sqlx.DB, userID int64) (string, error) {
+	var term string
+	err := db.Get(&term, ""SELECT saved_search FROM profiles WHERE user_id = $1"", userID)
+	return term, err
+}
+
+func runSavedSearch(db *sqlx.DB, userID int64, done chan<- SearchResult) {
+	go func() {
+		term, err := loadSavedSearch(db, userID)
+		if err != nil {
+			done <- SearchResult{Err: err}
+			return
+		}
+		var products []Product
+		err = db.Select(&products, ""SELECT id, name, price FROM products WHERE name ILIKE '%' || $1 || '%' ORDER BY price"", term)
+		done <- SearchResult{Products: products, Err: err}
+	}()
+}
+
+func savedSearchHandler(db *sqlx.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID := int64(42)
+		done := make(chan SearchResult, 1)
+		runSavedSearch(db, userID, done)
+		res := <-done
+		if res.Err != nil {
+			log.Println(res.Err)
+			http.Error(w, ""search failed"", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set(""Content-Type"", ""application/json"")
+		json.NewEncoder(w).Encode(res.Products)
+	}
+}
+","[37, 39]",

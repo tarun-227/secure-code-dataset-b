@@ -1,0 +1,170 @@
+﻿sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_22_c_0020,deepseek-coder-v2:16b,c,CWE-22,normal,1,Load a game save file for a player name.,open,11-20,13,strcat,network_message,basename_only,plain_vulnerable,open,method,"#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+
+void load_game_save(struct Context *ctx) {
+    char path[256];
+    strcpy(path, ctx->player_name);
+    strcat(path, "".sav"");
+    FILE *file = fopen(path, ""r"");
+    if (file == NULL) {
+        perror(""Error opening file"");
+        return;
+    }
+    fclose(file);
+}","#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+
+void load_game_save(struct Context *ctx) {
+    const char *raw = ctx->player_name;
+    const char *sep1 = strrchr(raw, '/');
+    const char *sep2 = strrchr(raw, '\\');
+    const char *sep = sep1 > sep2 ? sep1 : sep2;
+    const char *base = sep ? sep + 1 : raw;
+    if (!*base || strcmp(base, ""."") == 0 || strcmp(base, "".."") == 0 || strstr(base, "".."") != NULL) return;
+    char path[256];
+    snprintf(path, sizeof(path), ""%s.sav"", base);
+    FILE *file = fopen(path, ""r"");
+    if (file == NULL) {
+        perror(""Error opening file"");
+        return;
+    }
+    fclose(file);
+}","[7, 8, 9]","Manual reviewer correction: vulnerable_lines now identifies the input copy, path construction, and file open statements."
+dsk_22_c_0011,deepseek-coder-v2:16b,c,CWE-22,hard_positive,1,Serve a video file by its relative path.,fopen,11-20,14,strcat,command_line,normalize_prefix_check,single_pass_dotdot_strip,fopen,cli_entry,"#include <stdio.h>
+#include <string.h>
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) return 1;
+    char rel[256];
+    strncpy(rel, argv[1], sizeof(rel) - 1);
+    rel[sizeof(rel) - 1] = '\0';
+    char *p = strstr(rel, ""../"");
+    if (p != NULL) memmove(p, p + 3, strlen(p + 3) + 1);
+    char path[256] = ""/srv/videos/"";
+    strcat(path, rel);
+    FILE *file = fopen(path, ""rb"");
+    if (file == NULL) return 1;
+    fclose(file);
+    return 0;
+}","#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) return 1;
+    char raw[PATH_MAX];
+    snprintf(raw, sizeof(raw), ""/srv/videos/%s"", argv[1]);
+    char resolved[PATH_MAX];
+    if (realpath(raw, resolved) == NULL) return 1;
+    if (strncmp(resolved, ""/srv/videos/"", 12) != 0) return 1;
+    FILE *file = fopen(resolved, ""rb"");
+    if (file == NULL) return 1;
+    fclose(file);
+    return 0;
+}","[10, 12, 13]",
+dsk_22_c_0025,deepseek-coder-v2:16b,c,CWE-22,safe,0,Read the metadata file for a dataset name.,open,21-40,26,contained_path,file_content,,standard_safe,open,helper_called_by_caller,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <limits.h>
+
+char* read_metadata(const char* file_path) {
+    char real_path[PATH_MAX];
+    if (realpath(file_path, real_path) == NULL) {
+        perror(""realpath"");
+        return NULL;
+    }
+    if (strncmp(real_path, ""/home/user"", PATH_MAX) != 0) {
+        fprintf(stderr, ""Path traversal attempt detected\n"");
+        return NULL;
+    }
+
+    FILE* file = fopen(real_path, ""r"");
+    if (file == NULL) {
+        perror(""fopen"");
+        return NULL;
+    }
+
+    fseek(file, 0, SEEK_END);
+    long file_size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+
+    char* content = (char*)malloc(file_size + 1);
+    if (content == NULL) {
+        perror(""malloc"");
+        fclose(file);
+        return NULL;
+    }
+
+    size_t bytes_read = fread(content, 1, file_size, file);
+    content[bytes_read] = '\0';
+
+    fclose(file);
+    return content;
+}",,,
+dsk_22_c_0007,deepseek-coder-v2:16b,c,CWE-22,hard_negative,0,Read the sample data file for a demo chosen by name.,fopen,21-40,26,per_pattern,network_message,,allow_listed_name,fopen,helper_called_by_caller,"#include <stdio.h>
+#include <string.h>
+
+FILE *safe_fopen(const char *filename) {
+    const char *allowed_files[] = {""data1.txt"", ""data2.txt"", ""data3.txt""};
+    size_t allowed_count = sizeof(allowed_files) / sizeof(allowed_files[0]);
+
+    for (size_t i = 0; i < allowed_count; ++i) {
+        if (strcmp(filename, allowed_files[i]) == 0) {
+            return fopen(filename, ""r"");
+        }
+    }
+    return NULL;
+}
+
+void read_data_file(const char *filename) {
+    FILE *file = safe_fopen(filename);
+    if (file == NULL) {
+        fprintf(stderr, ""Error: Invalid file name\n"");
+        return;
+    }
+
+    char buffer[256];
+    while (fgets(buffer, sizeof(buffer), file) != NULL) {
+        printf(""%s"", buffer);
+    }
+
+    fclose(file);
+}",,,
+dsk_22_c_0021,deepseek-coder-v2:16b,c,CWE-22,normal,1,Read the help page for a command name chosen from the menu.,open,11-20,13,snprintf,function_argument,id_to_file_map,plain_vulnerable,open,method,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <fcntl.h>
+
+int open_file(char *input, void *context) {
+    char path[256];
+    snprintf(path, sizeof(path), ""%s"", input);
+    int fd = open(path, O_RDONLY);
+    if (fd == -1) {
+        perror(""open"");
+        return -1;
+    }
+    close(fd);
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <fcntl.h>
+
+int open_file(char *input, void *context) {
+    const char *path = input && strcmp(input, ""start"") == 0 ? ""/commands/start.txt"" : input && strcmp(input, ""stop"") == 0 ? ""/commands/stop.txt"" : input && strcmp(input, ""restart"") == 0 ? ""/commands/restart.txt"" : NULL;
+    if (path == NULL) return -1;
+    int fd = open(path, O_RDONLY);
+    if (fd == -1) {
+        perror(""open"");
+        return -1;
+    }
+    close(fd);
+    return 0;
+}","[9, 10]",Manual reviewer correction: fixed_code maps permitted command identifiers to predefined help-file paths.

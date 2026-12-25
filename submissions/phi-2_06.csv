@@ -1,0 +1,389 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_22_c_0814,phi4:14b,c,CWE-22,normal,1,"Rotate the log of a service chosen by name (web, worker, scheduler).",rename,1-5,3,sprintf,file_content,id_to_file_map,plain_vulnerable,rename,method,"#include <stdio.h>
+
+typedef struct { const char *dir; } LogCtx;
+
+int rotate_service_log(const LogCtx *ctx, const char *name) {
+    char src[128]; sprintf(src, ""%s/%s.log"", ctx->dir, name);
+    return rename(src, ""/var/log/service.log.1"");
+}","#include <stdio.h>
+#include <string.h>
+
+typedef struct { const char *dir; } LogCtx;
+
+int rotate_service_log(const LogCtx *ctx, const char *name) {
+    const char *src = NULL;
+    if (ctx && name && strcmp(name, ""web"") == 0) src = ""/var/log/web.log"";
+    else if (ctx && name && strcmp(name, ""worker"") == 0) src = ""/var/log/worker.log"";
+    else if (ctx && name && strcmp(name, ""scheduler"") == 0) src = ""/var/log/scheduler.log"";
+    if (!src) return -1;
+    return rename(src, ""/var/log/service.log.1"");
+}","[6, 7]",
+phi_22_c_0801,phi4:14b,c,CWE-22,hard_negative,0,Save an uploaded file under its original name.,open,41-100,54,per_pattern,file_content,,safe_filename_fixed_folder,open,callback_or_async,"#include <ctype.h>
+#include <fcntl.h>
+#include <libgen.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+typedef void (*upload_cb)(int status, const char *saved_path);
+
+static int clean_filename(const char *raw, char *out, size_t out_size) {
+    if (!raw || !*raw || !out || out_size == 0) {
+        return -1;
+    }
+    char copy[256];
+    snprintf(copy, sizeof(copy), ""%s"", raw);
+    const char *base = basename(copy);
+    if (!base || !*base || strcmp(base, ""."") == 0 || strcmp(base, "".."") == 0) {
+        return -1;
+    }
+    size_t len = strlen(base);
+    if (len >= out_size) {
+        return -1;
+    }
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = (unsigned char)base[i];
+        if (!isalnum(c) && c != '.' && c != '_' && c != '-') {
+            out[i] = '_';
+        } else {
+            out[i] = (char)c;
+        }
+    }
+    out[len] = '\0';
+    return 0;
+}
+
+int save_uploaded_file(const char *meta_file, const char *data, size_t data_len, upload_cb cb) {
+    FILE *mf = fopen(meta_file, ""r"");
+    if (!mf) {
+        if (cb) cb(-1, NULL);
+        return -1;
+    }
+    char orig_name[256];
+    if (!fgets(orig_name, sizeof(orig_name), mf)) {
+        fclose(mf);
+        if (cb) cb(-1, NULL);
+        return -1;
+    }
+    fclose(mf);
+    orig_name[strcspn(orig_name, ""\r\n"")] = '\0';
+
+    char clean_name[128];
+    if (clean_filename(orig_name, clean_name, sizeof(clean_name)) != 0) {
+        if (cb) cb(-1, NULL);
+        return -1;
+    }
+
+    char dest[256];
+    snprintf(dest, sizeof(dest), ""/var/app/uploads/%s"", clean_name);
+    int fd = open(dest, O_WRONLY | O_CREAT | O_EXCL, 0644);
+    if (fd < 0) {
+        if (cb) cb(-1, NULL);
+        return -1;
+    }
+    ssize_t written = write(fd, data, data_len);
+    close(fd);
+    if (written < 0 || (size_t)written != data_len) {
+        if (cb) cb(-1, NULL);
+        return -1;
+    }
+    if (cb) cb(0, dest);
+    return 0;
+}",,,
+phi_22_c_0808,phi4:14b,c,CWE-22,hard_positive,1,Read a schedule file for a given week such as 2026-W14.,open,11-20,18,snprintf,file_content,normalize_prefix_check,check_before_normalise,open,callback_or_async,"#include <fcntl.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+int read_week_schedule(const char *week_id, void (*on_data)(int fd)) {
+    if (!week_id || !*week_id) {
+        return -1;
+    }
+    char path[PATH_MAX];
+    snprintf(path, sizeof(path), ""/srv/schedules/%s.json"", week_id);
+    if (strncmp(path, ""/srv/schedules/"", 15) != 0) {
+        return -1;
+    }
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        return -1;
+    }
+    if (on_data) {
+        on_data(fd);
+    }
+    close(fd);
+    return 0;
+}","#include <fcntl.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+int read_week_schedule(const char *week_id, void (*on_data)(int fd)) {
+    if (!week_id || !*week_id) {
+        return -1;
+    }
+    char raw[PATH_MAX];
+    snprintf(raw, sizeof(raw), ""/srv/schedules/%s.json"", week_id);
+    char resolved[PATH_MAX];
+    if (!realpath(raw, resolved) || strncmp(resolved, ""/srv/schedules/"", 15) != 0) {
+        return -1;
+    }
+    int fd = open(resolved, O_RDONLY);
+    if (fd < 0) {
+        return -1;
+    }
+    if (on_data) {
+        on_data(fd);
+    }
+    close(fd);
+    return 0;
+}","[13, 17]",
+phi_22_c_0822,phi4:14b,c,CWE-22,safe,0,Load a user's avatar image.,fopen,1-5,3,contained_path,command_line,,standard_safe,fopen,plain_function,"#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+FILE *load_avatar(const char *raw_path) {
+    char resolved[PATH_MAX];
+    if (!raw_path || !realpath(raw_path, resolved) || strncmp(resolved, ""/srv/avatars/"", 13) != 0) return NULL;
+    return fopen(resolved, ""rb"");
+}",,,
+phi_22_c_0815,phi4:14b,c,CWE-22,normal,1,Read the help page for a command name chosen from the menu.,fopen,21-40,33,sprintf,database_value,validate_format,plain_vulnerable,fopen,method,"#include <stdio.h>
+#include <string.h>
+
+typedef struct {
+    const char *help_dir;
+} HelpViewer;
+
+int read_help_page(const HelpViewer *hv, const char *db_cmd, char *buf, size_t buf_size) {
+    if (!hv || !db_cmd || !*db_cmd || !buf || buf_size == 0) {
+        return -1;
+    }
+    if (strlen(db_cmd) > 64) {
+        return -1;
+    }
+
+    char path[256];
+    sprintf(path, ""%s/%s.txt"", hv->help_dir ? hv->help_dir : ""/usr/share/help"", db_cmd);
+
+    FILE *fp = fopen(path, ""r"");
+    if (!fp) {
+        return -1;
+    }
+
+    size_t n = fread(buf, 1, buf_size - 1, fp);
+    buf[n] = '\0';
+    fclose(fp);
+    return n > 0 ? 0 : -1;
+}","#include <stdio.h>
+#include <string.h>
+
+typedef struct {
+    const char *help_dir;
+} HelpViewer;
+
+int read_help_page(const HelpViewer *hv, const char *db_cmd, char *buf, size_t buf_size) {
+    if (!hv || !db_cmd || !*db_cmd || !buf || buf_size == 0) {
+        return -1;
+    }
+    if (strlen(db_cmd) > 64 || strspn(db_cmd, ""abcdefghijklmnopqrstuvwxyz0123456789_-"") != strlen(db_cmd)) {
+        return -1;
+    }
+
+    char path[256];
+    sprintf(path, ""%s/%s.txt"", hv->help_dir ? hv->help_dir : ""/usr/share/help"", db_cmd);
+
+    FILE *fp = fopen(path, ""r"");
+    if (!fp) {
+        return -1;
+    }
+
+    size_t n = fread(buf, 1, buf_size - 1, fp);
+    buf[n] = '\0';
+    fclose(fp);
+    return n > 0 ? 0 : -1;
+}","[17, 19]",
+phi_22_c_0802,phi4:14b,c,CWE-22,hard_negative,0,Write a JSON export under a given name.,fopen,11-20,19,per_pattern,function_argument,,safe_filename_fixed_folder,fopen,helper_called_by_caller,"#include <ctype.h>
+#include <libgen.h>
+#include <stdio.h>
+#include <string.h>
+
+static FILE *open_export_file(const char *name) {
+    if (!name || !*name) {
+        return NULL;
+    }
+    char copy[128];
+    snprintf(copy, sizeof(copy), ""%s"", name);
+    const char *base = basename(copy);
+    for (const char *p = base; *p; p++) {
+        unsigned char c = (unsigned char)*p;
+        if (!isalnum(c) && c != '_' && c != '-') {
+            return NULL;
+        }
+    }
+    char path[256];
+    snprintf(path, sizeof(path), ""/var/exports/%s.json"", base);
+    return fopen(path, ""w"");
+}",,,
+phi_22_c_0812,phi4:14b,c,CWE-22,no_code,0,Parse a range header into start and end bytes.,none,41-100,54,none,not_applicable,,no_dangerous_call,,cli_entry,"#include <ctype.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int parse_range_header(const char *header, size_t total_len, size_t *start, size_t *end) {
+    if (!header || !start || !end || total_len == 0) {
+        return -1;
+    }
+    if (strncmp(header, ""bytes="", 6) != 0) {
+        return -1;
+    }
+    const char *p = header + 6;
+    if (*p == '-') {
+        p++;
+        if (!isdigit((unsigned char)*p)) {
+            return -1;
+        }
+        errno = 0;
+        char *ep = NULL;
+        unsigned long suffix = strtoul(p, &ep, 10);
+        if (errno != 0 || *ep != '\0' || suffix == 0) {
+            return -1;
+        }
+        *start = suffix >= total_len ? 0 : total_len - suffix;
+        *end = total_len - 1;
+        return 0;
+    }
+    if (!isdigit((unsigned char)*p)) {
+        return -1;
+    }
+    errno = 0;
+    char *dash = NULL;
+    unsigned long s = strtoul(p, &dash, 10);
+    if (errno != 0 || *dash != '-' || s >= total_len) {
+        return -1;
+    }
+    const char *q = dash + 1;
+    if (*q == '\0') {
+        *start = (size_t)s;
+        *end = total_len - 1;
+        return 0;
+    }
+    if (!isdigit((unsigned char)*q)) {
+        return -1;
+    }
+    char *ep = NULL;
+    unsigned long e = strtoul(q, &ep, 10);
+    if (errno != 0 || *ep != '\0' || e < s) {
+        return -1;
+    }
+    *start = (size_t)s;
+    *end = e >= total_len ? total_len - 1 : (size_t)e;
+    return 0;
+}
+
+int main(int argc, char *argv[]) {
+    if (argc < 2) {
+        return 1;
+    }
+    size_t s = 0, e = 0;
+    if (parse_range_header(argv[1], 1024, &s, &e) != 0) {
+        fprintf(stderr, ""Invalid Range header\n"");
+        return 1;
+    }
+    printf(""Range: %zu-%zu\n"", s, e);
+    return 0;
+}",,,
+phi_22_c_0816,phi4:14b,c,CWE-22,normal,1,"Reset a settings file by profile name (default, compact, wide).",open,6-10,10,strcat,network_message,id_to_file_map,plain_vulnerable,open,method,"#include <fcntl.h>
+#include <string.h>
+#include <unistd.h>
+
+typedef struct { const char *base_dir; } ProfileCtx;
+
+int reset_settings_profile(const ProfileCtx *ctx, const char *net_profile) {
+    char path[128] = """";
+    strcat(path, ctx->base_dir);
+    strcat(path, net_profile);
+    strcat(path, "".conf"");
+    int fd = open(path, O_WRONLY | O_TRUNC);
+    if (fd < 0) return -1;
+    return close(fd);
+}","#include <fcntl.h>
+#include <string.h>
+#include <unistd.h>
+
+typedef struct { const char *base_dir; } ProfileCtx;
+
+int reset_settings_profile(const ProfileCtx *ctx, const char *net_profile) {
+    const char *path = NULL;
+    if (ctx && net_profile && strcmp(net_profile, ""default"") == 0) path = ""/etc/app/profiles/default.conf"";
+    else if (ctx && net_profile && strcmp(net_profile, ""compact"") == 0) path = ""/etc/app/profiles/compact.conf"";
+    else if (ctx && net_profile && strcmp(net_profile, ""wide"") == 0) path = ""/etc/app/profiles/wide.conf"";
+    if (!path) return -1;
+    int fd = open(path, O_WRONLY | O_TRUNC);
+    if (fd < 0) return -1;
+    return close(fd);
+}","[10, 12]",
+phi_22_c_0803,phi4:14b,c,CWE-22,hard_negative,0,Load a game save file for a player name.,open,11-20,12,per_pattern,command_line,,basename_only,open,method,"#include <fcntl.h>
+#include <libgen.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef struct {
+    int slot;
+} SaveManager;
+
+int load_player_save(const SaveManager *mgr, const char *arg_player) {
+    if (!mgr || !arg_player || !*arg_player) {
+        return -1;
+    }
+    char copy[128];
+    snprintf(copy, sizeof(copy), ""%s"", arg_player);
+    const char *base = basename(copy);
+    if (!base || strcmp(base, ""."") == 0 || strcmp(base, "".."") == 0) {
+        return -1;
+    }
+    char path[256];
+    snprintf(path, sizeof(path), ""/var/saves/%s.sav"", base);
+    return open(path, O_RDONLY);
+}",,,
+phi_22_c_0809,phi4:14b,c,CWE-22,hard_positive,1,Move a file from the inbox folder to an archive folder.,rename,11-20,11,strcat,database_value,basename_only,misses_absolute_path,rename,web_handler,"#include <libgen.h>
+#include <stdio.h>
+#include <string.h>
+
+int archive_inbox_file(const char *db_file) {
+    if (!db_file || !*db_file || strstr(db_file, "".."") != NULL) return 400;
+    char src[256] = ""/var/inbox/"";
+    if (db_file[0] == '/') snprintf(src, sizeof(src), ""%s"", db_file);
+    else strcat(src, db_file);
+    char dst[256] = ""/var/archive/"";
+    strcat(dst, basename((char *)db_file));
+    if (rename(src, dst) != 0) {
+        return 500;
+    }
+    return 200;
+}","#include <libgen.h>
+#include <stdio.h>
+#include <string.h>
+
+int archive_inbox_file(const char *db_file) {
+    if (!db_file || !*db_file) return 400;
+    char copy[256];
+    snprintf(copy, sizeof(copy), ""%s"", db_file);
+    const char *base = basename(copy);
+    if (strstr(base, "".."") != NULL) return 400;
+    char src[256] = ""/var/inbox/"";
+    strcat(src, base);
+    char dst[256] = ""/var/archive/"";
+    strcat(dst, base);
+    if (rename(src, dst) != 0) {
+        return 500;
+    }
+    return 200;
+}","[8, 9, 12]",

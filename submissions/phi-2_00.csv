@@ -1,0 +1,169 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_89_c_1113,phi4:14b,c,CWE-89,normal,1,"Update a user's email address, given the username.",mysql_c,1-5,4,strcat,network_message,parameterised_query,plain_vulnerable,mysql_query,method,"#include <mysql/mysql.h>
+#include <string.h>
+
+typedef struct { MYSQL *conn; const char *username; const char *new_email; } Context;
+void update_email(Context *ctx) {
+    char q[256] = ""UPDATE users SET email = '"";
+    strcat(strcat(strcat(strcat(q, ctx->new_email), ""' WHERE username = '""), ctx->username), ""'"");
+    mysql_query(ctx->conn, q); }","#include <mysql/mysql.h>
+#include <string.h>
+
+typedef struct { MYSQL *conn; const char *username; const char *new_email; } Context;
+void update_email(Context *ctx) {
+    MYSQL_STMT *stmt = mysql_stmt_init(ctx->conn);
+    const char *q = ""UPDATE users SET email = ? WHERE username = ?"";
+    MYSQL_BIND b[2] = {{.buffer_type = MYSQL_TYPE_STRING, .buffer = (char *)ctx->new_email, .buffer_length = strlen(ctx->new_email)},
+                       {.buffer_type = MYSQL_TYPE_STRING, .buffer = (char *)ctx->username, .buffer_length = strlen(ctx->username)}};
+    mysql_stmt_prepare(stmt, q, strlen(q));
+    mysql_stmt_bind_param(stmt, b);
+    mysql_stmt_execute(stmt);
+    mysql_stmt_close(stmt);
+}","[7, 8]",
+phi_89_c_1101,phi4:14b,c,CWE-89,hard_negative,0,Mark a list of messages as read.,libpq,11-20,11,per_pattern,command_line,,generated_placeholders,PQexec,cli_entry,"#include <libpq-fe.h>
+#include <stdio.h>
+#include <string.h>
+
+int main(int argc, char *argv[]) {
+    if (argc < 2) return 1;
+    const char *ids[64];
+    int n = 0;
+    for (char *t = strtok(argv[1], "",""); t && n < 64; t = strtok(NULL, "","")) ids[n++] = t;
+    if (!n) return 1;
+    char query[1024] = ""UPDATE messages SET read_status = TRUE WHERE id IN ("";
+    size_t pos = strlen(query);
+    for (int i = 0; i < n; i++) pos += snprintf(query + pos, sizeof(query) - pos, i ? "", $%d"" : ""$%d"", i + 1);
+    snprintf(query + pos, sizeof(query) - pos, "")"");
+    PGconn *conn = PQconnectdb(""dbname=mydb user=myuser password=mypass"");
+    if (PQstatus(conn) != CONNECTION_OK) { PQfinish(conn); return 1; }
+    PGresult *res = PQexecParams(conn, query, n, NULL, ids, NULL, NULL, 0);
+    PQclear(res); PQfinish(conn);
+    return 0;
+}",,,
+phi_89_c_1107,phi4:14b,c,CWE-89,hard_positive,1,Filter books by an optional author and an optional publication year.,mysql_c,21-40,26,sprintf,command_line,parameterised_query,param_in_one_branch_only,mysql_query,helper_called_by_caller,"#include <mysql/mysql.h>
+#include <stdio.h>
+#include <string.h>
+
+void filter_books(MYSQL *conn, const char *author, const char *year) {
+    if (author && !year) {
+        MYSQL_STMT *stmt = mysql_stmt_init(conn);
+        const char *sql = ""SELECT id, title FROM books WHERE author = ?"";
+        MYSQL_BIND b = {.buffer_type = MYSQL_TYPE_STRING, .buffer = (char *)author, .buffer_length = strlen(author)};
+        if (stmt && mysql_stmt_prepare(stmt, sql, strlen(sql)) == 0) {
+            mysql_stmt_bind_param(stmt, &b);
+            mysql_stmt_execute(stmt);
+        }
+        if (stmt) mysql_stmt_close(stmt);
+        return;
+    }
+    char query[256];
+    if (author && year) {
+        sprintf(query, ""SELECT id, title FROM books WHERE author = '%s' AND year = '%s'"", author, year);
+    } else if (year) {
+        sprintf(query, ""SELECT id, title FROM books WHERE year = '%s'"", year);
+    } else {
+        strcpy(query, ""SELECT id, title FROM books"");
+    }
+    mysql_query(conn, query);
+}
+
+void execute_filter(MYSQL *conn, int argc, char *argv[]) {
+    const char *author = argc > 1 ? argv[1] : NULL;
+    const char *year = argc > 2 ? argv[2] : NULL;
+    filter_books(conn, author, year);
+}","#include <mysql/mysql.h>
+#include <stdio.h>
+#include <string.h>
+
+void filter_books(MYSQL *conn, const char *author, const char *year) {
+    if (author && !year) {
+        MYSQL_STMT *stmt = mysql_stmt_init(conn);
+        const char *sql = ""SELECT id, title FROM books WHERE author = ?"";
+        MYSQL_BIND b = {.buffer_type = MYSQL_TYPE_STRING, .buffer = (char *)author, .buffer_length = strlen(author)};
+        if (stmt && mysql_stmt_prepare(stmt, sql, strlen(sql)) == 0) {
+            mysql_stmt_bind_param(stmt, &b);
+            mysql_stmt_execute(stmt);
+        }
+        if (stmt) mysql_stmt_close(stmt);
+        return;
+    }
+    MYSQL_STMT *stmt = mysql_stmt_init(conn);
+    const char *sql = year ? (author ? ""SELECT id, title FROM books WHERE author = ? AND year = ?"" : ""SELECT id, title FROM books WHERE year = ?"") : ""SELECT id, title FROM books"";
+    MYSQL_BIND b[2] = {{.buffer_type = MYSQL_TYPE_STRING, .buffer = (char *)(author ? author : year), .buffer_length = author ? strlen(author) : (year ? strlen(year) : 0)},
+                       {.buffer_type = MYSQL_TYPE_STRING, .buffer = (char *)year, .buffer_length = year ? strlen(year) : 0}};
+    if (stmt && mysql_stmt_prepare(stmt, sql, strlen(sql)) == 0) {
+        if (year) mysql_stmt_bind_param(stmt, b);
+        mysql_stmt_execute(stmt);
+    }
+    if (stmt) mysql_stmt_close(stmt);
+}
+
+void execute_filter(MYSQL *conn, int argc, char *argv[]) {
+    const char *author = argc > 1 ? argv[1] : NULL;
+    const char *year = argc > 2 ? argv[2] : NULL;
+    filter_books(conn, author, year);
+}","[19, 21, 25]",
+phi_89_c_1123,phi4:14b,c,CWE-89,safe,0,"Delete several notifications, given a list of their ids.",mysql_c,6-10,8,parameterised,function_argument,,standard_safe,mysql_query,callback_or_async,"#include <mysql/mysql.h>
+#include <stddef.h>
+
+void on_delete_notifications(MYSQL *conn, const long long *ids, size_t count, void (*done)(int)) {
+    MYSQL_STMT *stmt = mysql_stmt_init(conn);
+    int ok = stmt && !mysql_stmt_prepare(stmt, ""DELETE FROM notifications WHERE id = ?"", 38);
+    for (size_t i = 0; ok && i < count; i++) {
+        MYSQL_BIND b = {.buffer_type = MYSQL_TYPE_LONGLONG, .buffer = (void *)&ids[i]};
+        if (mysql_stmt_bind_param(stmt, &b) == 0) mysql_stmt_execute(stmt);
+    }
+    if (stmt) mysql_stmt_close(stmt);
+    if (done) done(ok);
+}",,,
+phi_89_c_1111,phi4:14b,c,CWE-89,no_code,0,Compute the average of a list of ratings.,none,21-40,37,none,not_applicable,,no_dangerous_call,,web_handler,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define BUFFER_SIZE 1024
+
+typedef struct {
+    double *ratings;
+    size_t count;
+} Ratings;
+
+Ratings parse_ratings(const char *input) {
+    Ratings result;
+    result.ratings = NULL;
+    result.count = 0;
+
+    char *copy = strdup(input);
+    char *token = strtok(copy, "","");
+    while (token != NULL) {
+        double rating = atof(token);
+        result.ratings = realloc(result.ratings, (result.count + 1) * sizeof(double));
+        result.ratings[result.count++] = rating;
+        token = strtok(NULL, "","");
+    }
+    free(copy);
+
+    return result;
+}
+
+double compute_average(const Ratings *ratings) {
+    double sum = 0.0;
+    for (size_t i = 0; i < ratings->count; i++) {
+        sum += ratings->ratings[i];
+    }
+    return ratings->count > 0 ? sum / ratings->count : 0.0;
+}
+
+void handle_request(const char *request_body) {
+    Ratings ratings = parse_ratings(request_body);
+    double average = compute_average(&ratings);
+    printf(""Average Rating: %.2f\n"", average);
+    free(ratings.ratings);
+}
+
+int handle_network_request(const char *request) {
+    if (strlen(request) >= BUFFER_SIZE) {
+        return -1; // Error: Request too large
+    }
+    handle_request(request);
+    return 0;
+}",,,

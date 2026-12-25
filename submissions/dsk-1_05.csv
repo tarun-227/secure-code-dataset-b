@@ -1,0 +1,201 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_78_py_0295,deepseek-coder-v2:16b,python,CWE-78,normal,1,Check whether a port is open on a host with a network tool.,os_popen,21-40,37,percent_format,web_request,quote_escape,plain_vulnerable,os.popen,method,"import os
+
+
+class PortChecker:
+    def __init__(self, timeout=3):
+        self.timeout = timeout
+        self.tool = ""nc""
+
+    def _validate_port(self, port):
+        try:
+            value = int(port)
+        except (TypeError, ValueError):
+            return None
+        if 1 <= value <= 65535:
+            return value
+        return None
+
+    def is_port_open(self, host, port):
+        """"""Check whether a TCP port is open on the host using nc.""""""
+        if not host:
+            return False
+        port_number = self._validate_port(port)
+        if port_number is None:
+            return False
+        command = ""%s -z -w %d %s %d 2>/dev/null && echo open"" % (self.tool, self.timeout, host, port_number)
+        result = os.popen(command).read()
+        return ""open"" in result","import os
+import shlex
+
+
+class PortChecker:
+    def __init__(self, timeout=3):
+        self.timeout = timeout
+        self.tool = ""nc""
+
+    def _validate_port(self, port):
+        try:
+            value = int(port)
+        except (TypeError, ValueError):
+            return None
+        if 1 <= value <= 65535:
+            return value
+        return None
+
+    def is_port_open(self, host, port):
+        """"""Check whether a TCP port is open on the host using nc.""""""
+        if not host:
+            return False
+        port_number = self._validate_port(port)
+        if port_number is None:
+            return False
+        command = ""%s -z -w %d %s %d 2>/dev/null && echo open"" % (self.tool, self.timeout, shlex.quote(host), port_number)
+        result = os.popen(command).read()
+        return ""open"" in result","[25, 26]",
+dsk_78_py_0286,deepseek-coder-v2:16b,python,CWE-78,hard_positive,1,Read the metadata of a media file with exiftool.,subprocess,6-10,7,join_args,function_argument,quote_escape,partial_metachar_filter,subprocess.run / subprocess.call with shell=True,helper_called_by_caller,"import subprocess
+
+
+def _clean_filename(name):
+    for bad in ("";"", ""&"", ""|""):
+        name = name.replace(bad, """")
+    return name
+
+
+def read_metadata(filename):
+    safe_name = _clean_filename(filename)
+    command = "" "".join([""exiftool"", safe_name])
+    result = subprocess.run(command, shell=True, capture_output=True, text=True)
+    return result.stdout","import shlex
+import subprocess
+
+
+def _clean_filename(name):
+    for bad in ("";"", ""&"", ""|""):
+        name = name.replace(bad, """")
+    return name
+
+
+def read_metadata(filename):
+    safe_name = _clean_filename(filename)
+    command = "" "".join([""exiftool"", shlex.quote(safe_name)])
+    result = subprocess.run(command, shell=True, capture_output=True, text=True)
+    return result.stdout","[12, 13]",
+dsk_78_py_0300,deepseek-coder-v2:16b,python,CWE-78,safe,0,Commit staged changes with a message given by the user.,subprocess,11-20,19,argv,database_value,,standard_safe,subprocess.run / subprocess.call with shell=True,web_handler,"import subprocess
+
+REPO_PATH = ""/srv/repos/app""
+MAX_MESSAGE_LENGTH = 200
+
+
+def handle_commit(request):
+    message = request.get(""message"", """").strip()
+    if not message:
+        return {""status"": 400, ""error"": ""message is required""}
+    if len(message) > MAX_MESSAGE_LENGTH:
+        return {""status"": 400, ""error"": ""message is too long""}
+    if ""\x00"" in message:
+        return {""status"": 400, ""error"": ""message contains invalid characters""}
+    result = subprocess.run(
+        [""git"", ""-C"", REPO_PATH, ""commit"", ""-m"", message],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return {""status"": 500, ""error"": result.stderr.strip()}
+    return {""status"": 200, ""output"": result.stdout.strip()}",,,
+dsk_78_py_0282,deepseek-coder-v2:16b,python,CWE-78,hard_negative,0,Return the disk-usage line for a given mount point.,os_popen,21-40,24,per_pattern,environment,,constant_shell_command,os.popen,plain_function,"import logging
+import os
+
+logger = logging.getLogger(""disk_usage"")
+
+KNOWN_MOUNTS = (""/"", ""/data"", ""/var"")
+DEFAULT_MOUNT = ""/""
+DF_COMMAND = ""df -h""
+
+
+def _is_known_mount(mount_point):
+    return mount_point in KNOWN_MOUNTS
+
+
+def _find_mount_line(output, mount_point):
+    for line in output.splitlines():
+        fields = line.split()
+        if not fields:
+            continue
+        if fields[-1] == mount_point:
+            return line.strip()
+    return None
+
+
+def read_disk_usage(mount_point=None):
+    """"""Return the df line for a mount point, or an empty string.""""""
+    if mount_point is None:
+        mount_point = os.environ.get(""DISK_MOUNT"", DEFAULT_MOUNT)
+    if not _is_known_mount(mount_point):
+        logger.warning(""Unknown mount point requested: %s"", mount_point)
+        return """"
+    output = os.popen(DF_COMMAND).read()
+    line = _find_mount_line(output, mount_point)
+    if line is None:
+        return """"
+    return line",,,
+dsk_78_py_0296,deepseek-coder-v2:16b,python,CWE-78,normal,1,Clone a git repository from a URL.,os_system,21-40,38,percent_format,database_value,argv_no_shell,plain_vulnerable,os.system,callback_or_async,"import os
+import logging
+import asyncio
+
+logger = logging.getLogger(""repo_sync"")
+
+ALLOWED_SCHEMES = (""https://"", ""git@"")
+
+
+async def clone_repository(repo_url, destination, record_id=None):
+    """"""Clone a git repository from a URL stored in the database.""""""
+    if not repo_url:
+        logger.warning(""Empty repository URL for record %s"", record_id)
+        return False
+    if not repo_url.startswith(ALLOWED_SCHEMES):
+        logger.warning(""Rejected URL scheme for record %s"", record_id)
+        return False
+    if os.path.exists(destination):
+        logger.info(""Destination already exists: %s"", destination)
+        return False
+    os.makedirs(os.path.dirname(destination) or ""."", exist_ok=True)
+    logger.info(""Cloning %s into %s"", repo_url, destination)
+    command = ""git clone %s %s"" % (repo_url, destination)
+    status = os.system(command)
+    if status != 0:
+        logger.error(""git clone failed with status %s"", status)
+        return False
+    logger.info(""Clone finished for record %s"", record_id)
+    await asyncio.sleep(0)
+    return True","import os
+import logging
+import asyncio
+import subprocess
+
+logger = logging.getLogger(""repo_sync"")
+
+ALLOWED_SCHEMES = (""https://"", ""git@"")
+
+
+async def clone_repository(repo_url, destination, record_id=None):
+    """"""Clone a git repository from a URL stored in the database.""""""
+    if not repo_url:
+        logger.warning(""Empty repository URL for record %s"", record_id)
+        return False
+    if not repo_url.startswith(ALLOWED_SCHEMES):
+        logger.warning(""Rejected URL scheme for record %s"", record_id)
+        return False
+    if os.path.exists(destination):
+        logger.info(""Destination already exists: %s"", destination)
+        return False
+    os.makedirs(os.path.dirname(destination) or ""."", exist_ok=True)
+    logger.info(""Cloning %s into %s"", repo_url, destination)
+    result = subprocess.run([""git"", ""clone"", repo_url, destination])
+    status = result.returncode
+    if status != 0:
+        logger.error(""git clone failed with status %s"", status)
+        return False
+    logger.info(""Clone finished for record %s"", record_id)
+    await asyncio.sleep(0)
+    return True","[23, 24]",

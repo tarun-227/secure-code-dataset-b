@@ -109,7 +109,7 @@ git add submissions/phi-2_00.csv
 git commit -m "Rows for phi-2_00"
 git push -u origin issue/phi-2_00
 ```
-Only add your one `submissions/...csv` file.
+Only add your one `submissions/...csv` file. When you open the pull request, GitHub runs the checker again and also checks that the pull request changes only that one file and says `Closes #<issue>`.
 
 **Step 8. Open a pull request.**
 1. After `git push`, GitHub prints a link. Open it (or go to the repository page and click **Compare & pull request**).

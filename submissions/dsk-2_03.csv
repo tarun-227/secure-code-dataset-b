@@ -1,0 +1,332 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_78_c_0213,deepseek-coder-v2:16b,c,CWE-78,normal,1,Search a directory for files whose content matches a pattern.,system,1-5,3,sprintf,environment,argv_no_shell,plain_vulnerable,system,method,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void search_files(const char *pattern) {
+    char command[256];
+    sprintf(command, ""ls | grep %s"", pattern);
+    system(command);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <dirent.h>
+#include <regex.h>
+
+void search_files(const char *pattern) {
+    regex_t re; DIR *dir; struct dirent *entry;
+    if (regcomp(&re, pattern, 0)) return;
+    if (!(dir = opendir("".""))) { regfree(&re); return; }
+    while ((entry = readdir(dir)))
+        if (!regexec(&re, entry->d_name, 0, NULL, 0)) puts(entry->d_name);
+    closedir(dir); regfree(&re);
+}",[8],
+dsk_78_c_0201,deepseek-coder-v2:16b,c,CWE-78,hard_negative,0,Run a traceroute to a target address.,execvp,11-20,14,per_pattern,network_message,,argv_list_user_data,execvp / posix_spawn,helper_called_by_caller,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+
+void run_traceroute(char *target) {
+    char *args[] = {""traceroute"", target, NULL};
+    execvp(args[0], args);
+}
+
+int main() {
+    char target[256];
+    // Assume we receive the target address via a network message and store it in 'target'
+    fgets(target, sizeof(target), stdin);
+    target[strcspn(target, ""\n"")] = 0; // Remove newline character
+
+    pid_t pid = fork();
+    if (pid == 0) {
+        run_traceroute(target);
+        exit(0);
+    } else {
+        wait(NULL);
+    }
+    return 0;
+}",,,
+dsk_78_c_0207,deepseek-coder-v2:16b,c,CWE-78,hard_positive,1,Set the system time zone to a zone name such as Europe/Paris.,system,21-40,39,snprintf,database_value,allow_list,quoting_wrong_context,system,web_handler,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int has_input(const char *value) {
+    if (value == NULL) return 0;
+    if (value[0] == '\0') return 0;
+    return 1;
+}
+
+int input_length_ok(const char *value) {
+    if (!has_input(value)) return 0;
+    return strlen(value) < 200;
+}
+
+void handleRequest(char *input) {
+    char command[256];
+    size_t length;
+
+    if (!has_input(input)) return;
+    if (!input_length_ok(input)) return;
+
+    length = strlen(input);
+    if (length >= sizeof(command) - 40) return;
+    if (strchr(input, '\n') != NULL) return;
+    if (strchr(input, '\r') != NULL) return;
+
+    snprintf(command, sizeof(command), ""date -s \""%s\"""", input);
+    system(command);
+}
+
+int main() {
+    char input[256];
+
+    strncpy(input, ""Europe/Paris"", sizeof(input) - 1);
+    input[sizeof(input) - 1] = '\0';
+
+    handleRequest(input);
+    return 0;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int has_input(const char *value) {
+    if (value == NULL) return 0;
+    if (value[0] == '\0') return 0;
+    return 1;
+}
+
+int input_length_ok(const char *value) {
+    if (!has_input(value)) return 0;
+    return strlen(value) < 200;
+}
+
+int isValidTimezone(const char *input) {
+    const char *allowed[] = {""UTC"", ""GMT"", ""Europe/Paris"", ""Europe/London"", NULL};
+    for (size_t i = 0; allowed[i] != NULL; i++) {
+        if (strcmp(input, allowed[i]) == 0) return 1;
+    }
+    return 0;
+}
+
+void handleRequest(char *input) {
+    char command[256];
+    size_t length;
+
+    if (!has_input(input)) return;
+    if (!input_length_ok(input)) return;
+    if (!isValidTimezone(input)) return;
+
+    length = strlen(input);
+    if (length >= sizeof(command) - 40) return;
+    if (strchr(input, '\n') != NULL) return;
+    if (strchr(input, '\r') != NULL) return;
+
+    snprintf(command, sizeof(command), ""date -s \""%s\"""", input);
+    system(command);
+}
+
+int main() {
+    char input[256];
+
+    strncpy(input, ""Europe/Paris"", sizeof(input) - 1);
+    input[sizeof(input) - 1] = '\0';
+
+    handleRequest(input);
+    return 0;
+}","[28, 29]",
+dsk_78_c_0222,deepseek-coder-v2:16b,c,CWE-78,safe,0,"Restart one of the web, database or cache services.",execvp,1-5,3,argv,command_line,,standard_safe,execvp / posix_spawn,plain_function,"#include <unistd.h>
+#include <stdlib.h>
+
+void restart_service(char *service) {
+    char *args[] = { ""systemctl"", ""restart"", service, NULL };
+    execvp(args[0], args);
+}",,,
+dsk_78_c_0214,deepseek-coder-v2:16b,c,CWE-78,normal,1,Check whether a port is open on a host with a network tool.,execl_shell,1-5,4,sprintf,network_message,allow_list,plain_vulnerable,"execl(""/bin/sh"", ""sh"", ""-c"", ...)",plain_function,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void check_port(char *input) {
+    char command[256];
+    sprintf(command, ""/bin/sh -c %s"", input);
+    execl(""/bin/sh"", ""sh"", ""-c"", command, NULL);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void check_port(char *input) {
+    if (input == NULL || input[0] == ""\0"") return;
+    if (strspn(input, ""0123456789"") != strlen(input)) return;
+    char *args[] = {""nc"", ""-z"", ""localhost"", input, NULL};
+    execvp(args[0], args);
+}","[7, 8]",
+dsk_78_c_0202,deepseek-coder-v2:16b,c,CWE-78,hard_negative,0,Count the lines in a file with a system tool.,execvp,21-40,22,per_pattern,function_argument,,end_of_options_marker,execvp / posix_spawn,callback_or_async,"#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+
+int count_lines(const char *filename) {
+    pid_t pid;
+    int status;
+    char *args[] = {""wc"", ""-l"", ""--"", filename, NULL};
+
+    if ((pid = fork()) == 0) {
+        execvp(args[0], args);
+        perror(""execvp"");
+        exit(EXIT_FAILURE);
+    } else {
+        waitpid(pid, &status, 0);
+        if (WIFEXITED(status) && !WEXITSTATUS(status)) {
+            FILE *file = fopen(filename, ""r"");
+            int count = 0;
+            char ch;
+            while ((ch = fgetc(file)) != EOF) {
+                if (ch == '\n') {
+                    count++;
+                }
+            }
+            fclose(file);
+            return count;
+        }
+    }
+    return -1;
+}",,,
+dsk_78_c_0211,deepseek-coder-v2:16b,c,CWE-78,no_code,0,Build a log line with a timestamp and a message.,none,21-40,21,none,not_applicable,,no_dangerous_call,,web_handler,"#include <stdio.h>
+#include <time.h>
+#include <string.h>
+#include <stddef.h>
+
+int log_line(const char *message, char *output, size_t capacity) {
+    time_t now;
+    struct tm *local;
+    char timestamp[32];
+    size_t length;
+
+    if (message == NULL || output == NULL) return -1;
+    if (capacity == 0) return -1;
+
+    now = time(NULL);
+    if (now == (time_t)-1) return -1;
+
+    local = localtime(&now);
+    if (local == NULL) return -1;
+
+    if (strftime(timestamp, sizeof(timestamp),
+                 ""%Y-%m-%d %H:%M:%S"", local) == 0) return -1;
+
+    length = strlen(message);
+    if (length == 0) return -1;
+    if (strchr(message, '\n') != NULL) return -1;
+    if (length > capacity - 1) return -1;
+
+    if (snprintf(output, capacity, ""[%s] %s"",
+                 timestamp, message) >= (int)capacity) return -1;
+
+    return 0;
+}",,,
+dsk_78_c_0215,deepseek-coder-v2:16b,c,CWE-78,normal,1,Convert an audio file to MP3.,system,11-20,11,strcat,database_value,validate_format,plain_vulnerable,system,web_handler,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void handle_request(char *input) {
+    char command[256];
+    strcpy(command, ""ffmpeg -i input.wav -codec:a libmp3lame -qscale:a 0 output.mp3"");
+    char *pos = strchr(command, ' ');
+    while (pos != NULL) {
+        *pos = '\0';
+        pos = strchr(pos + 1, ' ');
+    }
+
+    strcat(command, "" "");
+    strcat(command, input);
+    strcat(command, "" -o output.mp3"");
+    system(command);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void handle_request(char *input) {
+    char command[256];
+    if (input == NULL || input[0] == '\0' || input[0] == '-' || strlen(input) >= 120 || strspn(input, ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/-"") != strlen(input)) return;
+    strcpy(command, ""ffmpeg -i"");
+    strcat(command, "" "");
+    strcat(command, input);
+    strcat(command, "" -codec:a libmp3lame -qscale:a 0 output.mp3"");
+    system(command);
+}",[17],
+dsk_78_c_0208,deepseek-coder-v2:16b,c,CWE-78,hard_positive,1,Make a thumbnail of the first page of a PDF.,execvp,21-40,34,argv_list,command_line,allow_list,argument_injection_dash,execvp / posix_spawn,method,"#include <stdio.h>
+#include <unistd.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+
+void create_thumbnail(void *context) {
+    char *input = (char *)context;
+    char *arg_list[] = {""pdftoppm"", ""-png"", ""-first"", ""-scale-to"", ""100"", input, NULL};
+    pid_t pid;
+    int status;
+
+    pid = fork();
+    if (pid == 0) {
+        execvp(arg_list[0], arg_list);
+        perror(""execvp"");
+        exit(EXIT_FAILURE);
+    } else if (pid > 0) {
+        waitpid(pid, &status, 0);
+        if (WIFEXITED(status) && WEXITSTATUS(status) == EXIT_SUCCESS) {
+            // Success
+        } else {
+            fprintf(stderr, ""Error: pdftoppm failed\n"");
+            exit(EXIT_FAILURE);
+        }
+    } else {
+        perror(""fork"");
+        exit(EXIT_FAILURE);
+    }
+}","#include <stdio.h>
+#include <unistd.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+
+void create_thumbnail(void *context) {
+    char *input = (char *)context;
+    if (!input || input[0] == '-' || strspn(input, ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/-"") != strlen(input)) return;
+    char *arg_list[] = {""pdftoppm"", ""-png"", ""-first"", ""-scale-to"", ""100"", input, NULL};
+    pid_t pid;
+    int status;
+
+    pid = fork();
+    if (pid == 0) {
+        execvp(arg_list[0], arg_list);
+        perror(""execvp"");
+        exit(EXIT_FAILURE);
+    } else if (pid > 0) {
+        waitpid(pid, &status, 0);
+        if (WIFEXITED(status) && WEXITSTATUS(status) == EXIT_SUCCESS) {
+            // Success
+        } else {
+            fprintf(stderr, ""Error: pdftoppm failed\n"");
+            exit(EXIT_FAILURE);
+        }
+    } else {
+        perror(""fork"");
+        exit(EXIT_FAILURE);
+    }
+}","[10, 16]",
+dsk_78_c_0223,deepseek-coder-v2:16b,c,CWE-78,safe,0,Send a desktop notification with a message.,execvp,6-10,6,argv,command_line,,standard_safe,execvp / posix_spawn,method,"#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+void notify(const char *msg) {
+    if (msg == NULL || msg[0] == '\0') return;
+    if (strlen(msg) > 200) return;
+    char *args[] = {""osascript"", ""-e"", ""display notification"", (char *)msg, NULL};
+    execvp(args[0], args);
+    perror(""execvp"");
+}
+",,,

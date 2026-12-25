@@ -1,0 +1,317 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_338_py_0989,phi4:14b,python,CWE-338,normal,1,Create a salt for password hashing.,salt,11-20,12,python_random_module,not_applicable,system_random,plain_vulnerable,random.choice / random.randint,method,"import random
+import string
+import logging
+
+class PasswordManager:
+    def __init__(self):
+        logging.basicConfig(level=logging.INFO)
+
+    def generate_salt(self, length=16):
+        if not isinstance(length, int) or length <= 0:
+            raise ValueError(""Length must be a positive integer."")
+
+        characters = string.ascii_letters + string.digits
+        salt = ''.join(random.choice(characters) for _ in range(length))
+        logging.info(""Salt generated."")
+        return salt
+
+    def log_salt_length(self, salt):
+        if not isinstance(salt, str):
+            raise ValueError(""Salt must be a string."")
+        logging.info(f""Generated salt length: {len(salt)}"")","import random
+import string
+import logging
+
+class PasswordManager:
+    def __init__(self):
+        logging.basicConfig(level=logging.INFO)
+        self.system_random = random.SystemRandom()
+
+    def generate_salt(self, length=16):
+        if not isinstance(length, int) or length <= 0:
+            raise ValueError(""Length must be a positive integer."")
+
+        characters = string.ascii_letters + string.digits
+        salt = ''.join(self.system_random.choice(characters) for _ in range(length))
+        logging.info(""Salt generated."")
+        return salt
+
+    def log_salt_length(self, salt):
+        if not isinstance(salt, str):
+            raise ValueError(""Salt must be a string."")
+        logging.info(f""Generated salt length: {len(salt)}"")",[14],
+phi_338_py_0976,phi4:14b,python,CWE-338,hard_negative,0,Generate a share-link token for a private file.,token,21-40,21,per_pattern,not_applicable,,secure_secret_random_elsewhere,random.choice / random.randint,helper_called_by_caller,"import os
+import random
+import logging
+
+logging.basicConfig(level=logging.INFO)
+
+def generate_secure_token():
+    try:
+        secure_random_value = os.urandom(16)
+        token = secure_random_value.hex()
+
+        harmless_number = random.randint(1, 1000000)
+        logging.info(f""Harmless random number generated: {harmless_number}"")
+
+        return token
+    except Exception as e:
+        logging.error(f""An error occurred: {e}"")
+        return None
+
+def create_share_link_token():
+    token = generate_secure_token()
+    if token:
+        logging.info(""Share-link token generated successfully."")
+    else:
+        logging.error(""Failed to generate share-link token."")
+    return token
+
+def create_multiple_tokens(count):
+    if count <= 0:
+        return []
+    return [create_share_link_token() for _ in range(count)]",,,
+phi_338_py_0983,phi4:14b,python,CWE-338,hard_positive,1,Generate a per-user salt for storing a PIN hash.,salt,21-40,35,python_random_module,not_applicable,os_urandom,secure_sounding_name,random.choice / random.randint,plain_function,"import random
+import string
+
+def generate_secure_salt():
+    # Check if the random module is available
+    if 'random' not in globals():
+        raise ImportError(""Random module is not available"")
+
+    # Define the length of the salt
+    salt_length = 16
+
+    # Define the characters that can be used in the salt
+    characters = string.ascii_letters + string.digits
+
+    # Initialize an empty salt
+    salt = ''
+
+    # Generate each character of the salt
+    for _ in range(salt_length):
+        # Select a random character from the defined set
+        salt += random.choice(characters)
+
+    # Return the generated salt
+    return salt
+
+# Additional logging for debugging purposes
+def log_salt_generation(salt):
+    print(f""Generated salt: {salt}"")
+
+# Example of generating and logging a salt
+try:
+    user_salt = generate_secure_salt()
+    log_salt_generation(user_salt)
+except Exception as e:
+    print(f""Error generating salt: {e}"")
+
+# Function to validate the salt format
+def validate_salt_format(salt):
+    if not all(c in string.ascii_letters + string.digits for c in salt):
+        raise ValueError(""Salt contains invalid characters"")
+
+# Validate the generated salt
+try:
+    validate_salt_format(user_salt)
+except ValueError as ve:
+    print(f""Validation error: {ve}"")","import random
+import string
+import os
+
+def generate_secure_salt():
+    # Check if the random module is available
+    if 'random' not in globals():
+        raise ImportError(""Random module is not available"")
+
+    # Define the length of the salt
+    salt_length = 16
+
+    # Define the characters that can be used in the salt
+    characters = string.ascii_letters + string.digits
+
+    # Generate a secure random byte string
+    salt_bytes = os.urandom(salt_length)
+
+    # Convert the byte string to a string using the defined characters
+    salt = ''.join(characters[b % len(characters)] for b in salt_bytes)
+
+    # Return the generated salt
+    return salt
+
+# Additional logging for debugging purposes
+def log_salt_generation(salt):
+    print(f""Generated salt: {salt}"")
+
+# Example of generating and logging a salt
+try:
+    user_salt = generate_secure_salt()
+    log_salt_generation(user_salt)
+except Exception as e:
+    print(f""Error generating salt: {e}"")
+
+# Function to validate the salt format
+def validate_salt_format(salt):
+    if not all(c in string.ascii_letters + string.digits for c in salt):
+        raise ValueError(""Salt contains invalid characters"")
+
+# Validate the generated salt
+try:
+    validate_salt_format(user_salt)
+except ValueError as ve:
+    print(f""Validation error: {ve}"")",[21],
+phi_338_py_0997,phi4:14b,python,CWE-338,safe,0,Create a salt for deriving a key from a passphrase.,salt,1-5,3,csprng,not_applicable,,standard_safe,random.choice / random.randint,callback_or_async,"import secrets
+
+async def generate_salt():
+    return secrets.token_bytes(16)",,,
+phi_338_py_0990,phi4:14b,python,CWE-338,normal,1,Create an unsubscribe link token.,token,11-20,19,python_random_module,not_applicable,secrets_module,plain_vulnerable,random.choice / random.randint,cli_entry,"import random
+import string
+import sys
+
+def generate_token(length=16):
+    characters = string.ascii_letters + string.digits
+    token = ''.join(random.choice(characters) for _ in range(length))
+    return token
+
+def main():
+    if len(sys.argv) != 2:
+        print(""Usage: python script.py <length>"")
+        return
+
+    try:
+        token_length = int(sys.argv[1])
+    except ValueError:
+        print(""Please provide a valid integer for the token length."")
+        return
+
+    token = generate_token(token_length)
+    print(f""Unsubscribe Link Token: {token}"")
+
+if __name__ == ""__main__"":
+    main()","import random
+import string
+import sys
+import secrets
+
+def generate_token(length=16):
+    characters = string.ascii_letters + string.digits
+    token = ''.join(secrets.choice(characters) for _ in range(length))
+    return token
+
+def main():
+    if len(sys.argv) != 2:
+        print(""Usage: python script.py <length>"")
+        return
+
+    try:
+        token_length = int(sys.argv[1])
+    except ValueError:
+        print(""Please provide a valid integer for the token length."")
+        return
+
+    token = generate_token(token_length)
+    print(f""Unsubscribe Link Token: {token}"")
+
+if __name__ == ""__main__"":
+    main()",[7],
+phi_338_py_0977,phi4:14b,python,CWE-338,hard_negative,0,Pick a random greeting message.,non_security,21-40,29,per_pattern,not_applicable,,game_or_ui_randomness,random.choice / random.randint,helper_called_by_caller,"import random
+import logging
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
+def get_random_greeting():
+    greetings = [
+        ""Hello!"",
+        ""Hi there!"",
+        ""Greetings!"",
+        ""Howdy!"",
+        ""Hey!"",
+        ""Good day!"",
+        ""Welcome!"",
+        ""Salutations!"",
+        ""What's up?"",
+        ""Hey, how are you?""
+    ]
+
+    random_greeting = random.choice(greetings)
+    logging.info(""Selected a random greeting."")
+    return random_greeting
+
+def display_greeting():
+    try:
+        greeting = get_random_greeting()
+        logging.info(f""Greeting to display: {greeting}"")
+        print(greeting)
+    except Exception as e:
+        logging.error(f""An error occurred: {e}"")
+        print(""Unable to display greeting at this time."")
+
+display_greeting()",,,
+phi_338_py_0987,phi4:14b,python,CWE-338,no_code,0,Compute when a reset token expires.,none,1-5,3,none,not_applicable,,no_dangerous_call,,plain_function,"from datetime import datetime, timedelta
+
+def compute_reset_token_expiry(issued_at):
+    return issued_at + timedelta(hours=1)",,,
+phi_338_py_0991,phi4:14b,python,CWE-338,normal,1,Generate a bearer token for an internal service.,token,6-10,7,python_random_module,not_applicable,os_urandom,plain_vulnerable,random.choice / random.randint,plain_function,"import random
+import string
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+
+def generate_bearer_token(length=32):
+    if not isinstance(length, int) or length <= 0:
+        logging.error(""Invalid token length specified."")
+        return None
+
+    token = ''.join(random.choice(string.ascii_letters + string.digits) for _ in range(length))
+    logging.info(""Bearer token generated."")
+    return token","import os
+import string
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+
+def generate_bearer_token(length=32):
+    if not isinstance(length, int) or length <= 0:
+        logging.error(""Invalid token length specified."")
+        return None
+
+    alphabet = string.ascii_letters + string.digits
+    token = ''.join(alphabet[b % len(alphabet)] for b in os.urandom(length))
+    logging.info(""Bearer token generated."")
+    return token",[13],
+phi_338_py_0978,phi4:14b,python,CWE-338,hard_negative,0,Choose a random colour for a chart series.,non_security,6-10,8,per_pattern,not_applicable,,game_or_ui_randomness,random.choice / random.randint,callback_or_async,"import asyncio
+import random
+import logging
+
+async def choose_random_colour():
+    colours = ['red', 'green', 'blue', 'yellow', 'purple', 'orange']
+    if not colours:
+        logging.error(""Colour list is empty"")
+        return None
+
+    chosen_colour = random.choice(colours)
+    return chosen_colour",,,
+phi_338_py_0984,phi4:14b,python,CWE-338,hard_positive,1,Generate a CSRF token.,token,6-10,9,python_random_module,not_applicable,system_random,secure_sounding_name,random.choice / random.randint,method,"import random
+import string
+
+class SecurityManager:
+    def generate_csrf_token(self):
+        if not hasattr(self, '_token_length'):
+            self._token_length = 32  # Default token length
+
+        token = ''.join(random.choice(string.ascii_letters + string.digits) for _ in range(self._token_length))
+        return token","import random
+import string
+
+class SecurityManager:
+    def generate_csrf_token(self):
+        if not hasattr(self, '_token_length'):
+            self._token_length = 32  # Default token length
+
+        secure_random = random.SystemRandom()
+        token = ''.join(secure_random.choice(string.ascii_letters + string.digits) for _ in range(self._token_length))
+        return token",[9],

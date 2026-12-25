@@ -1,0 +1,115 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_78_c_0220,deepseek-coder-v2:16b,c,CWE-78,normal,1,Encrypt a file with gpg for a recipient.,system,11-20,12,snprintf,web_request,argv_no_shell,plain_vulnerable,system,helper_called_by_caller,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+void encrypt_file(const char *recipient, const char *input) {
+    char command[256];
+    if (!recipient || !input) return;
+    if (strlen(recipient) > 80 || strlen(input) > 100) return;
+    if (recipient[0] == '\0') return;
+    if (input[0] == '\0') return;
+    size_t recipient_length = strlen(recipient);
+    size_t input_length = strlen(input);
+    snprintf(command, sizeof(command), ""gpg -e -r %s %s"", recipient, input);
+    system(command);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/wait.h>
+void encrypt_file(const char *recipient, const char *input) {
+    if (!recipient || !input) return;
+    if (strlen(recipient) > 80 || strlen(input) > 100) return;
+    char *args[] = {""gpg"", ""-e"", ""-r"", (char *)recipient, (char *)input, NULL};
+    pid_t pid = fork();
+    if (pid == 0) execvp(args[0], args);
+    else if (pid > 0) waitpid(pid, NULL, 0);
+}","[12, 13]",
+dsk_78_c_0210,deepseek-coder-v2:16b,c,CWE-78,hard_positive,1,Clone a git repository from a URL.,execl_shell,11-20,19,snprintf,web_request,validate_format,validator_too_permissive,"execl(""/bin/sh"", ""sh"", ""-c"", ...)",method,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+void run_shell_command(char *input) {
+    char command[256];
+    if (!input) return;
+    if (strlen(input) > 200) return;
+    if (strncmp(input, ""https://github.com/"", 19) != 0) return;
+    if (input[0] == '\0') return;
+    size_t input_length = strlen(input);
+    if (input_length < 20) return;
+    snprintf(command, sizeof(command), ""git clone %s"", input);
+    execl(""/bin/sh"", ""sh"", ""-c"", command, NULL);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+void run_shell_command(char *input) {
+    char command[256];
+    const char *allowed = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._/:"";
+    if (!input) return;
+    if (strlen(input) > 200) return;
+    if (strncmp(input, ""https://github.com/"", 19) != 0) return;
+    if (strspn(input, allowed) != strlen(input)) return;
+    snprintf(command, sizeof(command), ""git clone %s"", input);
+    execl(""/bin/sh"", ""sh"", ""-c"", command, NULL);
+}","[12, 13]",
+dsk_78_c_0225,deepseek-coder-v2:16b,c,CWE-78,safe,0,Compress a folder into a tar.gz archive.,execvp,21-40,35,argv,network_message,,standard_safe,execvp / posix_spawn,helper_called_by_caller,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+
+void compress_folder(const char *folder_path, const char *archive_path) {
+    char *argv[] = {""tar"", ""-czf"", archive_path, folder_path, NULL};
+    char *envp[] = {NULL};
+
+    pid_t pid = fork();
+    if (pid == 0) {
+        execve(""/usr/bin/tar"", argv, envp);
+        perror(""execve"");
+        exit(EXIT_FAILURE);
+    } else if (pid > 0) {
+        waitpid(pid, NULL, 0);
+    } else {
+        perror(""fork"");
+        exit(EXIT_FAILURE);
+    }
+}
+
+int main() {
+    const char *folder_path = ""/path/to/folder"";
+    const char *archive_path = ""/path/to/archive.tar.gz"";
+
+    compress_folder(folder_path, archive_path);
+
+    return 0;
+}",,,
+dsk_78_c_0206,deepseek-coder-v2:16b,c,CWE-78,hard_negative,0,Look up DNS records for a domain name.,execvp,6-10,7,per_pattern,file_content,,strict_parser_no_shell,execvp / posix_spawn,callback_or_async,"#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <string.h>
+#include <sys/types.h>
+
+void lookup_domain(const char *domain, void (*callback)(pid_t)) {
+    size_t n = domain ? strlen(domain) : 0, label = 0; if (!n || n > 253) return;
+    for (size_t i = 0; i <= n; i++) {
+        unsigned char c = (unsigned char)domain[i];
+        if (c == '.' || c == '\0') { if (!label || label > 63 || domain[i-label] == '-' || domain[i-1] == '-') return; label = 0; }
+        else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (c == '-' && label)) { if (++label > 63) return; } else return; }
+    pid_t pid = fork(); if (pid < 0) return;
+    if (pid == 0) { char *args[] = {""nslookup"", (char *)domain, NULL}; execvp(args[0], args); _exit(127); }
+    if (callback) callback(pid);
+}",,,
+dsk_78_c_0221,deepseek-coder-v2:16b,c,CWE-78,normal,1,Install a package by name with the package manager.,popen,6-10,6,strcat,command_line,end_of_options,plain_vulnerable,popen,plain_function,"#include <stdio.h>
+#include <string.h>
+void install_package(char *package_name) {
+    char command[128];
+    strcpy(command, ""sudo apt-get install "");
+    strcat(command, package_name);
+    strcat(command, "" -y"");
+    popen(command, ""r"");
+}","#include <unistd.h>
+void install_package(char *package_name) {
+    if (!package_name || !*package_name) return;
+    char *args[] = {""sudo"", ""apt-get"", ""install"", ""-y"", ""--"", package_name, NULL};
+    execvp(args[0], args);
+}","[5, 6, 7, 8]",
