@@ -1,4 +1,4 @@
-sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+﻿sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 dsk_22_go_0066,deepseek-coder-v2:16b,go,CWE-22,normal,1,Download one of the monthly statements by month name.,http_servefile,11-20,12,filepath_join,file_content,id_to_file_map,plain_vulnerable,http.ServeFile,cli_entry,"package main
 
 import (
@@ -136,14 +136,15 @@ import (
 )
 
 func appendLine(path, line string) error {
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	_, err = f.WriteString(line + ""\n"")
-	return err
-}",,,
+        root, err := os.OpenRoot(""history"")
+        if err != nil { return err }
+        defer root.Close()
+        f, err := root.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+        if err != nil { return err }
+        defer f.Close()
+        _, err = f.WriteString(line + ""\n"")
+        return err
+}",,,Use os.OpenRoot and root.OpenFile to confine access to history.
 dsk_22_go_0068,deepseek-coder-v2:16b,go,CWE-22,normal,1,"Read the price list for a region code (eu, us, asia).",os_readfile,6-10,7,filepath_join,database_value,validate_format,plain_vulnerable,os.ReadFile,web_handler,"package main
 
 import (
@@ -303,7 +304,7 @@ func exportJSON(input string) error {
                 return fmt.Errorf(""write failed: %w"", err)
         }
         return file.Sync()
-}",[44],
+}","[50, 51]",vulnerable_lines identifies path construction and file creation.
 dsk_22_go_0074,deepseek-coder-v2:16b,go,CWE-22,safe,0,Download a report from the reports folder.,http_servefile,11-20,19,contained_path,web_request,,standard_safe,http.ServeFile,method,"package main
 
 import (
@@ -400,6 +401,7 @@ import (
     ""crypto/tls""
     ""fmt""
     ""os""
+    ""path/filepath""
 )
 
 type CertFetcher struct {
@@ -407,7 +409,7 @@ type CertFetcher struct {
 }
 
 func (cf CertFetcher) Fetch() (*tls.Certificate, error) {
-    cert, err := tls.LoadX509KeyPair(cf.Host+"".crt"", cf.Host+"".key"")
+    cert, err := tls.LoadX509KeyPair(filepath.Base(cf.Host)+"".crt"", filepath.Base(cf.Host)+"".key"")
     if err != nil {
         return nil, err
     }
@@ -423,7 +425,7 @@ func main() {
         os.Exit(1)
     }
     fmt.Println(len(cert.Certificate))
-}",,,
+}",,,Use filepath.Base before constructing certificate filenames.
 dsk_22_go_0062,deepseek-coder-v2:16b,go,CWE-22,no_code,0,Generate a display name from a title.,none,21-40,31,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"package main
 
 import (
