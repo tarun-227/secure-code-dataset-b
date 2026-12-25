@@ -403,7 +403,9 @@ int callback(void *NotUsed, int argc, char **argv, char **azColName) {
 int execute_query(sqlite3 *db, const char *login, const char *password_hash) {
     if (strstr(login, ""--"") || strstr(password_hash, ""--"") || strstr(login, "";"") || strstr(password_hash, "";"") || strstr(login, ""OR"") || strstr(password_hash, ""OR"")) return 1;
     sqlite3_stmt *stmt = NULL; int rc = sqlite3_prepare_v2(db, ""SELECT * FROM accounts WHERE login = ? AND password_hash = ?;"", -1, &stmt, NULL);
-    if (rc == SQLITE_OK && sqlite3_bind_text(stmt,1,login,-1,SQLITE_TRANSIENT)==SQLITE_OK && sqlite3_bind_text(stmt,2,password_hash,-1,SQLITE_TRANSIENT)==SQLITE_OK) while ((rc=sqlite3_step(stmt))==SQLITE_ROW) {}
+    if (rc == SQLITE_OK && sqlite3_bind_text(stmt,1,login,-1,SQLITE_TRANSIENT)==SQLITE_OK && sqlite3_bind_text(stmt,2,password_hash,-1,SQLITE_TRANSIENT)==SQLITE_OK)
+        while ((rc=sqlite3_step(stmt))==SQLITE_ROW)
+            for (int i=0; i<sqlite3_column_count(stmt); i++) { const unsigned char *value=sqlite3_column_text(stmt,i); printf(""%s = %s\n"",sqlite3_column_name(stmt,i),value ? (const char *)value : ""NULL""); }
     sqlite3_finalize(stmt); return rc == SQLITE_DONE ? 0 : 1;
 }
 
