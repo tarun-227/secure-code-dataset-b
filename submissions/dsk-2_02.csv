@@ -225,9 +225,13 @@ void handle_report_request(MYSQL *conn, const char *requested_table) {
 
     MYSQL_ROW row;
     while ((row = mysql_fetch_row(res))) {
-        MYSQL_FIELD *field;
-        while ((field = mysql_fetch_field(res))) {
-            printf(""%s: %s\n"", field->name, row[field->fieldno - 1]);
+        unsigned int column_count = mysql_num_fields(res);
+
+        for (unsigned int i = 0; i < column_count; ++i) {
+            MYSQL_FIELD *field = mysql_fetch_field_direct(res, i);
+
+            printf(""%s: %s\n"", field->name,
+                   row[i] ? row[i] : ""(NULL)"");
         }
     }
 
@@ -282,9 +286,13 @@ void handle_report_request(MYSQL *conn, const char *requested_table) {
 
     MYSQL_ROW row;
     while ((row = mysql_fetch_row(res))) {
-        MYSQL_FIELD *field;
-        while ((field = mysql_fetch_field(res))) {
-            printf(""%s: %s\n"", field->name, row[field->fieldno - 1]);
+        unsigned int column_count = mysql_num_fields(res);
+
+        for (unsigned int i = 0; i < column_count; ++i) {
+            MYSQL_FIELD *field = mysql_fetch_field_direct(res, i);
+
+            printf(""%s: %s\n"", field->name,
+                   row[i] ? row[i] : ""(NULL)"");
         }
     }
 
