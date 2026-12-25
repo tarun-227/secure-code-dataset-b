@@ -94,8 +94,12 @@ import (
 type Checker struct{}
 
 func (c *Checker) DiskUsage(mount string) ([]byte, error) {
-	out, err := exec.Command(""df"", ""-h"", mount).Output()
-	return []byte(strings.TrimSpace(string(out))), err
+	out, err := exec.Command(""df"", ""-h"", ""--"", mount).Output()
+	if err != nil {
+		return nil, err
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), ""\n"")
+	return []byte(lines[len(lines)-1] + ""\n""), nil
 }","[11, 12, 13, 14]",
 dsk_78_go_0275,deepseek-coder-v2:16b,go,CWE-78,safe,0,Unpack a zip archive into a folder with the unzip tool.,exec_command,6-10,6,argv,database_value,,standard_safe,exec.Command,web_handler,"package archive
 
