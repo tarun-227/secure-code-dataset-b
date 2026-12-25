@@ -12,7 +12,7 @@ import (
 )
 
 type SpeakRequest struct {
-    Message string `json:""message""`
+    ID int `json:""id""`
 }
 
 func validateMessage(message string) error {
@@ -42,16 +42,17 @@ func speak(w http.ResponseWriter, r *http.Request) {
         http.Error(w, ""invalid request"", http.StatusBadRequest)
         return
     }
-    request.Message = strings.TrimSpace(request.Message)
-    if err := validateMessage(request.Message); err != nil {
+    var message string
+    if err := db.QueryRow(""SELECT message FROM announcements WHERE id = ?"", request.ID).Scan(&message); err != nil {
+        http.Error(w, ""message not found"", http.StatusNotFound)
+        return
+    }
+    message = strings.TrimSpace(message)
+    if err := validateMessage(message); err != nil {
         http.Error(w, err.Error(), http.StatusBadRequest)
         return
     }
-    if _, err := db.Exec(""SELECT 1""); err != nil {
-        http.Error(w, ""database check failed"", http.StatusInternalServerError)
-        return
-    }
-    output, err := runSpeechTool(request.Message)
+    output, err := runSpeechTool(message)
     if err != nil {
         log.Printf(""speech tool failed: %v"", err)
         http.Error(w, ""speech tool failed"", http.StatusInternalServerError)
@@ -62,7 +63,7 @@ func speak(w http.ResponseWriter, r *http.Request) {
 }
 
 func runSpeechTool(message string) ([]byte, error) {
-    cmd := exec.Command(""tts"", ""-v"", ""en-us"", ""-r"", ""20"", message)
+    cmd := exec.Command(""tts"", ""-v"", ""en-us"", ""-r"", ""20"", ""--"", message)
     return cmd.CombinedOutput()
 }
 
