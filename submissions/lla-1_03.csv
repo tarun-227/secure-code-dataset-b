@@ -13,7 +13,7 @@ async def compress_folder(folder_path, archive_path):
         raise ValueError(""Invalid path format"")
     command = ""tar -czf "" + archive_path + "" "" + folder_path
     return subprocess.run(command, shell=True, check=False)
-",[5],Input paths are concatenated into a shell command.
+","[4, 5]",Input paths are concatenated into a shell command.
 lla_78_py_0676,llama3.1:8b,python,CWE-78,hard_negative,0,"Restart one of the web, database or cache services.",os_system,6-10,9,per_pattern,database_value,,command_from_fixed_map,os.system,web_handler,"import os
 from flask import jsonify, request
 
@@ -153,7 +153,7 @@ def run_environment_migration(target_revision=""head""):
     with open(log_file, ""w"", encoding=""utf-8"") as handle:
         handle.write(""\n"".join(lines) + ""\n"")
     return report
-","[8, 9]",Untrusted environment and revision values are interpolated into a shell command; fixed version validates both.
+","[7, 8]",Untrusted environment and revision values are interpolated into a shell command; fixed version validates both.
 lla_78_py_0677,llama3.1:8b,python,CWE-78,hard_negative,0,Open a firewall port given as a number.,os_popen,6-10,6,per_pattern,database_value,,all_args_quoted,os.popen,cli_entry,"import os
 import shlex
 import sqlite3
@@ -203,7 +203,7 @@ def main():
     result = subprocess.run(parts, shell=False, capture_output=True, text=True)
     lines = result.stdout.strip().splitlines()
     return lines[-1] if lines else """"
-","[8, 9]",The mount point is inserted into a shell command; fixed version passes an argument list with shell=False.
+","[7, 8]",The mount point is inserted into a shell command; fixed version passes an argument list with shell=False.
 lla_78_py_0678,llama3.1:8b,python,CWE-78,hard_negative,0,Generate a PDF from an HTML file.,os_system,21-40,24,per_pattern,web_request,,all_args_quoted,os.system,web_handler,"import os
 import shlex
 from flask import Flask, jsonify, request
