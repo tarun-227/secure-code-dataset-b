@@ -16,7 +16,7 @@ import (
 )
 
 func checkoutRelease(version string) error {
-	cmd := exec.Command(""git"", ""checkout"", version)
+	cmd := exec.Command(""git"", ""checkout"", ""--"", version)
 	return cmd.Run()
 }","[9, 10]",
 lla_78_go_0651,llama3.1:8b,go,CWE-78,hard_negative,0,Look up DNS records for a domain name.,exec_command,21-40,36,per_pattern,web_request,,strict_parser_no_shell,exec.Command,web_handler,"package main
@@ -27,11 +27,14 @@ import (
 	""log""
 	""net/http""
 	""os/exec""
+	""regexp""
 )
 
 type dnsRequest struct {
 	Domain string `json:""domain""`
 }
+
+var domainRe = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$`)
 
 func dnsHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -46,12 +49,12 @@ func dnsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Domain == """" {
+	if !domainRe.MatchString(req.Domain) {
 		http.Error(w, ""Invalid domain"", http.StatusBadRequest)
 		return
 	}
 
-	cmd := exec.Command(""dig"", ""+short"", req.Domain)
+	cmd := exec.Command(""dig"", ""+short"", ""--"", req.Domain)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		http.Error(w, ""Error looking up DNS records"", http.StatusInternalServerError)
@@ -136,7 +139,7 @@ import (
 )
 
 func killProcesses(name string) {
-	cmd := exec.Command(""killall"", name)
+	cmd := exec.Command(""killall"", ""--"", name)
 	cmd.Run()
 }",,,
 lla_78_go_0665,llama3.1:8b,go,CWE-78,normal,1,"Run one of the maintenance jobs: backup, cleanup or reindex.",exec_command_sh,6-10,6,fmt_sprintf,file_content,argv_no_shell,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",helper_called_by_caller,"package main
@@ -173,7 +176,7 @@ func runMaintenanceJob(input string) {
 	fmt.Println(string(out))
 }
 
-func main() { runMaintenanceJob(os.Args[1]) }","[9, 10, 11]",
+func main() { runMaintenanceJob(os.Args[1]) }","[10, 11]",
 lla_78_go_0652,llama3.1:8b,go,CWE-78,hard_negative,0,Run a traceroute to a target address.,exec_command,11-20,16,per_pattern,file_content,,strict_parser_no_shell,exec.Command,cli_entry,"package main
 
 import (
@@ -214,13 +217,10 @@ import (
 
 var file = flag.String(""f"", """", ""key=value configuration file"")
 
-type Config map[string]string
-
-func parse(file string) Config {
-	conf := make(Config)
-	for _, line := range strings.Split(strings.TrimSpace(file), ""\n"") {
-		parts := strings.SplitN(line, ""="", 2)
-		if len(parts) == 2 {
+func parse(content string) map[string]string {
+	conf := make(map[string]string)
+	for _, line := range strings.Split(strings.TrimSpace(content), ""\n"") {
+		if parts := strings.SplitN(line, ""="", 2); len(parts) == 2 {
 			conf[parts[0]] = parts[1]
 		}
 	}
@@ -229,11 +229,9 @@ func parse(file string) Config {
 
 func main() {
 	flag.Parse()
-	if *file == """" {
-		fmt.Fprintln(os.Stderr, ""missing -f argument"")
-		os.Exit(1)
-	}
-	fmt.Println(parse(*file))
+	data, err := os.ReadFile(*file)
+	if err != nil { os.Exit(1) }
+	fmt.Println(parse(string(data)))
 }",,,
 lla_78_go_0666,llama3.1:8b,go,CWE-78,normal,1,Run a linter on a source file.,exec_command_sh,41-100,47,strings_join,network_message,end_of_options,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",callback_or_async,"package main
 
@@ -266,7 +264,7 @@ func runLinter(message Message) error {
 		""lint"",
 		""--config=/path/to/config"",
 		""--stdin"",
-		""-"",
+		message.Source,
 	}, "" "")
 
 	cmd := exec.Command(""sh"", ""-c"", shCommand)
@@ -358,7 +356,7 @@ func main() {
 		log.Println(err)
 		return
 	}
-}","[29, 35]",
+}","[28, 35]",
 lla_78_go_0653,llama3.1:8b,go,CWE-78,hard_negative,0,Generate a PDF from an HTML file.,exec_command,11-20,17,per_pattern,environment,,end_of_options_marker,exec.Command,plain_function,"package main
 
 import (
@@ -427,11 +425,12 @@ import (
 func handler(w http.ResponseWriter, r *http.Request) {
 	var form map[string]string
 	json.NewDecoder(r.Body).Decode(&form)
-	if !regexp.MustCompile(`^[a-zA-Z0-9._-]+$`).MatchString(form[""input""]) {
-		http.Error(w, ""invalid input"", http.StatusBadRequest)
-		return
+	valid := regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
+	if !valid.MatchString(form[""input""]) || (form[""path""] != """" && !valid.MatchString(form[""path""])) {
+		http.Error(w, ""invalid input"", http.StatusBadRequest); return
 	}
-	out, err := exec.Command(""tar"", ""-czf"", ""output.tar.gz"", form[""input""]).CombinedOutput()
+	out, err := exec.Command(""tar"", ""-czf"", ""output.tar.gz"", ""--"", form[""input""]).CombinedOutput()
+	if err == nil && form[""path""] != """" { out, err = exec.Command(""cp"", ""-r"", ""--"", form[""path""], ""."").CombinedOutput() }
 	if err != nil {
 		http.Error(w, string(out), http.StatusInternalServerError)
 		return
@@ -442,4 +441,4 @@ func handler(w http.ResponseWriter, r *http.Request) {
 func main() {
 	http.HandleFunc(""/"", handler)
 	log.Fatal(http.ListenAndServe("":8080"", nil))
-}","[13, 17]",
+}","[13, 15, 17]",
