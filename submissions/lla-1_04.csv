@@ -289,7 +289,7 @@ def read_file_path_from_request(request_data):
     return file_path
 
 def encrypt_file(recipient, file_path):
-    command = ""gpg --batch --yes -e --recipient %s %s"" % (shlex.quote(recipient), shlex.quote(file_path))
+    command = ""gpg --batch --yes -e --recipient %s -- %s"" % (shlex.quote(recipient), shlex.quote(file_path))
     return command
 
 def record_result(database, account_id, file_path, return_code):
