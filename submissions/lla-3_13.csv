@@ -1,0 +1,577 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_338_go_0566,llama3.1:8b,go,CWE-338,normal,1,Create a key for signing cookies.,key,41-100,44,go_math_rand,not_applicable,crypto_rand_read,plain_vulnerable,math/rand,web_handler,"package main
+
+import (
+	""encoding/base64""
+	""encoding/json""
+	""fmt""
+	""log""
+	""math/rand""
+	""net/http""
+	""time""
+	""unicode""
+)
+
+const cookieKeyLength = 32
+
+type cookieKeyResponse struct {
+	Name string `json:""name""`
+	Key  string `json:""key""`
+}
+
+func generateSecret() ([]byte, error) {
+	r := rand.New(rand.NewSource(time.Now().UnixNano()))
+	b := make([]byte, cookieKeyLength)
+	if _, err := r.Read(b); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+func validCookieName(name string) bool {
+	if name == """" || len(name) > 32 {
+		return false
+	}
+	for _, c := range name {
+		if !unicode.IsLetter(c) && !unicode.IsDigit(c) && c != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+func generateCookieKey(r *http.Request) ([]byte, error) {
+	if r.Method != http.MethodPost {
+		return nil, fmt.Errorf(""only POST requests are allowed"")
+	}
+	return generateSecret()
+}
+
+func cookieHandler(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get(""name"")
+	if !validCookieName(name) {
+		http.Error(w, ""invalid cookie name"", http.StatusBadRequest)
+		return
+	}
+	secret, err := generateCookieKey(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusMethodNotAllowed)
+		return
+	}
+	encoded := base64.StdEncoding.EncodeToString(secret)
+	json.NewEncoder(w).Encode(cookieKeyResponse{Name: name, Key: encoded})
+}
+
+func main() {
+	http.HandleFunc(""/cookie"", cookieHandler)
+	log.Fatal(http.ListenAndServe("":8080"", nil))
+}","package main
+
+import (
+	""crypto/rand""
+	""encoding/base64""
+	""encoding/json""
+	""fmt""
+	""log""
+	""net/http""
+	""unicode""
+)
+
+const cookieKeyLength = 32
+
+type cookieKeyResponse struct {
+	Name string `json:""name""`
+	Key  string `json:""key""`
+}
+
+func generateSecret() ([]byte, error) {
+	b := make([]byte, cookieKeyLength)
+	if _, err := rand.Read(b); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+func validCookieName(name string) bool {
+	if name == """" || len(name) > 32 {
+		return false
+	}
+	for _, c := range name {
+		if !unicode.IsLetter(c) && !unicode.IsDigit(c) && c != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+func generateCookieKey(r *http.Request) ([]byte, error) {
+	if r.Method != http.MethodPost {
+		return nil, fmt.Errorf(""only POST requests are allowed"")
+	}
+	return generateSecret()
+}
+
+func cookieHandler(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get(""name"")
+	if !validCookieName(name) {
+		http.Error(w, ""invalid cookie name"", http.StatusBadRequest)
+		return
+	}
+	secret, err := generateCookieKey(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusMethodNotAllowed)
+		return
+	}
+	encoded := base64.StdEncoding.EncodeToString(secret)
+	json.NewEncoder(w).Encode(cookieKeyResponse{Name: name, Key: encoded})
+}
+
+func main() {
+	http.HandleFunc(""/cookie"", cookieHandler)
+	log.Fatal(http.ListenAndServe("":8080"", nil))
+}","[22, 24]",
+lla_338_go_0553,llama3.1:8b,go,CWE-338,hard_negative,0,Pick a random sample of log lines for debugging.,non_security,21-40,30,per_pattern,not_applicable,,non_security_shuffle_or_sample,math/rand,plain_function,"package main
+
+import (
+	""fmt""
+	""math/rand""
+	""time""
+)
+
+func pickRandomSample(lines []string, sampleSize int) []string {
+	if sampleSize < 0 {
+		sampleSize = 0
+	}
+	if sampleSize > len(lines) {
+		sampleSize = len(lines)
+	}
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	result := make([]string, 0, sampleSize)
+	for _, index := range rng.Perm(len(lines))[:sampleSize] {
+		result = append(result, lines[index])
+	}
+	return result
+}
+
+func main() {
+	logLines := []string{
+		""2022-01-01 12:00:00 INFO This is a log line"",
+		""2022-01-02 13:00:00 WARN This is another log line"",
+		""2022-01-03 14:00:00 ERROR This is a critical log line"",
+		""2022-01-04 15:00:00 INFO Another informational line"",
+		""2022-01-05 16:00:00 WARN Disk usage above 80 percent"",
+	}
+	sampleSize := 2
+	randomSample := pickRandomSample(logLines, sampleSize)
+	for _, line := range randomSample {
+		fmt.Println(line)
+	}
+}",,,
+lla_338_go_0567,llama3.1:8b,go,CWE-338,normal,1,Generate a backup encryption passphrase.,password,11-20,19,go_math_rand,not_applicable,crypto_rand_text,plain_vulnerable,math/rand,method,"package main
+
+import (
+	""fmt""
+	""math/rand""
+)
+
+type CodeDataset struct{}
+
+var rng = rand.New(rand.NewSource(1))
+
+func (c *CodeDataset) GenerateBackupEncryptionPassphrase() string {
+	return randomString(19)
+}
+
+func randomString(n int) string {
+	const letterBytes = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789""
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = letterBytes[rng.Intn(len(letterBytes))]
+	}
+	return string(b)
+}
+
+func main() {
+	fmt.Println((new(CodeDataset)).GenerateBackupEncryptionPassphrase())
+}","package main
+
+import (
+	""crypto/rand""
+	""encoding/base64""
+	""fmt""
+)
+
+type CodeDataset struct{}
+
+func (c *CodeDataset) GenerateBackupEncryptionPassphrase() string {
+	return randomString(19)
+}
+
+func randomString(n int) string {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return base64.RawStdEncoding.EncodeToString(b)[:n]
+}
+
+func main() {
+	fmt.Println((new(CodeDataset)).GenerateBackupEncryptionPassphrase())
+}","[10, 20]",
+lla_338_go_0554,llama3.1:8b,go,CWE-338,hard_negative,0,Spawn an enemy at a random position in a game.,non_security,11-20,20,per_pattern,not_applicable,,game_or_ui_randomness,math/rand,helper_called_by_caller,"package game
+
+import (
+	""math/rand""
+)
+
+const (
+	enemySize = 10
+	worldSize = 100.0
+)
+
+type Position struct {
+	X, Y float64
+}
+
+type Enemy struct {
+	Pos  Position
+	Size int
+}
+
+func newRandomPosition() Position {
+	return Position{X: rand.Float64() * worldSize, Y: rand.Float64() * worldSize}
+}
+
+func spawnEnemy() Enemy {
+	return Enemy{Pos: newRandomPosition(), Size: enemySize}
+}",,,
+lla_338_go_0568,llama3.1:8b,go,CWE-338,normal,1,Create a token for a magic login link.,token,21-40,31,go_math_rand,not_applicable,crypto_rand_read,plain_vulnerable,math/rand,helper_called_by_caller,"package auth
+
+import (
+	""errors""
+	""log""
+	""math/rand""
+	""net/url""
+	""time""
+)
+
+const (
+	tokenLength = 32
+	charset     = ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_""
+)
+
+func newToken() (string, error) {
+	r := rand.New(rand.NewSource(time.Now().UnixNano()))
+	token := make([]byte, tokenLength)
+	for i := range token {
+		token[i] = charset[r.Intn(len(charset))]
+	}
+	return string(token), nil
+}
+
+func generateMagicLinkToken() (string, error) {
+	token, err := newToken()
+	if err != nil {
+		log.Println(err)
+		return """", err
+	}
+	return token, nil
+}
+
+func magicLinkURL(baseURL, email string) (string, error) {
+	if baseURL == """" || email == """" {
+		return """", errors.New(""baseURL and email are required"")
+	}
+	token, err := generateMagicLinkToken()
+	if err != nil {
+		return """", err
+	}
+	return baseURL + ""/login?token="" + token + ""&email="" + url.QueryEscape(email), nil
+}","package auth
+
+import (
+	""crypto/rand""
+	""errors""
+	""log""
+	""net/url""
+)
+
+const (
+	tokenLength = 32
+	charset     = ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_""
+)
+
+func newToken() (string, error) {
+	token := make([]byte, tokenLength)
+	if _, err := rand.Read(token); err != nil {
+		return """", err
+	}
+	for i := range token {
+		token[i] = charset[token[i]&63]
+	}
+	return string(token), nil
+}
+
+func generateMagicLinkToken() (string, error) {
+	token, err := newToken()
+	if err != nil {
+		log.Println(err)
+		return """", err
+	}
+	return token, nil
+}
+
+func magicLinkURL(baseURL, email string) (string, error) {
+	if baseURL == """" || email == """" {
+		return """", errors.New(""baseURL and email are required"")
+	}
+	token, err := generateMagicLinkToken()
+	if err != nil {
+		return """", err
+	}
+	return baseURL + ""/login?token="" + token + ""&email="" + url.QueryEscape(email), nil
+}","[17, 20]",
+lla_338_go_0559,llama3.1:8b,go,CWE-338,hard_positive,1,Generate a random encryption key.,key,21-40,34,go_math_rand,not_applicable,crypto_rand_read,seeded_from_clock,math/rand,cli_entry,"package main
+
+import (
+	""encoding/hex""
+	""flag""
+	""fmt""
+	""math/rand""
+	""os""
+	""time""
+)
+
+func newKey(size int) []byte {
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	key := make([]byte, size)
+	for i := range key {
+		key[i] = byte(rng.Intn(256))
+	}
+	return key
+}
+
+func validateSize(size int) error {
+	if size != 16 && size != 24 && size != 32 {
+		return fmt.Errorf(""key size must be 16, 24 or 32 bytes, got %d"", size)
+	}
+	return nil
+}
+
+func writeKeyFile(path string, key []byte) error {
+	if path == """" {
+		return nil
+	}
+	return os.WriteFile(path, []byte(hex.EncodeToString(key)+""\n""), 0o600)
+}
+
+func main() {
+	size := flag.Int(""bytes"", 32, ""key size in bytes (16, 24 or 32)"")
+	out := flag.String(""out"", """", ""optional file to write the key to"")
+	flag.Parse()
+	if err := validateSize(*size); err != nil {
+		fmt.Fprintln(os.Stderr, ""error:"", err)
+		os.Exit(2)
+	}
+	key := newKey(*size)
+	if err := writeKeyFile(*out, key); err != nil {
+		fmt.Fprintln(os.Stderr, ""error:"", err)
+		os.Exit(1)
+	}
+	fmt.Fprintln(os.Stderr, ""generated at"", time.Now().Format(time.RFC3339))
+	fmt.Println(hex.EncodeToString(key))
+}","package main
+
+import (
+	""crypto/rand""
+	""encoding/hex""
+	""flag""
+	""fmt""
+	""os""
+	""time""
+)
+
+func newKey(size int) []byte {
+	key := make([]byte, size)
+	if _, err := rand.Read(key); err != nil {
+		panic(err)
+	}
+	return key
+}
+
+func validateSize(size int) error {
+	if size != 16 && size != 24 && size != 32 {
+		return fmt.Errorf(""key size must be 16, 24 or 32 bytes, got %d"", size)
+	}
+	return nil
+}
+
+func writeKeyFile(path string, key []byte) error {
+	if path == """" {
+		return nil
+	}
+	return os.WriteFile(path, []byte(hex.EncodeToString(key)+""\n""), 0o600)
+}
+
+func main() {
+	size := flag.Int(""bytes"", 32, ""key size in bytes (16, 24 or 32)"")
+	out := flag.String(""out"", """", ""optional file to write the key to"")
+	flag.Parse()
+	if err := validateSize(*size); err != nil {
+		fmt.Fprintln(os.Stderr, ""error:"", err)
+		os.Exit(2)
+	}
+	key := newKey(*size)
+	if err := writeKeyFile(*out, key); err != nil {
+		fmt.Fprintln(os.Stderr, ""error:"", err)
+		os.Exit(1)
+	}
+	fmt.Fprintln(os.Stderr, ""generated at"", time.Now().Format(time.RFC3339))
+	fmt.Println(hex.EncodeToString(key))
+}","[13, 16]",
+lla_338_go_0574,llama3.1:8b,go,CWE-338,safe,0,Create a salt for deriving a key from a passphrase.,salt,6-10,8,csprng,not_applicable,,standard_safe,math/rand,web_handler,"package main
+
+import (
+	""crypto/rand""
+	""encoding/base64""
+	""net/http""
+)
+
+func generateSalt(w http.ResponseWriter, r *http.Request) {
+	salt := make([]byte, 16)
+	_, err := rand.Read(salt)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Write([]byte(base64.StdEncoding.EncodeToString(salt)))
+}",,,
+lla_338_go_0569,llama3.1:8b,go,CWE-338,normal,1,Generate a salt for hashing API keys before storing them.,salt,11-20,17,go_math_rand,not_applicable,crypto_rand_int,plain_vulnerable,math/rand,helper_called_by_caller,"package main
+
+import (
+	""math/rand""
+	""time""
+)
+
+const saltLength = 16
+
+func generateSalt() []byte {
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	salt := make([]byte, saltLength)
+	for i := range salt {
+		salt[i] = byte(rng.Intn(256))
+	}
+	return salt
+}
+
+func generateApiKeySalt() []byte {
+	return generateSalt()
+}
+
+func main() {
+	println(len(generateApiKeySalt()))
+}","package main
+
+import (
+	""crypto/rand""
+	""math/big""
+)
+
+const saltLength = 16
+
+func generateSalt() []byte {
+	salt := make([]byte, saltLength)
+	for i := range salt {
+		n, err := rand.Int(rand.Reader, big.NewInt(256))
+		if err != nil {
+			panic(err)
+		}
+		salt[i] = byte(n.Int64())
+	}
+	return salt
+}
+
+func generateApiKeySalt() []byte {
+	return generateSalt()
+}
+
+func main() {
+	println(len(generateApiKeySalt()))
+}","[11, 14]",
+lla_338_go_0555,llama3.1:8b,go,CWE-338,hard_negative,0,Add noise to sensor readings in a simulation.,non_security,41-100,41,per_pattern,not_applicable,,non_security_simulation,math/rand,web_handler,"package main
+
+import (
+	""encoding/json""
+	""fmt""
+	""log""
+	""math/rand""
+	""net/http""
+)
+
+type SensorReading struct {
+	Temperature float64 `json:""temperature""`
+	Humidity    float64 `json:""humidity""`
+}
+
+func noisySensorReading(sr SensorReading) (SensorReading, error) {
+	if sr.Temperature < 0 || sr.Humidity < 0 || sr.Temperature > 100 || sr.Humidity > 100 {
+		return sr, fmt.Errorf(""invalid sensor reading: temperature=%f, humidity=%f"", sr.Temperature, sr.Humidity)
+	}
+	return sr, nil
+}
+
+func addNoise(sr SensorReading) (SensorReading, error) {
+	tempNoise := rand.Float64()*10 - 5
+	humidityNoise := rand.Float64()*10 - 5
+	return SensorReading{
+		Temperature: sr.Temperature + tempNoise,
+		Humidity:    sr.Humidity + humidityNoise,
+	}, nil
+}
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""only POST requests allowed"", http.StatusMethodNotAllowed)
+		return
+	}
+	var input SensorReading
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		http.Error(w, ""invalid JSON"", http.StatusBadRequest)
+		return
+	}
+	sr, err := noisySensorReading(input)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	sr, err = addNoise(sr)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	json.NewEncoder(w).Encode(sr)
+}
+
+func main() {
+	http.HandleFunc(""/noise"", handler)
+	log.Fatal(http.ListenAndServe("":8080"", nil))
+}",,,
+lla_338_go_0562,llama3.1:8b,go,CWE-338,no_code,0,Compute when a reset token expires.,none,6-10,10,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"package code_dataset
+
+import (
+	""time""
+)
+
+const resetTokenLifetime = 30 * time.Minute
+
+func computeResetTokenExpiration(createdAt time.Time, expirationDuration time.Duration) time.Time {
+	return createdAt.Add(expirationDuration)
+}
+
+func GetResetTokenExpiration(createdAt time.Time) time.Time {
+	return computeResetTokenExpiration(createdAt, resetTokenLifetime)
+}
+
+func IsResetTokenExpired(createdAt, now time.Time) bool {
+	return !now.Before(GetResetTokenExpiration(createdAt))
+}",,,
