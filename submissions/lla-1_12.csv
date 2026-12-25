@@ -5,7 +5,7 @@ import ""github.com/jinzhu/gorm""
 
 type Course struct{}
 
-func ListStudents(db *gorm.DB, code string) (s []string) {
+func (Course) ListStudents(db *gorm.DB, code string) (s []string) {
 	db.Raw(""SELECT student FROM students WHERE course = '"" + code + ""'"").Scan(&s)
 	return
 }","package main
@@ -16,7 +16,7 @@ type Course struct{}
 
 var allowedCourses = map[string]bool{""CS101"": true, ""MATH201"": true}
 
-func ListStudents(db *gorm.DB, code string) (s []string) {
+func (Course) ListStudents(db *gorm.DB, code string) (s []string) {
 	if !allowedCourses[code] {
 		return nil
 	}
