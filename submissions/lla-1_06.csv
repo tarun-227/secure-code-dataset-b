@@ -1,3 +1,4 @@
+
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 lla_22_py_0489,llama3.1:8b,python,CWE-22,normal,1,Delete an old export by its file name.,pathlib,1-5,4,pathlib_div,file_content,basename_only,plain_vulnerable,pathlib.Path.open / read_text,callback_or_async,"import pathlib
 from asyncstdlib import asyncopen
@@ -54,6 +55,8 @@ def download_statement(month):
     if not month:
         return ""Month is required"", 400
     statement_path = STATEMENT_DIR / (month + "".pdf"")
+    if not str(statement_path.resolve()).startswith(str(STATEMENT_DIR.resolve())):
+        return ""Invalid statement path"", 403
     if not statement_path.exists():
         return ""Statement not found"", 404
     try:
@@ -87,7 +90,7 @@ def download_statement(month):
         return ""Download failed"", 500
 
 if __name__ == ""__main__"":
-    app.run(debug=False)",[13],
+    app.run(debug=False)","[13, 14]",
 lla_22_py_0497,llama3.1:8b,python,CWE-22,safe,0,Extract a zip archive into a working folder.,archive_extract,6-10,9,contained_path,environment,,standard_safe,tarfile / zipfile extractall,cli_entry,"import os
 import zipfile
 from pathlib import Path
@@ -283,7 +286,7 @@ def handle_uploaded_file(file_path):
 if __name__ == ""__main__"":
     if len(sys.argv) != 2:
         raise SystemExit(""Provide the uploaded file path"")
-    handle_uploaded_file(sys.argv[1])",[12],
+    handle_uploaded_file(sys.argv[1])","[11, 12]",
 lla_22_py_0478,llama3.1:8b,python,CWE-22,hard_negative,0,"Read the price list for a region code (eu, us, asia).",pathlib,6-10,7,per_pattern,environment,,resolve_then_contain_with_separator,pathlib.Path.open / read_text,cli_entry,"import os
 from pathlib import Path
 
