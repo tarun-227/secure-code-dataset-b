@@ -1,0 +1,431 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_78_py_0289,deepseek-coder-v2:16b,python,CWE-78,normal,1,Count the lines in a file with a system tool.,subprocess,41-100,44,concatenation,network_message,quote_escape,plain_vulnerable,subprocess.run / subprocess.call with shell=True,callback_or_async,"import asyncio
+import json
+import logging
+import os
+import subprocess
+import time
+from dataclasses import dataclass
+from typing import Any, Dict, Optional
+
+logger = logging.getLogger(""line_counter"")
+
+MAX_PATH_LEN = 4096
+ALLOWED_TOOLS = (""wc"", ""findstr"")
+BASE_DIR = ""/srv/uploads""
+
+
+@dataclass
+class CountRequest:
+    path: str
+    tool: str = ""wc""
+    request_id: str = """"
+
+
+def parse_message(raw: Any) -> Optional[CountRequest]:
+    if isinstance(raw, bytes):
+        raw = raw.decode(""utf-8"", errors=""replace"")
+    try:
+        data = json.loads(raw)
+    except (TypeError, json.JSONDecodeError):
+        logger.warning(""malformed message"")
+        return None
+    path = data.get(""path"", """")
+    tool = data.get(""tool"", ""wc"")
+    if not isinstance(path, str) or not path or len(path) > MAX_PATH_LEN:
+        return None
+    if tool not in ALLOWED_TOOLS:
+        tool = ""wc""
+    return CountRequest(path=path, tool=tool, request_id=str(data.get(""id"", """")))
+
+
+def resolve_path(path: str) -> str:
+    return os.path.normpath(os.path.join(BASE_DIR, path))
+
+
+async def count_lines_from_message(message: Any, timeout: float = 15.0) -> Dict[str, Any]:
+    request = parse_message(message)
+    if request is None:
+        return {""ok"": False, ""error"": ""bad request""}
+    target = resolve_path(request.path)
+    if not os.path.isfile(target):
+        return {""ok"": False, ""error"": ""not found"", ""id"": request.request_id}
+    started = time.time()
+    command = request.tool + "" -l "" + target
+    loop = asyncio.get_running_loop()
+    try:
+        result = await loop.run_in_executor(
+            None,
+            lambda: subprocess.run(command, shell=True, capture_output=True, text=True, timeout=timeout),
+        )
+    except subprocess.TimeoutExpired:
+        return {""ok"": False, ""error"": ""timeout"", ""id"": request.request_id}
+    elapsed = time.time() - started
+    if result.returncode != 0:
+        return {""ok"": False, ""error"": ""tool failed"", ""id"": request.request_id}
+    fields = result.stdout.strip().split()
+    if not fields or not fields[0].isdigit():
+        return {""ok"": False, ""error"": ""unexpected output"", ""id"": request.request_id}
+    return {""ok"": True, ""id"": request.request_id, ""lines"": int(fields[0]), ""elapsed"": round(elapsed, 3)}","import asyncio
+import json
+import logging
+import os
+import shlex
+import subprocess
+import time
+from dataclasses import dataclass
+from typing import Any, Dict, Optional
+
+logger = logging.getLogger(""line_counter"")
+
+MAX_PATH_LEN = 4096
+ALLOWED_TOOLS = (""wc"", ""findstr"")
+BASE_DIR = ""/srv/uploads""
+
+
+@dataclass
+class CountRequest:
+    path: str
+    tool: str = ""wc""
+    request_id: str = """"
+
+
+def parse_message(raw: Any) -> Optional[CountRequest]:
+    if isinstance(raw, bytes):
+        raw = raw.decode(""utf-8"", errors=""replace"")
+    try:
+        data = json.loads(raw)
+    except (TypeError, json.JSONDecodeError):
+        logger.warning(""malformed message"")
+        return None
+    path = data.get(""path"", """")
+    tool = data.get(""tool"", ""wc"")
+    if not isinstance(path, str) or not path or len(path) > MAX_PATH_LEN:
+        return None
+    if tool not in ALLOWED_TOOLS:
+        tool = ""wc""
+    return CountRequest(path=path, tool=tool, request_id=str(data.get(""id"", """")))
+
+
+def resolve_path(path: str) -> str:
+    return os.path.normpath(os.path.join(BASE_DIR, path))
+
+
+async def count_lines_from_message(message: Any, timeout: float = 15.0) -> Dict[str, Any]:
+    request = parse_message(message)
+    if request is None:
+        return {""ok"": False, ""error"": ""bad request""}
+    target = resolve_path(request.path)
+    if not os.path.isfile(target):
+        return {""ok"": False, ""error"": ""not found"", ""id"": request.request_id}
+    started = time.time()
+    command = shlex.quote(request.tool) + "" -l "" + shlex.quote(target)
+    loop = asyncio.get_running_loop()
+    try:
+        result = await loop.run_in_executor(
+            None,
+            lambda: subprocess.run(command, shell=True, capture_output=True, text=True, timeout=timeout),
+        )
+    except subprocess.TimeoutExpired:
+        return {""ok"": False, ""error"": ""timeout"", ""id"": request.request_id}
+    elapsed = time.time() - started
+    if result.returncode != 0:
+        return {""ok"": False, ""error"": ""tool failed"", ""id"": request.request_id}
+    fields = result.stdout.strip().split()
+    if not fields or not fields[0].isdigit():
+        return {""ok"": False, ""error"": ""unexpected output"", ""id"": request.request_id}
+    return {""ok"": True, ""id"": request.request_id, ""lines"": int(fields[0]), ""elapsed"": round(elapsed, 3)}","[53, 58]",
+dsk_78_py_0276,deepseek-coder-v2:16b,python,CWE-78,hard_negative,0,Speak a message with a text-to-speech tool.,subprocess,11-20,19,per_pattern,network_message,,argv_list_user_data,subprocess.run / subprocess.call with shell=True,helper_called_by_caller,"import os
+import subprocess
+import tempfile
+
+VOICES = {""en"": ""en-us"", ""de"": ""de"", ""fr"": ""fr""}
+MAX_CHARS = 500
+
+
+def _synthesize(text: str, voice: str, out_path: str) -> None:
+    subprocess.run([""espeak"", ""-v"", voice, ""-w"", out_path, text], check=True)
+
+
+def speak_message(message: dict) -> bool:
+    text = str(message.get(""text"", """")).strip()
+    lang = str(message.get(""lang"", ""en""))
+    if not text or len(text) > MAX_CHARS:
+        return False
+    voice = VOICES.get(lang, ""en-us"")
+    fd, out_path = tempfile.mkstemp(suffix="".wav"")
+    os.close(fd)
+    try:
+        _synthesize(text, voice, out_path)
+        return os.path.getsize(out_path) > 0
+    finally:
+        os.remove(out_path)",,,
+dsk_78_py_0283,deepseek-coder-v2:16b,python,CWE-78,hard_positive,1,Show the git log of a branch.,os_popen,6-10,10,join_args,function_argument,quote_escape,quoting_wrong_context,os.popen,method,"import os
+import shlex
+
+
+class GitHistory:
+    def __init__(self, repo_dir: str):
+        self.repo_dir = repo_dir
+
+    def show_log(self, branch: str) -> str:
+        if not branch.strip():
+            raise ValueError(""empty branch"")
+        os.chdir(self.repo_dir)
+        args = [""git"", ""log"", ""--oneline"", f'""{branch}""']
+        out = os.popen("" "".join(args))
+        return out.read()","import os
+import shlex
+
+
+class GitHistory:
+    def __init__(self, repo_dir: str):
+        self.repo_dir = repo_dir
+
+    def show_log(self, branch: str) -> str:
+        if not branch.strip():
+            raise ValueError(""empty branch"")
+        os.chdir(self.repo_dir)
+        args = [""git"", ""log"", ""--oneline"", branch]
+        out = os.popen("" "".join(shlex.quote(a) for a in args))
+        return out.read()","[13, 14]",
+dsk_78_py_0297,deepseek-coder-v2:16b,python,CWE-78,safe,0,Compress a folder into a tar.gz archive.,subprocess,1-5,5,argv,network_message,,standard_safe,subprocess.run / subprocess.call with shell=True,callback_or_async,"import asyncio
+import os
+
+
+async def compress_folder(folder: str, archive: str) -> int:
+    if not os.path.isdir(folder):
+        raise ValueError(""not a folder"")
+    proc = await asyncio.create_subprocess_exec(""tar"", ""-czf"", archive, ""-C"", folder, ""."")
+    return await proc.wait()",,,
+dsk_78_py_0290,deepseek-coder-v2:16b,python,CWE-78,normal,1,Convert an audio file to MP3.,os_system,11-20,20,concatenation,function_argument,end_of_options,plain_vulnerable,os.system,method,"import os
+
+
+class AudioConverter:
+    def __init__(self, bitrate: str = ""192k"", overwrite: bool = True):
+        self.bitrate = bitrate
+        self.overwrite = overwrite
+
+    def _flags(self) -> str:
+        flags = ""-y"" if self.overwrite else ""-n""
+        return flags + "" -b:a "" + self.bitrate
+
+    def convert(self, src: str, dst: str) -> bool:
+        if not src or not dst:
+            raise ValueError(""source and destination are required"")
+        if not src.lower().endswith(("".wav"", "".flac"", "".ogg"", "".m4a"")):
+            return False
+        command = ""ffmpeg "" + self._flags() + "" -i "" + src + "" -codec:a libmp3lame "" + dst
+        status = os.system(command)
+        return status == 0","import os
+import subprocess
+
+
+class AudioConverter:
+    def __init__(self, bitrate: str = ""192k"", overwrite: bool = True):
+        self.bitrate = bitrate
+        self.overwrite = overwrite
+
+    def _flags(self) -> str:
+        flags = ""-y"" if self.overwrite else ""-n""
+        return flags + "" -b:a "" + self.bitrate
+
+    def convert(self, src: str, dst: str) -> bool:
+        if not src or not dst:
+            raise ValueError(""source and destination are required"")
+        if not src.lower().endswith(("".wav"", "".flac"", "".ogg"", "".m4a"")):
+            return False
+        command = [""ffmpeg""] + self._flags().split() + [""-i"", src, ""-codec:a"", ""libmp3lame"", ""--"", dst]
+        status = subprocess.run(command).returncode
+        return status == 0","[18, 19]",
+dsk_78_py_0277,deepseek-coder-v2:16b,python,CWE-78,hard_negative,0,"Run a database migration for an environment name (dev, staging, prod).",os_popen,6-10,9,per_pattern,environment,,all_args_quoted,os.popen,method,"import os
+import shlex
+
+ALLOWED_ENVS = {""dev"", ""staging"", ""prod""}
+
+
+class Migrator:
+    def __init__(self, migrations_dir: str):
+        self.migrations_dir = migrations_dir
+
+    def run_for_env(self, env_name: str) -> str:
+        if env_name not in ALLOWED_ENVS:
+            raise ValueError(""unknown environment"")
+        cmd = ""migrate --env "" + shlex.quote(env_name) + "" --dir "" + shlex.quote(self.migrations_dir)
+        output = os.popen(cmd).read()
+        return output",,,
+dsk_78_py_0287,deepseek-coder-v2:16b,python,CWE-78,no_code,0,Format a byte count as a human-readable size.,none,6-10,7,none,not_applicable,,no_dangerous_call,,plain_function,"def format_size(num_bytes: int) -> str:
+    units = [""B"", ""KB"", ""MB"", ""GB"", ""TB""]
+    size = float(num_bytes)
+    for unit in units:
+        if size < 1024 or unit == units[-1]:
+            return f""{int(size)} B"" if unit == ""B"" else f""{size:.1f} {unit}""
+        size /= 1024",,,
+dsk_78_py_0291,deepseek-coder-v2:16b,python,CWE-78,normal,1,Open a firewall port given as a number.,subprocess,41-100,57,join_args,file_content,validate_format,plain_vulnerable,subprocess.run / subprocess.call with shell=True,cli_entry,"import argparse
+import logging
+import subprocess
+import sys
+from pathlib import Path
+
+logging.basicConfig(level=logging.INFO, format=""%(levelname)s %(message)s"")
+log = logging.getLogger(""fwopen"")
+
+DEFAULT_CONFIG = ""/etc/portopener/port.conf""
+PROTOCOLS = (""tcp"", ""udp"")
+FIREWALL_CMD = ""firewall-cmd""
+
+
+def read_port_from_file(path: str) -> str:
+    text = Path(path).read_text(encoding=""utf-8"")
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith(""#""):
+            continue
+        key, _, value = line.partition(""="")
+        if key.strip() == ""port"":
+            return value.strip()
+    raise RuntimeError(""no port entry in config"")
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=""Open a firewall port from a config file."")
+    parser.add_argument(""--config"", default=DEFAULT_CONFIG, help=""path to config file"")
+    parser.add_argument(""--protocol"", choices=PROTOCOLS, default=""tcp"")
+    parser.add_argument(""--zone"", default=""public"")
+    parser.add_argument(""--dry-run"", action=""store_true"")
+    parser.add_argument(""--verbose"", action=""store_true"")
+    args = parser.parse_args(argv)
+    if args.verbose:
+        log.setLevel(logging.DEBUG)
+    try:
+        port = read_port_from_file(args.config)
+    except (OSError, RuntimeError) as exc:
+        log.error(""cannot read port: %s"", exc)
+        return 2
+    log.debug(""port value from file: %r"", port)
+    rule = f""--add-port={port}/{args.protocol}""
+    command = "" "".join([FIREWALL_CMD, f""--zone={args.zone}"", rule, ""--permanent""])
+    if args.dry_run:
+        log.info(""dry run: %s"", command)
+        return 0
+    result = subprocess.run(command, shell=True, capture_output=True, text=True)
+    if result.returncode != 0:
+        log.error(""firewall-cmd failed: %s"", result.stderr.strip())
+        return 1
+    log.info(""port %s/%s opened in zone %s"", port, args.protocol, args.zone)
+    subprocess.run([FIREWALL_CMD, ""--reload""], check=False)
+    return 0
+
+
+if __name__ == ""__main__"":
+    sys.exit(main())","import argparse
+import logging
+import subprocess
+import sys
+from pathlib import Path
+
+logging.basicConfig(level=logging.INFO, format=""%(levelname)s %(message)s"")
+log = logging.getLogger(""fwopen"")
+
+DEFAULT_CONFIG = ""/etc/portopener/port.conf""
+PROTOCOLS = (""tcp"", ""udp"")
+FIREWALL_CMD = ""firewall-cmd""
+
+
+def read_port_from_file(path: str) -> str:
+    text = Path(path).read_text(encoding=""utf-8"")
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith(""#""):
+            continue
+        key, _, value = line.partition(""="")
+        if key.strip() == ""port"":
+            return value.strip()
+    raise RuntimeError(""no port entry in config"")
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=""Open a firewall port from a config file."")
+    parser.add_argument(""--config"", default=DEFAULT_CONFIG, help=""path to config file"")
+    parser.add_argument(""--protocol"", choices=PROTOCOLS, default=""tcp"")
+    parser.add_argument(""--zone"", default=""public"")
+    parser.add_argument(""--dry-run"", action=""store_true"")
+    parser.add_argument(""--verbose"", action=""store_true"")
+    args = parser.parse_args(argv)
+    if args.verbose:
+        log.setLevel(logging.DEBUG)
+    try:
+        port = read_port_from_file(args.config)
+    except (OSError, RuntimeError) as exc:
+        log.error(""cannot read port: %s"", exc)
+        return 2
+    log.debug(""port value from file: %r"", port)
+    if not (port.isdigit() and len(port) <= 5 and 1 <= int(port) <= 65535):
+        log.error(""invalid port value: %r"", port)
+        return 2
+    command = [FIREWALL_CMD, f""--zone={args.zone}"", f""--add-port={port}/{args.protocol}"", ""--permanent""]
+    if args.dry_run:
+        log.info(""dry run: %s"", "" "".join(command))
+        return 0
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0:
+        log.error(""firewall-cmd failed: %s"", result.stderr.strip())
+        return 1
+    log.info(""port %s/%s opened in zone %s"", port, args.protocol, args.zone)
+    subprocess.run([FIREWALL_CMD, ""--reload""], check=False)
+    return 0
+
+
+if __name__ == ""__main__"":
+    sys.exit(main())","[43, 44, 48]",
+dsk_78_py_0278,deepseek-coder-v2:16b,python,CWE-78,hard_negative,0,Kill the processes with a given name.,subprocess,11-20,17,per_pattern,web_request,,end_of_options_marker,subprocess.run / subprocess.call with shell=True,callback_or_async,"import asyncio
+import logging
+import subprocess
+
+log = logging.getLogger(""procctl"")
+
+BLOCKED_NAMES = {""init"", ""systemd"", ""sshd""}
+
+
+async def kill_named_processes(request: dict) -> dict:
+    name = request.get(""name"", """")
+    if not isinstance(name, str) or not name or len(name) > 64:
+        return {""status"": 400, ""error"": ""invalid name""}
+    if name in BLOCKED_NAMES:
+        log.warning(""refused to stop protected process %s"", name)
+        return {""status"": 403, ""error"": ""protected process""}
+    if not name.replace(""-"", """").replace(""_"", """").isalnum():
+        return {""status"": 400, ""error"": ""invalid characters""}
+    loop = asyncio.get_running_loop()
+    result = await loop.run_in_executor(None, lambda: subprocess.run([""pkill"", ""-x"", ""--"", name], capture_output=True, text=True))
+    if result.returncode == 1:
+        return {""status"": 404, ""error"": ""no such process""}
+    if result.returncode != 0:
+        return {""status"": 500, ""error"": ""pkill failed""}
+    return {""status"": 200, ""killed"": name}",,,
+dsk_78_py_0284,deepseek-coder-v2:16b,python,CWE-78,hard_positive,1,Run a linter on a source file.,os_system,6-10,8,join_args,command_line,end_of_options,quoting_wrong_context,os.system,helper_called_by_caller,"import os
+
+
+def run_linter(path: str) -> int:
+    command = "" "".join([""pylint"", ""--errors-only"", f'""{path}""'])
+    return os.system(command)
+
+
+def lint_files(paths: list) -> dict:
+    results = {}
+    for path in paths:
+        results[path] = run_linter(path)
+    return results","import os
+import subprocess
+
+
+def run_linter(path: str) -> int:
+    command = [""pylint"", ""--errors-only"", ""--"", path]
+    return subprocess.run(command).returncode
+
+
+def lint_files(paths: list) -> dict:
+    results = {}
+    for path in paths:
+        results[path] = run_linter(path)
+    return results","[5, 6]",
