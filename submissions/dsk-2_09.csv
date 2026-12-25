@@ -96,38 +96,42 @@ dsk_338_c_0115,deepseek-coder-v2:16b,c,CWE-338,normal,1,Generate a salt for hash
 #include <stdlib.h>
 #include <string.h>
 
-char* generate_salt(int length) {
-    char* salt = (char*)malloc(length + 1);
-    if (salt == NULL) {
-        return NULL;
+void handle_api_key_salt_request(const char *request,
+    char *response, size_t response_size) {
+    if (!request || !response || response_size < 29) return;
+    if (strncmp(request, ""POST /api-key/salt"", 18) != 0) {
+        snprintf(response, response_size, ""400 Bad Request"");
+        return;
     }
-    for (int i = 0; i < length; i++) {
-        int rand_val = rand();
-        salt[i] = (char)(rand_val % 256);
-    }
-    salt[length] = '\0';
-    return salt;
+    char salt[17];
+    for (int i = 0; i < 16; i++)
+        salt[i] = ""0123456789abcdef""[rand() % 16];
+    salt[16] = '\0';
+    snprintf(response, response_size, ""200 OK salt=%s"", salt);
 }","#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
-#include <fcntl.h>
+#include <sys/random.h>
 
-char* generate_salt(int length) {
-    char* salt = (char*)malloc(length + 1);
-    if (salt == NULL) {
-        return NULL;
+void handle_api_key_salt_request(const char *request,
+    char *response, size_t response_size) {
+    if (!request || !response || response_size < 29) return;
+    if (strncmp(request, ""POST /api-key/salt"", 18) != 0) {
+        snprintf(response, response_size, ""400 Bad Request"");
+        return;
     }
-    int fd = open(""/dev/urandom"", O_RDONLY);
-    if (fd == -1) {
-        free(salt);
-        return NULL;
+    char salt[17];
+    for (int i = 0; i < 16; i++) {
+        unsigned char random_byte;
+        if (getrandom(&random_byte, 1, 0) != 1) {
+            snprintf(response, response_size, ""500 Random Error"");
+            return;
+        }
+        salt[i] = ""0123456789abcdef""[random_byte % 16];
     }
-    read(fd, salt, length);
-    close(fd);
-    salt[length] = '\0';
-    return salt;
-}","[11, 12]",
+    salt[16] = '\0';
+    snprintf(response, response_size, ""200 OK salt=%s"", salt);
+}",[14],
 dsk_338_c_0102,deepseek-coder-v2:16b,c,CWE-338,hard_negative,0,Shuffle a playlist.,non_security,6-10,6,per_pattern,not_applicable,,non_security_shuffle_or_sample,rand / srand,helper_called_by_caller,"#include <stdlib.h>
 
 static int rand_index(int limit) {
@@ -276,30 +280,37 @@ void handle_spawn_request(const char *request, int *x, int *y) {
     *y = rand() % 100;
 }",,,
 dsk_338_c_0109,deepseek-coder-v2:16b,c,CWE-338,hard_positive,1,Create an anonymous visitor session id.,session,11-20,19,libc_rand,not_applicable,os_random_api,weak_generator_in_helper,rand / srand,plain_function,"#include <stdlib.h>
-#include <string.h>
 
-char* generate_session_id() {
+static unsigned int weak_random_value(void) {
+    return (unsigned int)rand();
+}
+
+char* generate_session_id(void) {
     char* session_id = (char*)malloc(20 * sizeof(char));
-    if (session_id == NULL) {
-        return NULL;
-    }
+    if (session_id == NULL) return NULL;
     for (int i = 0; i < 19; i++) {
-        session_id[i] = 'A' + (rand() % 26);
+        session_id[i] = 'A' + (weak_random_value() % 26);
     }
     session_id[19] = '\0';
     return session_id;
 }","#include <stdlib.h>
-#include <string.h>
 #include <sys/random.h>
 
-char* generate_session_id() {
+static int secure_random_value(unsigned int *value) {
+    return getrandom(value, sizeof(*value), 0) == sizeof(*value) ? 0 : -1;
+}
+
+char* generate_session_id(void) {
     char* session_id = (char*)malloc(20 * sizeof(char));
-    if (session_id == NULL) {
-        return NULL;
-    }
+    if (session_id == NULL) return NULL;
     for (int i = 0; i < 19; i++) {
-        unsigned char random_byte; if (getrandom(&random_byte, 1, 0) != 1) { free(session_id); return NULL; } session_id[i] = 'A' + (random_byte % 26);
+        unsigned int value;
+        if (secure_random_value(&value) != 0) {
+            free(session_id);
+            return NULL;
+        }
+        session_id[i] = 'A' + (value % 26);
     }
     session_id[19] = '\0';
     return session_id;
-}",[10],
+}",[4],
