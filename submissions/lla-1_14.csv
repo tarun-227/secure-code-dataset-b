@@ -90,13 +90,15 @@ lla_89_go_0760,llama3.1:8b,go,CWE-89,hard_positive,1,Return the recipes that con
 
 import (
 	""fmt""
+	""strings""
 
 	""github.com/jmoiron/sqlx""
 )
 
 func getRecipes(db *sqlx.DB, ingredient string) ([]string, error) {
 	var out []string
-	query := fmt.Sprintf(""SELECT name FROM recipes WHERE ingredients LIKE '%%%s%%'"", ingredient)
+	escaped := strings.ReplaceAll(ingredient, ""'"", ""\\'"")
+	query := fmt.Sprintf(""SELECT name FROM recipes WHERE ingredients LIKE '%%%s%%'"", escaped)
 	rows, err := db.Queryx(query)
 	if err != nil {
 		return nil, err
@@ -118,7 +120,8 @@ import (
 
 func getRecipes(db *sqlx.DB, ingredient string) ([]string, error) {
 	var out []string
-	rows, err := db.Queryx(""SELECT name FROM recipes WHERE ingredients LIKE ?"", ""%""+ingredient+""%"")
+	pattern := ""%"" + ingredient + ""%""
+	rows, err := db.Queryx(""SELECT name FROM recipes WHERE ingredients LIKE ?"", pattern)
 	if err != nil {
 		return nil, err
 	}
@@ -130,8 +133,8 @@ func getRecipes(db *sqlx.DB, ingredient string) ([]string, error) {
 		}
 		out = append(out, name)
 	}
-	return out, rows.Err()
-}","11,12",Parameterised LIKE query; validator warning is a heuristic false positive.
+	return out, nil
+}","12,13,14",
 lla_89_go_0775,llama3.1:8b,go,CWE-89,safe,0,Return a user's permissions for a resource name.,sqlx,6-10,6,parameterised,command_line,,standard_safe,db.Select / db.Get / db.Queryx,helper_called_by_caller,"package main
 
 import ""github.com/jmoiron/sqlx""
@@ -231,4 +234,4 @@ func main() {
 	if result.Error != nil {
 		log.Fatal(result.Error)
 	}
-}","22,23",
+}","20,21",
