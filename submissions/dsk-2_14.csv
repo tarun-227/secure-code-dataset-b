@@ -2,42 +2,43 @@ sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,ban
 dsk_22_go_0070,deepseek-coder-v2:16b,go,CWE-22,normal,1,Read a recipe file from a collection folder.,os_readfile,6-10,7,string_concatenation,database_value,safe_join_library,plain_vulnerable,os.ReadFile,cli_entry,"package main
 
 import (
-	""fmt""
-	""os""
+    ""database/sql""
+    ""fmt""
+    ""os""
+    _ ""modernc.org/sqlite""
 )
 
 func main() {
-	input := ""some_database_value"" // Input from the database
-	path := ""./collection/"" + input
-	content, err := os.ReadFile(path)
-	if err != nil {
-		fmt.Println(""Error:"", err)
-		return
-	}
-	fmt.Println(string(content))
+    db, err := sql.Open(""sqlite"", ""recipes.db"")
+    if err != nil { panic(err) }
+    defer db.Close(); var input string
+    if err := db.QueryRow(""SELECT filename FROM recipes WHERE id = ?"", os.Args[1]).Scan(&input); err != nil { panic(err) }
+    path := ""./collection/"" + input
+    content, err := os.ReadFile(path)
+    if err != nil { panic(err) }
+    fmt.Println(string(content))
 }","package main
 
 import (
-	""fmt""
-	""io/fs""
-	""os""
-	""path/filepath""
+    ""database/sql""
+    ""fmt""
+    ""io/fs""
+    ""os""
+    _ ""modernc.org/sqlite""
 )
 
 func main() {
-	input := ""some_database_value""
-	rel, err := filepath.Localize(input)
-	if err != nil {
-		fmt.Println(""Error:"", err)
-		return
-	}
-	content, err := fs.ReadFile(os.DirFS(""./collection""), rel)
-	if err != nil {
-		fmt.Println(""Error:"", err)
-		return
-	}
-	fmt.Println(string(content))
-}",[10],
+    db, err := sql.Open(""sqlite"", ""recipes.db"")
+    if err != nil { panic(err) }
+    defer db.Close(); var input string
+    if err := db.QueryRow(""SELECT filename FROM recipes WHERE id = ?"", os.Args[1]).Scan(&input); err != nil { panic(err) }
+    root, err := os.OpenRoot(""./collection"")
+    if err != nil { panic(err) }
+    defer root.Close()
+    content, err := fs.ReadFile(root, input)
+    if err != nil { panic(err) }
+    fmt.Println(string(content))
+}","[15, 16]",
 dsk_22_go_0060,deepseek-coder-v2:16b,go,CWE-22,hard_positive,1,Read the terms-of-service text for a language code.,os_open,21-40,28,string_concatenation,web_request,id_to_file_map,extension_check_only,os.Open,web_handler,"package main
 
 import (
@@ -143,18 +144,18 @@ func serveLabel(w http.ResponseWriter, r *http.Request) {
 dsk_22_go_0056,deepseek-coder-v2:16b,go,CWE-22,hard_negative,0,Open an attachment by message id and file name.,http_servefile,6-10,6,per_pattern,network_message,,basename_only,http.ServeFile,callback_or_async,"package main
 
 import (
-	""net/http""
-	""path/filepath""
+    ""net/http""
+    ""path/filepath""
 )
 
 func serveFile(w http.ResponseWriter, r *http.Request, msgID, fileName string) {
-	cleanName := filepath.Base(fileName)
-	if cleanName == ""."" || cleanName == "".."" || cleanName == """" {
-		http.Error(w, ""Invalid file name"", http.StatusBadRequest)
-		return
-	}
-	target := filepath.Join(""./attachments"", filepath.Base(msgID), cleanName)
-	http.ServeFile(w, r, target)
+    msgID = filepath.Base(msgID)
+    fileName = filepath.Base(fileName)
+    if msgID == ""."" || msgID == "".."" || fileName == ""."" || fileName == "".."" {
+        http.Error(w, ""Invalid attachment"", http.StatusBadRequest)
+        return
+    }
+    http.ServeFile(w, r, filepath.Join(""./attachments"", msgID, fileName))
 }",,,
 dsk_22_go_0071,deepseek-coder-v2:16b,go,CWE-22,normal,1,Read a theme stylesheet by theme name.,os_readfile,6-10,8,fmt_sprintf,environment,id_to_file_map,plain_vulnerable,os.ReadFile,plain_function,"package main
 
