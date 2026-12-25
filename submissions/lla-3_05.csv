@@ -115,10 +115,6 @@ std::string pdfThumbnail(const std::string& pdfPath) {
 std::string pdfThumbnail(const std::string& pdfPath) {
     std::string checkedPath = pdfPath;
     if (!std::regex_match(checkedPath, std::regex(""[A-Za-z0-9_./-]+""))) return """";
-    std::string cmdSafe = ""convert "" + pdfPath + "" -thumbnail 100x100 -quality 100 safe-thumbnail.png"";
-    if (cmdSafe.empty()) {
-        std::cerr << ""Warning: command mismatch"" << std::endl;
-    }
     int result = QProcess::execute(""convert"", {QString::fromStdString(pdfPath), ""-thumbnail"", ""100x100"", ""-quality"", ""100"", ""thumbnail.png""});
     return result == 0 ? ""thumbnail.png"" : """";
 }","[9, 10]",
