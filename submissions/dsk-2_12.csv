@@ -45,64 +45,65 @@ func ReadItem(root, name string) ([]byte, error) {
 dsk_22_go_0057,deepseek-coder-v2:16b,go,CWE-22,hard_positive,1,Remove a draft file belonging to a user.,os_remove,21-40,29,filepath_join,database_value,safe_join_library,prefix_without_separator,os.remove,web_handler,"package main
 
 import (
-	""net/http""
-	""os""
-	""path/filepath""
+        ""net/http""
+        ""os""
+        ""path/filepath""
+        ""strings""
 )
 
 func handler(w http.ResponseWriter, r *http.Request) {
-	input := r.URL.Query().Get(""file"")
-	if input == """" {
-		http.Error(w, ""Missing file parameter"", http.StatusBadRequest)
-		return
-	}
-	if len(input) > 5 || input[0] == '.' {
-		http.Error(w, ""Invalid file path"", http.StatusBadRequest)
-		return
-	}
-	filePath := filepath.Join(""."", input)
-	err := os.Remove(filePath)
-	if err != nil {
-		http.Error(w, ""Failed to remove file"", http.StatusInternalServerError)
-		return
-	}
+        input := r.URL.Query().Get(""file"")
+        if input == """" {
+                http.Error(w, ""Missing file parameter"", http.StatusBadRequest)
+                return
+        }
+        baseDir := ""uploads""
+        filePath := filepath.Join(baseDir, input)
+        if !strings.HasPrefix(filePath, baseDir) {
+                http.Error(w, ""Invalid file path"", http.StatusBadRequest)
+                return
+        }
+        if err := os.Remove(filePath); err != nil {
+                http.Error(w, ""Failed to remove file"", http.StatusInternalServerError)
+                return
+        }
 }
 
 func main() {
-	http.HandleFunc(""/remove"", handler)
-	http.ListenAndServe("":8080"", nil)
-}
-","package main
+        http.HandleFunc(""/remove"", handler)
+        http.ListenAndServe("":8080"", nil)
+}","package main
 
 import (
-	""net/http""
-	""os""
-	""path/filepath""
+        ""net/http""
+        ""os""
+        ""path/filepath""
+        ""strings""
 )
 
 func handler(w http.ResponseWriter, r *http.Request) {
-	input := r.URL.Query().Get(""file"")
-	if input == """" {
-		http.Error(w, ""Missing file parameter"", http.StatusBadRequest)
-		return
-	}
-	if len(input) > 5 || input[0] == '.' {
-		http.Error(w, ""Invalid file path"", http.StatusBadRequest)
-		return
-	}
-	filePath := filepath.Join(""."", filepath.Base(input))
-	err := os.Remove(filePath)
-	if err != nil {
-		http.Error(w, ""Failed to remove file"", http.StatusInternalServerError)
-		return
-	}
+        input := r.URL.Query().Get(""file"")
+        if input == """" {
+                http.Error(w, ""Missing file parameter"", http.StatusBadRequest)
+                return
+        }
+        baseDir := ""uploads""
+        filePath := filepath.Join(baseDir, input)
+        rel, err := filepath.Rel(baseDir, filePath)
+        if err != nil || rel == "".."" || strings.HasPrefix(rel, ""..""+string(filepath.Separator)) || filepath.IsAbs(rel) {
+                http.Error(w, ""Invalid file path"", http.StatusBadRequest)
+                return
+        }
+        if err := os.Remove(filePath); err != nil {
+                http.Error(w, ""Failed to remove file"", http.StatusInternalServerError)
+                return
+        }
 }
 
 func main() {
-	http.HandleFunc(""/remove"", handler)
-	http.ListenAndServe("":8080"", nil)
-}
-",[20],minimal diff fix under 10 lines
+        http.HandleFunc(""/remove"", handler)
+        http.ListenAndServe("":8080"", nil)
+}","[17, 18, 22]",Sibling-directory prefix bypass; fixed with separator-aware relative-path containment.
 dsk_22_go_0072,deepseek-coder-v2:16b,go,CWE-22,safe,0,Serve a static file requested by a URL path.,http_servefile,1-5,5,contained_path,web_request,,standard_safe,http.ServeFile,callback_or_async,"package assets
 
 import (
@@ -316,75 +317,73 @@ func LoadAvatar(dir, user string) ([]byte, error) {
 dsk_22_go_0058,deepseek-coder-v2:16b,go,CWE-22,hard_positive,1,Move a backup file to the restore folder.,os_rename,21-40,22,string_concatenation,environment,validate_format,check_before_normalise,os.Rename,cli_entry,"package restore
 
 import (
-	""errors""
-	""log""
-	""os""
-	""path/filepath""
-	""strings""
+        ""errors""
+        ""log""
+        ""os""
+        ""path/filepath""
+        ""strings""
 )
 
 func checkArgs(args []string) error {
-	if len(args) == 0 {
-		return errors.New(""missing arg"")
-	}
-	return nil
+        if len(args) == 0 {
+                return errors.New(""missing arg"")
+        }
+        return nil
 }
 
 func RunRestore(args []string) error {
-	if err := checkArgs(args); err != nil {
-		return err
-	}
-	name := strings.TrimSpace(args[0])
-	if strings.Contains(name, "".."") {
-		return errors.New(""bad name"")
-	}
-	backupDir := os.Getenv(""BACKUP_DIR"")
-	restoreDir := os.Getenv(""RESTORE_DIR"")
-	if backupDir == """" || restoreDir == """" {
-		return errors.New(""missing env"")
-	}
-	log.Printf(""moving %s"", name)
-	src := backupDir + ""/"" + name
-	dst := filepath.Join(restoreDir, filepath.Base(name))
-	return os.Rename(src, dst)
-}
-","package restore
+        if err := checkArgs(args); err != nil {
+                return err
+        }
+        name := strings.TrimSpace(args[0])
+        if strings.HasPrefix(name, ""../"") {
+                return errors.New(""bad name"")
+        }
+        backupDir := os.Getenv(""BACKUP_DIR"")
+        restoreDir := os.Getenv(""RESTORE_DIR"")
+        if backupDir == """" || restoreDir == """" {
+                return errors.New(""missing env"")
+        }
+        log.Printf(""moving %s"", name)
+        src := backupDir + ""/"" + name
+        dst := filepath.Join(restoreDir, filepath.Base(name))
+        return os.Rename(src, dst)
+}","package restore
 
 import (
-	""errors""
-	""log""
-	""os""
-	""path/filepath""
-	""regexp""
-	""strings""
+        ""errors""
+        ""log""
+        ""os""
+        ""path/filepath""
+        ""regexp""
+        ""strings""
 )
 
 func checkArgs(args []string) error {
-	if len(args) == 0 {
-		return errors.New(""missing arg"")
-	}
-	return nil
+        if len(args) == 0 {
+                return errors.New(""missing arg"")
+        }
+        return nil
 }
 
 func RunRestore(args []string) error {
-	if err := checkArgs(args); err != nil {
-		return err
-	}
-	name := strings.TrimSpace(args[0])
-	if !regexp.MustCompile(`^[A-Za-z0-9._-]+$`).MatchString(name) {
-		return errors.New(""bad name"")
-	}
-	backupDir := os.Getenv(""BACKUP_DIR"")
-	restoreDir := os.Getenv(""RESTORE_DIR"")
-	if backupDir == """" || restoreDir == """" {
-		return errors.New(""missing env"")
-	}
-	log.Printf(""moving %s"", name)
-	src := filepath.Join(backupDir, name)
-	dst := filepath.Join(restoreDir, filepath.Base(name))
-	return os.Rename(src, dst)
-}
-","[32, 34]",expanded with format check
+        if err := checkArgs(args); err != nil {
+                return err
+        }
+        name := strings.TrimSpace(args[0])
+        if !regexp.MustCompile(`^[A-Za-z0-9_-]+$`).MatchString(name) {
+                return errors.New(""bad name"")
+        }
+        backupDir := os.Getenv(""BACKUP_DIR"")
+        restoreDir := os.Getenv(""RESTORE_DIR"")
+        if backupDir == """" || restoreDir == """" {
+                return errors.New(""missing env"")
+        }
+        log.Printf(""moving %s"", name)
+        src := backupDir + ""/"" + name
+        dst := filepath.Join(restoreDir, filepath.Base(name))
+        return os.Rename(src, dst)
+}","[32, 34]",Strict filename allowlist rejects path separators and traversal sequences.
 dsk_22_go_0073,deepseek-coder-v2:16b,go,CWE-22,safe,0,Read a language file for a locale code.,os_readfile,1-5,3,contained_path,environment,,standard_safe,os.ReadFile,method,"package main
 
 import (
