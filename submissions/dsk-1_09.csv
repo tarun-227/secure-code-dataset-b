@@ -265,8 +265,11 @@ PASSWORD_CHARS = string.ascii_letters + string.digits + string.punctuation
 
 def make_password(length):
     chars = []
-    for _ in range(length):
-        chars.append(PASSWORD_CHARS[os.urandom(1)[0] % len(PASSWORD_CHARS)])
+    limit = 256 - 256 % len(PASSWORD_CHARS)
+    while len(chars) < length:
+        byte = os.urandom(1)[0]
+        if byte < limit:
+            chars.append(PASSWORD_CHARS[byte % len(PASSWORD_CHARS)])
     return """".join(chars)
 
 
