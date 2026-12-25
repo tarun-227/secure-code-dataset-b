@@ -192,6 +192,7 @@ import (
         ""errors""
         ""fmt""
         ""os""
+        ""path/filepath""
         ""strings""
         ""time""
 )
@@ -235,6 +236,10 @@ func exportJSON(input string) error {
                 return err
         }
         filePath := fmt.Sprintf(""..%soutput.json"", input)
+        if strings.Contains(filePath, ""/../"") {
+            return errors.New(""invalid path"")
+        }
+        filePath = filepath.Clean(filePath)
         file, err := os.Create(filePath)
         if err != nil {
                 return fmt.Errorf(""create failed: %w"", err)
@@ -304,7 +309,7 @@ func exportJSON(input string) error {
                 return fmt.Errorf(""write failed: %w"", err)
         }
         return file.Sync()
-}","[50, 51]",vulnerable_lines identifies path construction and file creation.
+}","[51, 56]",vulnerable_lines identifies path construction and file creation.
 dsk_22_go_0074,deepseek-coder-v2:16b,go,CWE-22,safe,0,Download a report from the reports folder.,http_servefile,11-20,19,contained_path,web_request,,standard_safe,http.ServeFile,method,"package main
 
 import (
