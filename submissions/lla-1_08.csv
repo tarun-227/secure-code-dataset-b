@@ -1,3 +1,4 @@
+
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 lla_22_py_0495,llama3.1:8b,python,CWE-22,normal,1,Write a note to a file named after its title.,open,41-100,50,path_join,function_argument,normalize_prefix_check,plain_vulnerable,open,method,"import logging
 import os
@@ -200,48 +201,53 @@ def reset_settings(profile_name):
         return contents
     except OSError as exc:
         logging.error(""Error resetting settings: %s"", exc)
-        return None","[13, 15, 22, 24]",
+        return None","[10, 13, 15, 22, 24]",
 lla_22_py_0500,llama3.1:8b,python,CWE-22,safe,0,Move a backup file to the restore folder.,shutil,21-40,27,contained_path,function_argument,,standard_safe,shutil.copy / shutil.move / shutil.rmtree,callback_or_async,"import os
 import shutil
 import logging
 import argparse
+import pathlib
 
 def move_backup_file(base_folder, backup_file_path):
     try:
-        backup_file_path = os.path.resolve(backup_file_path)
-        if not backup_file_path.startswith(base_folder):
+        base_path = pathlib.Path(base_folder).resolve()
+        source_path = pathlib.Path(backup_file_path).resolve()
+        if not source_path.is_relative_to(base_path):
             raise ValueError(""Path traversal detected"")
 
-        restore_folder = os.path.join(base_folder, ""restore"")
-        os.makedirs(restore_folder, exist_ok=True)
+        restore_folder = base_path / ""restore""
+        restore_folder.mkdir(parents=True, exist_ok=True)
+        restore_folder = restore_folder.resolve()
+        if not restore_folder.is_relative_to(base_path):
+            raise ValueError(""Invalid restore folder"")
 
-        target_path = os.path.join(restore_folder, os.path.basename(backup_file_path))
-        shutil.move(backup_file_path, target_path)
+        target_path = restore_folder / source_path.name
+        if not source_path.is_file():
+            raise FileNotFoundError(""Backup file does not exist"")
 
-        logging.info(f""Backup file '{backup_file_path}' moved to '{target_path}'"")
+        shutil.move(str(source_path), str(target_path))
+        logging.info(""Backup file '%s' moved to '%s'"", source_path, target_path)
 
-    except ValueError as e:
-        logging.error(f""Path traversal detected: {e}"")
-    except shutil.Error as e:
-        logging.error(f""Error moving backup file: {e}"")
-    except Exception as e:
-        logging.error(f""Unexpected error: {e}"")
+    except (ValueError, OSError, shutil.Error) as exc:
+        logging.error(""Could not move backup file: %s"", exc)
+
 
 if __name__ == ""__main__"":
     parser = argparse.ArgumentParser()
     parser.add_argument(""--base_folder"", type=str, required=True)
     parser.add_argument(""--backup_file_path"", type=str, required=True)
     args = parser.parse_args()
-
     move_backup_file(args.base_folder, args.backup_file_path)",,,
 lla_22_py_0482,llama3.1:8b,python,CWE-22,hard_negative,0,Load a user's avatar image.,pathlib,6-10,7,per_pattern,function_argument,,library_confined_access,pathlib.Path.open / read_text,plain_function,"import pathlib
 
-def load_avatar(image_path):
-    image_path = pathlib.Path(image_path)
-    image_path = image_path.with_suffix('')
-    image_path = image_path.parent / 'avatars'
-    image_path = image_path.resolve()
-    return image_path / (image_path.name + image_path.suffix)",,,
+def load_avatar(image_name):
+    avatar_dir = pathlib.Path(__file__).parent / ""avatars""
+    avatar_dir = avatar_dir.resolve()
+    avatar_path = (avatar_dir / pathlib.Path(image_name).name).resolve()
+    if not avatar_path.is_relative_to(avatar_dir):
+        return None
+    with avatar_path.open(""rb"") as image_file:
+        return image_file.read()",,,
 lla_22_py_0496,llama3.1:8b,python,CWE-22,normal,1,Read a markdown page for a wiki path such as guides/setup.,open,41-100,58,f_string,network_message,safe_join_library,plain_vulnerable,open,plain_function,"import logging
 import os
 
