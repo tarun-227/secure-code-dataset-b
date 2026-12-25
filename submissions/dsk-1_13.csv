@@ -33,7 +33,11 @@ import (
 	""strings""
 )
 
-func GetBio(db *sql.DB) (string, error) {
+type ProfileStore struct {
+	db *sql.DB
+}
+
+func (s *ProfileStore) GetBio() (string, error) {
 	username := os.Getenv(""PROFILE_USER"")
 	if username == """" {
 		return """", sql.ErrNoRows
@@ -43,7 +47,7 @@ func GetBio(db *sql.DB) (string, error) {
 	b.WriteString(username)
 	b.WriteString(""'"")
 	var bio string
-	err := db.QueryRow(b.String()).Scan(&bio)
+	err := s.db.QueryRow(b.String()).Scan(&bio)
 	return bio, err
 }","package users
 
@@ -52,15 +56,19 @@ import (
 	""os""
 )
 
-func GetBio(db *sql.DB) (string, error) {
+type ProfileStore struct {
+	db *sql.DB
+}
+
+func (s *ProfileStore) GetBio() (string, error) {
 	username := os.Getenv(""PROFILE_USER"")
 	if username == """" {
 		return """", sql.ErrNoRows
 	}
 	var bio string
-	err := db.QueryRow(""SELECT bio FROM profiles WHERE username = ?"", username).Scan(&bio)
+	err := s.db.QueryRow(""SELECT bio FROM profiles WHERE username = ?"", username).Scan(&bio)
 	return bio, err
-}","[14, 15, 16, 17, 19]",
+}","[18, 19, 20, 21, 23]",
 dsk_89_go_0354,deepseek-coder-v2:16b,go,CWE-89,hard_negative,0,Return the top N scores of a game.,database_sql,6-10,7,per_pattern,database_value,,integer_forced,db.Query / db.Exec,web_handler,"package scores
 
 import (
