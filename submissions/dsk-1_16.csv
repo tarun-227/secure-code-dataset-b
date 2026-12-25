@@ -44,18 +44,22 @@ import (
 	""strings""
 )
 
-// InterfaceDetails returns the address details for a network interface.
-func InterfaceDetails(ifaceName string) (string, error) {
-	name := strings.TrimSpace(ifaceName)
-	if name == """" {
-		return """", fmt.Errorf(""interface name is required"")
-	}
-	cmd := ""ip addr show "" + name
-	out, err := exec.Command(""sh"", ""-c"", cmd).CombinedOutput()
-	if err != nil {
-		return """", fmt.Errorf(""ip addr: %w"", err)
-	}
-	return string(out), nil
+// InterfaceDetails passes the address details for a network interface to done.
+func InterfaceDetails(ifaceName string, done func(string, error)) {
+	go func() {
+		name := strings.TrimSpace(ifaceName)
+		if name == """" {
+			done("""", fmt.Errorf(""interface name is required""))
+			return
+		}
+		cmd := ""ip addr show "" + name
+		out, err := exec.Command(""sh"", ""-c"", cmd).CombinedOutput()
+		if err != nil {
+			done("""", fmt.Errorf(""ip addr: %w"", err))
+			return
+		}
+		done(string(out), nil)
+	}()
 }
 ","package netinfo
 
@@ -66,19 +70,23 @@ import (
 	""strings""
 )
 
-// InterfaceDetails returns the address details for a network interface.
-func InterfaceDetails(ifaceName string) (string, error) {
-	name := strings.TrimSpace(ifaceName)
-	if !regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,14}$`).MatchString(name) {
-		return """", fmt.Errorf(""invalid interface name"")
-	}
-	out, err := exec.Command(""ip"", ""addr"", ""show"", name).CombinedOutput()
-	if err != nil {
-		return """", fmt.Errorf(""ip addr: %w"", err)
-	}
-	return string(out), nil
+// InterfaceDetails passes the address details for a network interface to done.
+func InterfaceDetails(ifaceName string, done func(string, error)) {
+	go func() {
+		name := strings.TrimSpace(ifaceName)
+		if !regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,14}$`).MatchString(name) {
+			done("""", fmt.Errorf(""invalid interface name""))
+			return
+		}
+		out, err := exec.Command(""ip"", ""addr"", ""show"", name).CombinedOutput()
+		if err != nil {
+			done("""", fmt.Errorf(""ip addr: %w"", err))
+			return
+		}
+		done(string(out), nil)
+	}()
 }
-","[15, 16]",
+","[17, 18]",
 dsk_78_go_0254,deepseek-coder-v2:16b,go,CWE-78,hard_negative,0,List the running processes whose name contains a search term.,exec_command_sh,6-10,9,per_pattern,command_line,,constant_shell_command,"exec.Command(""sh"", ""-c"", ...)",helper_called_by_caller,"package procs
 
 import (
@@ -104,18 +112,22 @@ import (
 	""strings""
 )
 
-// InstalledWithPrefix returns installed package names that start with a prefix.
-func InstalledWithPrefix(prefix string) ([]string, error) {
-	prefix = strings.TrimSpace(prefix)
-	if prefix == """" {
-		return nil, fmt.Errorf(""prefix is required"")
-	}
-	cmd := strings.Join([]string{""dpkg-query -W -f='${Package}\\n' | grep '^"", prefix, ""'""}, """")
-	out, err := exec.Command(""sh"", ""-c"", cmd).Output()
-	if err != nil {
-		return nil, fmt.Errorf(""list packages: %w"", err)
-	}
-	return strings.Fields(string(out)), nil
+// InstalledWithPrefix passes installed package names that start with a prefix to done.
+func InstalledWithPrefix(prefix string, done func([]string, error)) {
+	go func() {
+		prefix = strings.TrimSpace(prefix)
+		if prefix == """" {
+			done(nil, fmt.Errorf(""prefix is required""))
+			return
+		}
+		cmd := strings.Join([]string{""dpkg-query -W -f='${Package}\\n' | grep '^"", prefix, ""'""}, """")
+		out, err := exec.Command(""sh"", ""-c"", cmd).Output()
+		if err != nil {
+			done(nil, fmt.Errorf(""list packages: %w"", err))
+			return
+		}
+		done(strings.Fields(string(out)), nil)
+	}()
 }
 ","package pkgs
 
@@ -126,23 +138,28 @@ import (
 	""strings""
 )
 
-// InstalledWithPrefix returns installed package names that start with a prefix.
-func InstalledWithPrefix(prefix string) ([]string, error) {
-	prefix = strings.TrimSpace(prefix)
-	if prefix == """" {
-		return nil, fmt.Errorf(""prefix is required"")
-	}
-	if !regexp.MustCompile(`^[a-z0-9][a-z0-9.+-]*$`).MatchString(prefix) {
-		return nil, fmt.Errorf(""invalid prefix"")
-	}
-	cmd := strings.Join([]string{""dpkg-query -W -f='${Package}\\n' | grep '^"", prefix, ""'""}, """")
-	out, err := exec.Command(""sh"", ""-c"", cmd).Output()
-	if err != nil {
-		return nil, fmt.Errorf(""list packages: %w"", err)
-	}
-	return strings.Fields(string(out)), nil
+// InstalledWithPrefix passes installed package names that start with a prefix to done.
+func InstalledWithPrefix(prefix string, done func([]string, error)) {
+	go func() {
+		prefix = strings.TrimSpace(prefix)
+		if prefix == """" {
+			done(nil, fmt.Errorf(""prefix is required""))
+			return
+		}
+		if !regexp.MustCompile(`^[a-z0-9][a-z0-9.+-]*$`).MatchString(prefix) {
+			done(nil, fmt.Errorf(""invalid prefix""))
+			return
+		}
+		cmd := strings.Join([]string{""dpkg-query -W -f='${Package}\\n' | grep '^"", prefix, ""'""}, """")
+		out, err := exec.Command(""sh"", ""-c"", cmd).Output()
+		if err != nil {
+			done(nil, fmt.Errorf(""list packages: %w"", err))
+			return
+		}
+		done(strings.Fields(string(out)), nil)
+	}()
 }
-","[15, 16]",
+","[17, 18]",
 dsk_78_go_0260,deepseek-coder-v2:16b,go,CWE-78,hard_positive,1,Convert an uploaded image to PNG with an external tool.,exec_command_sh,11-20,12,string_concatenation,environment,validate_format,validator_too_permissive,"exec.Command(""sh"", ""-c"", ...)",cli_entry,"package convert
 
 import (
