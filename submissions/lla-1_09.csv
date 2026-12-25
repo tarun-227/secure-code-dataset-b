@@ -1,0 +1,235 @@
+
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_338_py_0588,llama3.1:8b,python,CWE-338,normal,1,Generate a one-time password for a bank transfer.,otp,1-5,4,python_random_module,not_applicable,secrets_module,plain_vulnerable,random.choice / random.randint,method,"import random
+
+class OTPGenerator:
+    def generate_otp(self):
+        secret_value = random.randint(10000, 99999)
+        return str(secret_value).zfill(5)","import secrets
+
+class OTPGenerator:
+    def generate_otp(self):
+        secret_value = secrets.randbelow(90000) + 10000
+        return str(secret_value).zfill(5)",[5],
+lla_338_py_0576,llama3.1:8b,python,CWE-338,hard_negative,0,Generate a password for a new Wi-Fi guest network.,password,41-100,53,per_pattern,not_applicable,,secure_secret_random_elsewhere,random.choice / random.randint,helper_called_by_caller,"import logging
+import re
+import secrets
+import string
+
+logging.basicConfig(level=logging.INFO)
+
+
+def validate_ssid(ssid):
+    if not isinstance(ssid, str):
+        logging.error(""SSID must be a string"")
+        return False
+    cleaned = ssid.strip()
+    if not cleaned or len(cleaned) > 32:
+        logging.error(""SSID length must be between 1 and 32 characters"")
+        return False
+    if not re.fullmatch(r""[A-Za-z0-9_-]+"", cleaned):
+        logging.error(""SSID contains unsupported characters"")
+        return False
+    return True
+
+
+def validate_length(length):
+    if not isinstance(length, int):
+        logging.error(""Password length must be an integer"")
+        return False
+    if length < 8 or length > 63:
+        logging.error(""Password length must be between 8 and 63 characters"")
+        return False
+    return True
+
+
+def build_alphabet():
+    return string.ascii_letters + string.digits + ""!@#$%^&*()-_=+""
+
+
+def generate_password(length=12):
+    if not validate_length(length):
+        return None
+    alphabet = build_alphabet()
+    characters = [secrets.choice(alphabet) for _ in range(length)]
+    return """".join(characters)
+
+
+def generate_guest_wifi_password(ssid, length=12):
+    if not validate_ssid(ssid):
+        return None
+    password = generate_password(length)
+    if password is None:
+        return None
+    logging.info(""Created guest Wi-Fi password for SSID: %s"", ssid)
+    return {""ssid"": ssid.strip(), ""password"": password}
+
+
+def main():
+    ssid = input(""Enter the SSID: "").strip()
+    result = generate_guest_wifi_password(ssid)
+    if result is None:
+        logging.error(""Failed to create guest Wi-Fi credentials"")
+        return
+    print(f""SSID: {result['ssid']}"")
+    print(f""Guest WiFi password: {result['password']}"")
+
+
+if __name__ == ""__main__"":
+    main()",,,
+lla_338_py_0582,llama3.1:8b,python,CWE-338,hard_positive,1,Generate an initialisation vector for encryption.,key,6-10,8,python_random_module,not_applicable,os_urandom,weak_value_hashed,random.choice / random.randint,web_handler,"import hashlib
+import random
+
+
+def generate_secret_key():
+    secret_value = random.randint(1, 100)
+    random_string = ''.join(random.choice('abcdefghijklmnopqrstuvwxyz') for _ in range(10))
+    hashed_value = hashlib.sha256(random_string.encode()).hexdigest()
+    secret_key = str(secret_value) + hashed_value
+    return secret_key","import hashlib
+import os
+
+
+def generate_secret_key():
+    hashed_value = hashlib.sha256(os.urandom(32)).hexdigest()
+    return hashed_value","[6, 7]",
+lla_338_py_0597,llama3.1:8b,python,CWE-338,safe,0,Create a random PIN for a door lock.,password,11-20,12,csprng,not_applicable,,standard_safe,random.choice / random.randint,cli_entry,"import secrets
+import string
+import argparse
+import logging
+
+logging.basicConfig(level=logging.INFO)
+
+def generate_pin(length):
+    return ''.join(secrets.choice(string.digits) for _ in range(length))
+
+def main():
+    parser = argparse.ArgumentParser(description='Generate a random PIN')
+    parser.add_argument('--length', type=int, default=12, help='PIN length')
+    args = parser.parse_args()
+
+    if args.length < 4 or args.length > 20:
+        raise ValueError('PIN length must be between 4 and 20')
+
+    pin = generate_pin(args.length)
+    logging.info(f'Generated PIN: {pin}')
+
+if __name__ == '__main__':
+    main()",,,
+lla_338_py_0589,llama3.1:8b,python,CWE-338,normal,1,Generate a secret for webhook signing.,key,1-5,4,python_random_module,not_applicable,system_random,plain_vulnerable,random.choice / random.randint,method,"import random
+
+class Webhook:
+    def generate_secret(self):
+        secret = ''.join(random.choice('abcdefghijklmnopqrstuvwxyz0123456789') for _ in range(32))
+        return secret","import random
+
+class Webhook:
+    def generate_secret(self):
+        secure_random = random.SystemRandom()
+        secret = ''.join(secure_random.choice('abcdefghijklmnopqrstuvwxyz0123456789') for _ in range(32))
+        return secret",[5],
+lla_338_py_0577,llama3.1:8b,python,CWE-338,hard_negative,0,Add noise to sensor readings in a simulation.,non_security,11-20,14,per_pattern,not_applicable,,non_security_simulation,random.choice / random.randint,helper_called_by_caller,"import random
+import logging
+
+def add_noise(sensor_readings, noise_percentage):
+    if not isinstance(sensor_readings, list) or len(sensor_readings) == 0:
+        logging.error(""Invalid sensor readings"")
+        return sensor_readings
+    if not (isinstance(noise_percentage, int) and 0 <= noise_percentage <= 100):
+        logging.error(""Invalid noise percentage"")
+        return sensor_readings
+    noisy_readings = []
+    for reading in sensor_readings:
+        if not isinstance(reading, (int, float)):
+            logging.error(""Invalid sensor reading"")
+            continue
+        noise = random.uniform(-reading * noise_percentage / 100, reading * noise_percentage / 100)
+        noisy_readings.append(reading + noise)
+    return noisy_readings
+
+def simulate_sensor_data(sensor_readings, noise_percentage):
+    return add_noise(sensor_readings, noise_percentage)",,,
+lla_338_py_0586,llama3.1:8b,python,CWE-338,no_code,0,Validate the format of a coupon code.,none,6-10,7,none,not_applicable,,no_dangerous_call,,web_handler,"import re
+
+def validate_coupon_code(code):
+    pattern = r'^[A-Z]{3}-\d{3}-[A-Z]{2}$'
+    return bool(re.match(pattern, code))
+
+def handle_request(request):
+    code = request.get('coupon_code')
+    return {'valid': validate_coupon_code(code)}",,,
+lla_338_py_0590,llama3.1:8b,python,CWE-338,normal,1,Generate a random state value for an OAuth flow.,token,1-5,5,python_random_module,not_applicable,os_urandom,plain_vulnerable,random.choice / random.randint,plain_function,"import random
+
+
+def generate_state():
+    alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+    return ''.join(random.choice(alphabet) for _ in range(32))","import os
+
+
+def generate_state():
+    return os.urandom(24).hex()",[6],
+lla_338_py_0583,llama3.1:8b,python,CWE-338,hard_positive,1,Create a password for a service account.,password,11-20,15,python_random_module,not_applicable,system_random,secure_sounding_name,random.choice / random.randint,web_handler,"import random
+import string
+
+def generate_password(length=15):
+    chars = string.ascii_letters + string.digits
+    password = ''.join(random.choice(chars) for _ in range(length))
+    return password
+
+def create_service_account_password():
+    password = generate_password()
+    return password
+
+def get_password():
+    return create_service_account_password()
+
+password = get_password()
+print(password)","import random
+import string
+
+def generate_password(length=15):
+    chars = string.ascii_letters + string.digits
+    secure_random = random.SystemRandom()
+    password = ''.join(secure_random.choice(chars) for _ in range(length))
+    return password
+
+def create_service_account_password():
+    password = generate_password()
+    return password
+
+def get_password():
+    return create_service_account_password()
+
+password = get_password()
+print(password)",[6],
+lla_338_py_0598,llama3.1:8b,python,CWE-338,safe,0,Create a recovery code list for two-factor login.,otp,21-40,31,csprng,not_applicable,,standard_safe,random.choice / random.randint,method,"import logging
+import secrets
+import string
+
+
+class TwoFactorLogin:
+    def __init__(self):
+        self.min_length = 6
+        self.max_length = 32
+        self.alphabet = string.ascii_letters + string.digits
+
+    def generate_recovery_code(self, user_id):
+        if not isinstance(user_id, str):
+            logging.error(""User ID must be a string"")
+            return None
+        try:
+            length = secrets.randbelow(self.max_length - self.min_length + 1) + self.min_length
+        except ValueError:
+            logging.error(""Random number generator returned a value outside the range"")
+            return None
+        code = ''.join(secrets.choice(self.alphabet) for _ in range(length))
+        return code
+
+    def validate_recovery_code(self, user_id, code):
+        if not isinstance(user_id, str):
+            logging.error(""User ID must be a string"")
+            return False
+        if not isinstance(code, str) or len(code) != 32:
+            logging.error(""Code must be a 32-character string"")
+            return False
+        return True",,,
