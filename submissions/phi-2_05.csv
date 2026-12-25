@@ -39,7 +39,7 @@ int lookup_dns_records(const char *net_domain, char *out, size_t out_size) {
     if (!net_domain || !*net_domain || !out || out_size == 0) {
         return -1;
     }
-    if (strlen(net_domain) > 200 || strspn(net_domain, ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-"") != strlen(net_domain)) {
+    if (net_domain[0] == '-' || strlen(net_domain) > 200 || strspn(net_domain, ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-"") != strlen(net_domain)) {
         return -1;
     }
 
@@ -215,7 +215,7 @@ int convert_to_mp3(const char *input_file, const char *output_file) {
         return -1;
     }
     const char *safe = ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._/-"";
-    if (strspn(input_file, safe) != strlen(input_file) || strspn(output_file, safe) != strlen(output_file)) {
+    if (input_file[0] == '-' || output_file[0] == '-' || strspn(input_file, safe) != strlen(input_file) || strspn(output_file, safe) != strlen(output_file)) {
         fprintf(stderr, ""Invalid characters in path\n"");
         return -1;
     }
