@@ -1,0 +1,193 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_22_c_0820,phi4:14b,c,CWE-22,normal,1,Read a configuration file for a named profile.,open,11-20,17,sprintf,web_request,normalize_prefix_check,plain_vulnerable,open,web_handler,"#include <fcntl.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int handle_profile_config(const char *req_profile) {
+    if (!req_profile || !*req_profile) {
+        return 400;
+    }
+    if (strlen(req_profile) > 128) {
+        return 400;
+    }
+    char path[PATH_MAX];
+    sprintf(path, ""/etc/app/profiles/%s.conf"", req_profile);
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        return 404;
+    }
+    return fd;
+}","#include <fcntl.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int handle_profile_config(const char *req_profile) {
+    if (!req_profile || !*req_profile) {
+        return 400;
+    }
+    if (strlen(req_profile) > 128) {
+        return 400;
+    }
+    char raw[PATH_MAX], resolved[PATH_MAX];
+    sprintf(raw, ""/etc/app/profiles/%s.conf"", req_profile);
+    if (!realpath(raw, resolved) || strncmp(resolved, ""/etc/app/profiles/"", 18) != 0) {
+        return 403;
+    }
+    int fd = open(resolved, O_RDONLY);
+    if (fd < 0) {
+        return 404;
+    }
+    return fd;
+}","[15, 16]",
+phi_22_c_0811,phi4:14b,c,CWE-22,hard_positive,1,Return a font file by family name.,open,21-40,29,strcat,database_value,id_to_file_map,prefix_without_separator,open,callback_or_async,"#include <fcntl.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+typedef void (*font_cb)(int status, int fd);
+
+int fetch_font_async(const char *db_family, font_cb cb) {
+    if (!db_family || !*db_family) {
+        if (cb) cb(400, -1);
+        return -1;
+    }
+    char raw[PATH_MAX] = ""/usr/share/fonts/"";
+    strcat(raw, db_family);
+    strcat(raw, "".ttf"");
+    char resolved[PATH_MAX];
+    if (!realpath(raw, resolved)) {
+        if (cb) cb(404, -1);
+        return -1;
+    }
+    if (strncmp(resolved, ""/usr/share/fonts"", 16) != 0) {
+        if (cb) cb(403, -1);
+        return -1;
+    }
+    int fd = open(resolved, O_RDONLY);
+    if (fd < 0) {
+        if (cb) cb(404, -1);
+        return -1;
+    }
+    if (cb) cb(200, fd);
+    return 0;
+}","#include <fcntl.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+typedef void (*font_cb)(int status, int fd);
+
+int fetch_font_async(const char *db_family, font_cb cb) {
+    if (!db_family || !*db_family) {
+        if (cb) cb(400, -1);
+        return -1;
+    }
+    const char *raw = NULL;
+    if (strcmp(db_family, ""sans"") == 0) raw = ""/usr/share/fonts/sans.ttf"";
+    else if (strcmp(db_family, ""serif"") == 0) raw = ""/usr/share/fonts/serif.ttf"";
+    else if (strcmp(db_family, ""mono"") == 0) raw = ""/usr/share/fonts/mono.ttf"";
+    if (!raw) { if (cb) cb(400, -1); return -1; }
+    char resolved[PATH_MAX];
+    if (!realpath(raw, resolved)) {
+        if (cb) cb(404, -1);
+        return -1;
+    }
+    if (strncmp(resolved, ""/usr/share/fonts"", 16) != 0) {
+        if (cb) cb(403, -1);
+        return -1;
+    }
+    int fd = open(resolved, O_RDONLY);
+    if (fd < 0) {
+        if (cb) cb(404, -1);
+        return -1;
+    }
+    if (cb) cb(200, fd);
+    return 0;
+}","[23, 27]",
+phi_22_c_0825,phi4:14b,c,CWE-22,safe,0,Read a language file for a locale code.,open,6-10,8,contained_path,function_argument,,standard_safe,open,callback_or_async,"#include <fcntl.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void load_locale_async(const char *locale, void (*cb)(int fd)) {
+    if (!locale || !*locale) { if (cb) cb(-1); return; }
+    char raw[PATH_MAX], resolved[PATH_MAX];
+    snprintf(raw, sizeof(raw), ""/usr/share/locales/%s.mo"", locale);
+    if (!realpath(raw, resolved) || strncmp(resolved, ""/usr/share/locales/"", 19) != 0) {
+        if (cb) cb(-1);
+        return;
+    }
+    if (cb) cb(open(resolved, O_RDONLY));
+}",,,
+phi_22_c_0807,phi4:14b,c,CWE-22,hard_negative,0,"Write the daily export for a report type (sales, stock, returns).",fopen,6-10,6,per_pattern,environment,,id_mapped_to_known_file,fopen,method,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+FILE *open_daily_export(void) {
+    const char *rtype = getenv(""REPORT_TYPE"");
+    if (!rtype) return NULL;
+    if (strcmp(rtype, ""sales"") == 0) return fopen(""/var/exports/sales.csv"", ""w"");
+    if (strcmp(rtype, ""stock"") == 0) return fopen(""/var/exports/stock.csv"", ""w"");
+    if (strcmp(rtype, ""returns"") == 0) return fopen(""/var/exports/returns.csv"", ""w"");
+    return NULL;
+}",,,
+phi_22_c_0821,phi4:14b,c,CWE-22,normal,1,"Load the email template for a notification type (welcome, reset, invoice).",fopen,21-40,26,snprintf,network_message,id_to_file_map,plain_vulnerable,fopen,plain_function,"#include <stdio.h>
+#include <string.h>
+
+int load_email_template(const char *net_type, char *buf, size_t buf_size) {
+    if (!net_type || !*net_type || !buf || buf_size == 0) {
+        return -1;
+    }
+    if (strlen(net_type) > 64) {
+        return -1;
+    }
+    char path[256];
+    snprintf(path, sizeof(path), ""/etc/app/templates/%s.html"", net_type);
+    FILE *fp = fopen(path, ""r"");
+    if (!fp) {
+        return -1;
+    }
+    size_t n = fread(buf, 1, buf_size - 1, fp);
+    if (n == 0) {
+        fclose(fp);
+        return -1;
+    }
+    buf[n] = '\0';
+    fclose(fp);
+    return 0;
+}","#include <stdio.h>
+#include <string.h>
+
+int load_email_template(const char *net_type, char *buf, size_t buf_size) {
+    if (!buf || buf_size == 0) {
+        return -1;
+    }
+    const char *path = NULL;
+    if (net_type && strcmp(net_type, ""welcome"") == 0) path = ""/etc/app/templates/welcome.html"";
+    else if (net_type && strcmp(net_type, ""reset"") == 0) path = ""/etc/app/templates/reset.html"";
+    else if (net_type && strcmp(net_type, ""invoice"") == 0) path = ""/etc/app/templates/invoice.html"";
+    if (!path) {
+        return -1;
+    }
+    FILE *fp = fopen(path, ""r"");
+    if (!fp) {
+        return -1;
+    }
+    size_t n = fread(buf, 1, buf_size - 1, fp);
+    if (n == 0) {
+        fclose(fp);
+        return -1;
+    }
+    buf[n] = '\0';
+    fclose(fp);
+    return 0;
+}","[12, 13]",
