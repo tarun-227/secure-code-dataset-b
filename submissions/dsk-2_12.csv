@@ -102,7 +102,7 @@ func main() {
 	http.HandleFunc(""/remove"", handler)
 	http.ListenAndServe("":8080"", nil)
 }
-","[19, 21]",minimal diff fix under 10 lines
+",[20],minimal diff fix under 10 lines
 dsk_22_go_0072,deepseek-coder-v2:16b,go,CWE-22,safe,0,Serve a static file requested by a URL path.,http_servefile,1-5,5,contained_path,web_request,,standard_safe,http.ServeFile,callback_or_async,"package assets
 
 import (
@@ -148,7 +148,7 @@ func Unpack(src, dest string) {
 		_, _ = io.Copy(out, rc)
 	}
 }
-",[11],aligned fixed_code
+",[13],aligned fixed_code
 dsk_22_go_0052,deepseek-coder-v2:16b,go,CWE-22,hard_negative,0,Rename a file inside a storage folder.,os_rename,21-40,30,per_pattern,web_request,,safe_filename_fixed_folder,os.Rename,web_handler,"package main
 
 import (
@@ -384,7 +384,7 @@ func RunRestore(args []string) error {
 	dst := filepath.Join(restoreDir, filepath.Base(name))
 	return os.Rename(src, dst)
 }
-","[27, 29]",expanded with format check
+","[32, 34]",expanded with format check
 dsk_22_go_0073,deepseek-coder-v2:16b,go,CWE-22,safe,0,Read a language file for a locale code.,os_readfile,1-5,3,contained_path,environment,,standard_safe,os.ReadFile,method,"package main
 
 import (
