@@ -145,11 +145,12 @@ def count_tickets_by_status(session: Session) -> int:
 lla_89_py_0785,llama3.1:8b,python,CWE-89,hard_positive,1,Check whether a login name and password hash match a stored account.,psycopg2,11-20,17,concatenation,environment,parameterised_query,keyword_blocklist,cursor.execute (psycopg2),method,"import os
 import psycopg2
 
-
 def account_matches(cursor, login_name, password_hash):
     login_value = os.environ.get(""LOGIN_NAME"", login_name)
     hash_value = os.environ.get(""PASSWORD_HASH"", password_hash)
     query = ""SELECT id FROM accounts WHERE login_name = '"" + login_value + ""' AND password_hash = '"" + hash_value + ""'""
+    keyword_blocklist = ("" OR "", "" UNION "", ""--"", ""/*"", ""*/"")
+    if any(keyword in f"" {login_value} {hash_value} "".upper() for keyword in keyword_blocklist): return False
     cursor.execute(query)
     row = cursor.fetchone()
     if row is None:
@@ -172,7 +173,7 @@ def account_matches(cursor, login_name, password_hash):
     account_id = row[0]
     if account_id is None:
         return False
-    return True","[8, 9]",
+    return True","[7, 10]","Uses an incomplete keyword blocklist before constructing SQL by concatenation; the filter is bypassable, so the query remains vulnerable."
 lla_89_py_0799,llama3.1:8b,python,CWE-89,safe,0,Read a nickname saved at sign-up and list the forum posts signed with it.,sqlalchemy_text,21-40,29,parameterised,database_value,,standard_safe,session.execute(text(...)),web_handler,"from flask import jsonify, request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
