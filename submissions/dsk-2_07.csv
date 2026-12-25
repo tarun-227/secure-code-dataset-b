@@ -209,8 +209,8 @@ void export_json(struct context *ctx) {
 dsk_22_c_0010,deepseek-coder-v2:16b,c,CWE-22,hard_positive,1,Return the contents of a document by its file name.,fopen,21-40,32,snprintf,web_request,normalize_prefix_check,prefix_without_separator,fopen,callback_or_async,"#include <stdio.h>
 #include <string.h>
 
-void read_file(const char *filename) {
-    if (!filename || filename[0] == '\0') {
+void read_file(const char *filename, void (*on_char)(int)) {
+    if (!filename || filename[0] == '\0' || !on_char) {
         printf(""Invalid request\n"");
         return;
     }
@@ -229,9 +229,9 @@ void read_file(const char *filename) {
         printf(""File not found\n"");
         return;
     }
-    char ch;
+    int ch;
     while ((ch = fgetc(file)) != EOF) {
-        putchar(ch);
+        on_char(ch);
     }
     fclose(file);
 }","#include <stdio.h>
@@ -239,8 +239,8 @@ void read_file(const char *filename) {
 #include <limits.h>
 #include <stdlib.h>
 
-void read_file(const char *filename) {
-    if (!filename || filename[0] == '\0') {
+void read_file(const char *filename, void (*on_char)(int)) {
+    if (!filename || filename[0] == '\0' || !on_char) {
         printf(""Invalid request\n"");
         return;
     }
@@ -261,9 +261,9 @@ void read_file(const char *filename) {
         printf(""File not found\n"");
         return;
     }
-    char ch;
+    int ch;
     while ((ch = fgetc(file)) != EOF) {
-        putchar(ch);
+        on_char(ch);
     }
     fclose(file);
 }","[14, 19]",
@@ -275,20 +275,20 @@ dsk_22_c_0024,deepseek-coder-v2:16b,c,CWE-22,safe,0,Return the size of a file in
 
 #define BASE_FOLDER ""/safe/path""
 
-size_t get_file_size(const char *file_name) {
+void get_file_size(const char *file_name, void (*on_size)(size_t)) {
     char file_path[PATH_MAX], resolved_base[PATH_MAX], resolved_file[PATH_MAX];
     int written = snprintf(file_path, sizeof(file_path), ""%s/%s"", BASE_FOLDER, file_name ? file_name : """");
-    if (!file_name || !*file_name || written < 0 || (size_t)written >= sizeof(file_path)) return 0;
-    if (!realpath(BASE_FOLDER, resolved_base) || !realpath(file_path, resolved_file)) return 0;
+    if (!on_size || !file_name || !*file_name || written < 0 || (size_t)written >= sizeof(file_path)) return;
+    if (!realpath(BASE_FOLDER, resolved_base) || !realpath(file_path, resolved_file)) return;
     size_t base_len = strlen(resolved_base);
-    if (strncmp(resolved_file, resolved_base, base_len) != 0 || resolved_file[base_len] != '/') return 0;
+    if (strncmp(resolved_file, resolved_base, base_len) != 0 || resolved_file[base_len] != '/') return;
     FILE *file = fopen(resolved_file, ""rb"");
-    if (!file) return 0;
-    if (fseek(file, 0, SEEK_END) != 0) { fclose(file); return 0; }
+    if (!file) return;
+    if (fseek(file, 0, SEEK_END) != 0) { fclose(file); return; }
     long size = ftell(file);
     fclose(file);
-    return size < 0 ? 0 : (size_t)size;
-}",,,"Manual correction: added canonical path resolution, directory-boundary validation, and fopen-based size retrieval."
+    if (size >= 0) on_size((size_t)size);
+}",,,"Manual correction: added canonical path resolution, directory-boundary validation, and fopen-based size retrieval. Callback-based result delivery added to match the assigned shape."
 dsk_22_c_0005,deepseek-coder-v2:16b,c,CWE-22,hard_negative,0,Remove a draft file belonging to a user.,unlink,6-10,8,per_pattern,function_argument,,resolve_then_contain_with_separator,unlink,plain_function,"#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
