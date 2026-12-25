@@ -159,29 +159,24 @@ import json
 import os
 import sys
 
+from werkzeug.security import safe_join
+
 SAVE_DIR = os.path.realpath('/home/player/.game/saves')
-MAX_TOKEN_LENGTH = 32
 SAVE_SUFFIX = '.sav'
 REQUIRED_KEYS = ('level', 'score', 'inventory', 'position')
 
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(description='Load a saved game for a player.')
-    parser.add_argument('player', help='player name, letters and digits only')
+    parser.add_argument('player', help='player name')
     parser.add_argument('--slot', default='main', help='save slot name')
     parser.add_argument('--summary', action='store_true', help='print only a summary')
     return parser.parse_args(argv)
 
 
-def is_safe_token(value):
-    if not value or len(value) > MAX_TOKEN_LENGTH:
-        return False
-    return all(ch.isascii() and ch.isalnum() for ch in value)
-
-
 def build_save_path(player, slot):
     file_name = f'{player}_{slot}{SAVE_SUFFIX}'
-    return os.path.join(SAVE_DIR, file_name)
+    return safe_join(SAVE_DIR, file_name)
 
 
 def check_save_data(data):
@@ -206,10 +201,10 @@ def summarise(data):
 
 def main(argv=None):
     args = parse_args(sys.argv[1:] if argv is None else argv)
-    if not is_safe_token(args.player) or not is_safe_token(args.slot):
+    path = build_save_path(args.player, args.slot)
+    if path is None:
         print('invalid player or slot name', file=sys.stderr)
         return 2
-    path = build_save_path(args.player, args.slot)
     if not os.path.isfile(path):
         print('no save file found', file=sys.stderr)
         return 1
