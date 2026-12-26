@@ -104,17 +104,21 @@ func (c *Checker) DiskUsage(mount string) ([]byte, error) {
 dsk_78_go_0275,deepseek-coder-v2:16b,go,CWE-78,safe,0,Unpack a zip archive into a folder with the unzip tool.,exec_command,6-10,6,argv,database_value,,standard_safe,exec.Command,web_handler,"package archive
 
 import (
-	""errors""
+	""database/sql""
+	""net/http""
 	""os/exec""
 	""strings""
 )
 
-func UnzipArchive(archive, dest string) error {
-	if strings.HasPrefix(archive, ""-"") {
-		return errors.New(""invalid archive name"")
+func UnzipArchive(db *sql.DB, w http.ResponseWriter, r *http.Request) {
+	var archive string
+	if err := db.QueryRow(""SELECT path FROM uploads WHERE id = ?"", r.FormValue(""id"")).Scan(&archive); err != nil || strings.HasPrefix(archive, ""-"") {
+		http.Error(w, ""invalid archive"", http.StatusBadRequest)
+		return
 	}
-	cmd := exec.Command(""unzip"", ""-o"", archive, ""-d"", dest)
-	return cmd.Run()
+	if err := exec.Command(""unzip"", ""-o"", archive, ""-d"", ""/srv/unpacked"").Run(); err != nil {
+		http.Error(w, ""unzip failed"", http.StatusInternalServerError)
+	}
 }",,,
 dsk_78_go_0257,deepseek-coder-v2:16b,go,CWE-78,hard_negative,0,Calculate the checksum of a file with a system tool.,exec_command,11-20,18,per_pattern,function_argument,,argv_list_user_data,exec.Command,helper_called_by_caller,"package checksum
 
