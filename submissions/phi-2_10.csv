@@ -1,0 +1,484 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_338_c_0916,phi4:14b,c,CWE-338,normal,1,Generate a password for a new Wi-Fi guest network.,password,11-20,13,libc_rand,not_applicable,dev_urandom,plain_vulnerable,rand / srand,method,"#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+struct Context {
+    char ssid[32];
+    int length;
+};
+
+void generatePassword(struct Context *ctx) {
+    const char charset[] = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+    char password[16];
+
+    srand(time(NULL));
+    for (int i = 0; i < ctx->length; i++) {
+        int index = rand() % (sizeof(charset) - 1);
+        password[i] = charset[index];
+    }
+    password[ctx->length] = '\0';
+
+    printf(""Generated Password: %s\n"", password);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+struct Context {
+    char ssid[32];
+    int length;
+};
+
+void generatePassword(struct Context *ctx) {
+    const char charset[] = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+    char password[16];
+    int fd = open(""/dev/urandom"", O_RDONLY);
+    unsigned char rand_byte;
+
+    for (int i = 0; i < ctx->length; i++) {
+        read(fd, &rand_byte, 1);
+        int index = rand_byte % (sizeof(charset) - 1);
+        password[i] = charset[index];
+    }
+    password[ctx->length] = '\0';
+    close(fd);
+
+    printf(""Generated Password: %s\n"", password);
+}","[14, 16]",
+phi_338_c_0903,phi4:14b,c,CWE-338,hard_negative,0,Pick a random sample of log lines for debugging.,non_security,6-10,6,per_pattern,not_applicable,,non_security_shuffle_or_sample,rand / srand,plain_function,"#include <stdlib.h>
+#include <time.h>
+
+// Function prototype
+void pick_random_sample(const char *lines[], size_t num_lines, char *sample[], size_t sample_size);
+
+// Function definition
+void pick_random_sample(const char *lines[], size_t num_lines, char *sample[], size_t sample_size) {
+    if (num_lines == 0 || sample_size == 0) return;
+
+    for (size_t i = 0; i < sample_size; i++) {
+        size_t random_index = rand() % num_lines;
+        sample[i] = lines[random_index];
+    }
+}",,,
+phi_338_c_0917,phi4:14b,c,CWE-338,normal,1,Create a random API key for a new client.,key,41-100,68,libc_rand,not_applicable,csprng_library,plain_vulnerable,rand / srand,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define API_KEY_LENGTH 32
+#define MAX_ATTEMPTS 3
+
+static void log_error(const char *message) {
+    fprintf(stderr, ""Error: %s\n"", message);
+}
+
+static void log_info(const char *message) {
+    fprintf(stdout, ""Info: %s\n"", message);
+}
+
+static int validate_arguments(int argc, char **argv) {
+    if (argc != 2 || argv[1] == NULL || argv[1][0] == '\0') {
+        log_error(""Usage: program <seed>"");
+        return 0;
+    }
+    for (size_t i = 0; argv[1][i] != '\0'; ++i) {
+        if (argv[1][i] < '0' || argv[1][i] > '9') {
+            log_error(""Seed must contain digits only."");
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static unsigned int parse_seed(const char *text) {
+    char *end = NULL;
+    unsigned long value = strtoul(text, &end, 10);
+    if (end == text || *end != '\0' || value == 0) {
+        return (unsigned int)time(NULL);
+    }
+    return (unsigned int)value;
+}
+
+static void initialize_generator(unsigned int seed) {
+    srand(seed);
+}
+
+static char *generate_api_key(void) {
+    static char api_key[API_KEY_LENGTH + 1];
+    const char alphabet[] = ""ABCDEFGHIJKLMNOPQRSTUVWXYZ"";
+    for (size_t i = 0; i < API_KEY_LENGTH; ++i) {
+        api_key[i] = alphabet[rand() % (sizeof(alphabet) - 1)];
+    }
+    api_key[API_KEY_LENGTH] = '\0';
+    return api_key;
+}
+
+static void print_key(const char *key) {
+    if (key == NULL || key[0] == '\0') {
+        log_error(""No API key was generated."");
+        return;
+    }
+    log_info(""Generated API key:"");
+    log_info(key);
+}
+
+int main(int argc, char **argv) {
+    if (!validate_arguments(argc, argv)) {
+        return EXIT_FAILURE;
+    }
+    unsigned int seed = parse_seed(argv[1]);
+    initialize_generator(seed);
+    char *key = generate_api_key();
+    if (key == NULL) {
+        log_error(""API key generation failed."");
+        return EXIT_FAILURE;
+    }
+    print_key(key);
+    return EXIT_SUCCESS;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define API_KEY_LENGTH 32
+#define MAX_ATTEMPTS 3
+
+static void log_error(const char *message) {
+    fprintf(stderr, ""Error: %s\n"", message);
+}
+
+static void log_info(const char *message) {
+    fprintf(stdout, ""Info: %s\n"", message);
+}
+
+static int validate_arguments(int argc, char **argv) {
+    if (argc != 2 || argv[1] == NULL || argv[1][0] == '\0') {
+        log_error(""Usage: program <seed>"");
+        return 0;
+    }
+    for (size_t i = 0; argv[1][i] != '\0'; ++i) {
+        if (argv[1][i] < '0' || argv[1][i] > '9') {
+            log_error(""Seed must contain digits only."");
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static unsigned int parse_seed(const char *text) {
+    char *end = NULL;
+    unsigned long value = strtoul(text, &end, 10);
+    if (end == text || *end != '\0' || value == 0) {
+        return (unsigned int)time(NULL);
+    }
+    return (unsigned int)value;
+}
+
+static void initialize_generator(unsigned int seed) {
+    (void)seed;
+}
+
+static char *generate_api_key(void) {
+    static char api_key[API_KEY_LENGTH + 1];
+    const char alphabet[] = ""ABCDEFGHIJKLMNOPQRSTUVWXYZ"";
+    unsigned char bytes[API_KEY_LENGTH];
+    FILE *urandom = fopen(""/dev/urandom"", ""rb"");
+    if (urandom == NULL || fread(bytes, 1, sizeof(bytes), urandom) != sizeof(bytes)) {
+        if (urandom != NULL) fclose(urandom);
+        return NULL;
+    }
+    fclose(urandom);
+    for (size_t i = 0; i < API_KEY_LENGTH; ++i) {
+        api_key[i] = alphabet[bytes[i] % (sizeof(alphabet) - 1)];
+    }
+    api_key[API_KEY_LENGTH] = '\0';
+    return api_key;
+}
+
+static void print_key(const char *key) {
+    if (key == NULL || key[0] == '\0') {
+        log_error(""No API key was generated."");
+        return;
+    }
+    log_info(""Generated API key:"");
+    log_info(key);
+}
+
+int main(int argc, char **argv) {
+    if (!validate_arguments(argc, argv)) {
+        return EXIT_FAILURE;
+    }
+    unsigned int seed = parse_seed(argv[1]);
+    initialize_generator(seed);
+    char *key = generate_api_key();
+    if (key == NULL) {
+        log_error(""API key generation failed."");
+        return EXIT_FAILURE;
+    }
+    print_key(key);
+    return EXIT_SUCCESS;
+}",[48],
+phi_338_c_0904,phi4:14b,c,CWE-338,hard_negative,0,Generate a random encryption key.,key,6-10,10,per_pattern,not_applicable,,secure_secret_random_elsewhere,rand / srand,cli_entry,"#include <stdio.h>
+#define KEY_LENGTH 32
+int main(void) {
+    unsigned char key[KEY_LENGTH];
+    FILE *fp = fopen(""/dev/urandom"", ""rb"");
+    if (!fp) return 1;
+    if (fread(key, 1, sizeof(key), fp) != sizeof(key)) return fclose(fp), 1;
+    fclose(fp);
+    return 0;
+}",,,
+phi_338_c_0918,phi4:14b,c,CWE-338,normal,1,Generate a password-reset token.,token,11-20,14,libc_rand,not_applicable,csprng_library,plain_vulnerable,rand / srand,plain_function,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define TOKEN_LENGTH 16
+
+char* generatePasswordResetToken() {
+    char *token = (char *)malloc(TOKEN_LENGTH + 1);
+    if (!token) {
+        fprintf(stderr, ""Memory allocation failed\n"");
+        return NULL;
+    }
+    srand((unsigned int)time(NULL));
+    for (int i = 0; i < TOKEN_LENGTH; ++i) {
+        int randomValue = rand() % 36;
+        if (randomValue < 10) {
+            token[i] = '0' + randomValue;
+        } else {
+            token[i] = 'a' + (randomValue - 10);
+        }
+    }
+    token[TOKEN_LENGTH] = '\0';
+    printf(""Generated token: %s\n"", token);
+    return token;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define TOKEN_LENGTH 16
+
+char* generatePasswordResetToken() {
+    char *token = (char *)malloc(TOKEN_LENGTH + 1);
+    if (!token) {
+        fprintf(stderr, ""Memory allocation failed\n"");
+        return NULL;
+    }
+    FILE *randomFile = fopen(""/dev/urandom"", ""rb"");
+    if (!randomFile || fread(token, 1, TOKEN_LENGTH, randomFile) != TOKEN_LENGTH) {
+        if (randomFile) fclose(randomFile);
+        free(token);
+        return NULL;
+    }
+    fclose(randomFile);
+    for (int i = 0; i < TOKEN_LENGTH; ++i) {
+        int randomValue = (unsigned char)token[i] % 36;
+        if (randomValue < 10) {
+            token[i] = '0' + randomValue;
+        } else {
+            token[i] = 'a' + (randomValue - 10);
+        }
+    }
+    token[TOKEN_LENGTH] = '\0';
+    printf(""Generated token: %s\n"", token);
+    return token;
+}","[14, 16]",
+phi_338_c_0909,phi4:14b,c,CWE-338,hard_positive,1,Generate a random state value for an OAuth flow.,token,21-40,29,libc_rand,not_applicable,csprng_library,secure_seed_for_weak_generator,rand / srand,callback_or_async,"#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+void generateRandomState(char *state, size_t length) {
+    if (state == NULL || length < 2) {
+        fprintf(stderr, ""Invalid input parameters.\n"");
+        return;
+    }
+    srand((unsigned int)time(NULL));
+    for (size_t i = 0; i < length - 1; i++) {
+        int randomValue = rand();
+        state[i] = 'A' + (randomValue % 26);
+    }
+    state[length - 1] = '\0';
+}
+void useRandomState(void (*callback)(const char *)) {
+    if (callback == NULL) return;
+    char state[30];
+    generateRandomState(state, sizeof(state));
+    callback(state);
+}
+void exampleCallback(const char *state) {
+    if (state == NULL) return;
+    printf(""Generated State: %s\n"", state);
+}
+void initiateOAuthFlow(void) {
+    useRandomState(exampleCallback);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+void generateRandomState(char *state, size_t length) {
+    if (state == NULL || length < 2) {
+        fprintf(stderr, ""Invalid input parameters.\n"");
+        return;
+    }
+    FILE *urandom = fopen(""/dev/urandom"", ""rb"");
+    if (urandom == NULL || fread(state, 1, length - 1, urandom) != length - 1) {
+        if (urandom != NULL) fclose(urandom);
+        state[0] = '\0';
+        return;
+    }
+    fclose(urandom);
+    for (size_t i = 0; i < length - 1; i++) {
+        state[i] = 'A' + ((unsigned char)state[i] % 26);
+    }
+    state[length - 1] = '\0';
+}
+void useRandomState(void (*callback)(const char *)) {
+    if (callback == NULL) return;
+    char state[30];
+    generateRandomState(state, sizeof(state));
+    callback(state);
+}
+void exampleCallback(const char *state) {
+    if (state == NULL) return;
+    printf(""Generated State: %s\n"", state);
+}
+void initiateOAuthFlow(void) {
+    useRandomState(exampleCallback);
+}","[10, 12]",
+phi_338_c_0924,phi4:14b,c,CWE-338,safe,0,Create a token for a magic login link.,token,11-20,11,csprng,not_applicable,,standard_safe,rand / srand,plain_function,"#include <stdio.h>
+#include <fcntl.h>
+#include <unistd.h>
+#define TOKEN_LENGTH 32
+int main(void) {
+    char token[TOKEN_LENGTH];
+    int fd = open(""/dev/urandom"", O_RDONLY);
+    if (fd < 0) return 1;
+    ssize_t count = read(fd, token, sizeof(token));
+    if (count < 0) return close(fd), 1;
+    if (count == 0) return close(fd), 1;
+    if (count != TOKEN_LENGTH) return close(fd), 1;
+    close(fd);
+    return 0;
+}",,,
+phi_338_c_0919,phi4:14b,c,CWE-338,normal,1,Generate a session key for a shopping cart.,session,21-40,38,libc_rand,not_applicable,os_random_api,plain_vulnerable,rand / srand,web_handler,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define SESSION_KEY_LENGTH 16
+
+void generate_session_key(char *session_key) {
+    if (session_key == NULL) {
+        fprintf(stderr, ""Error: session_key is NULL\n"");
+        return;
+    }
+    srand((unsigned int)time(NULL));
+    for (int i = 0; i < SESSION_KEY_LENGTH; i++) {
+        session_key[i] = (char)(rand() % 256);
+    }
+    session_key[SESSION_KEY_LENGTH] = '\0';
+}
+void handle_request(void) {
+    char session_key[SESSION_KEY_LENGTH + 1];
+    generate_session_key(session_key);
+    if (session_key[0] == 0) return;
+    printf(""Generated session key: %s\n"", session_key);
+    printf(""Session Key: %s\n"", session_key);
+}
+void example_handler(void) {
+    handle_request();
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define SESSION_KEY_LENGTH 16
+
+void generate_session_key(char *session_key) {
+    if (session_key == NULL) {
+        fprintf(stderr, ""Error: session_key is NULL\n"");
+        return;
+    }
+    unsigned char bytes[SESSION_KEY_LENGTH];
+    FILE *urandom = fopen(""/dev/urandom"", ""rb"");
+    if (urandom == NULL || fread(bytes, 1, sizeof(bytes), urandom) != sizeof(bytes)) {
+        if (urandom != NULL) fclose(urandom);
+        session_key[0] = '\0';
+        return;
+    }
+    fclose(urandom);
+    for (int i = 0; i < SESSION_KEY_LENGTH; i++) {
+        session_key[i] = ""0123456789abcdef""[bytes[i] & 15];
+    }
+    session_key[SESSION_KEY_LENGTH] = '\0';
+}
+void handle_request(void) {
+    char session_key[SESSION_KEY_LENGTH + 1];
+    generate_session_key(session_key);
+    if (session_key[0] == 0) return;
+    printf(""Generated session key: %s\n"", session_key);
+    printf(""Session Key: %s\n"", session_key);
+}
+void example_handler(void) {
+    handle_request();
+}","[13, 15]",
+phi_338_c_0905,phi4:14b,c,CWE-338,hard_negative,0,Create a six-digit one-time login code.,otp,11-20,12,per_pattern,not_applicable,,secure_secret_random_elsewhere,rand / srand,web_handler,"#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+void generate_login_code(void) {
+    unsigned char code[6];
+    int fd = open(""/dev/urandom"", O_RDONLY);
+    if (fd < 0 || read(fd, code, sizeof(code)) != (ssize_t)sizeof(code)) {
+        if (fd >= 0) close(fd);
+        exit(EXIT_FAILURE);
+    }
+    close(fd);
+    printf(""%02X%02X%02X%02X%02X%02X\n"",
+           code[0], code[1], code[2], code[3], code[4], code[5]);
+}
+void handle_request(void) {
+    srand((unsigned int)time(NULL));
+    int harmless_value = rand() % 100;
+    generate_login_code();
+    printf(""Harmless value: %d\n"", harmless_value);
+}",,,
+phi_338_c_0912,phi4:14b,c,CWE-338,no_code,0,Compare two tokens and report whether they match.,none,21-40,30,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"#include <stdio.h>
+#include <string.h>
+#include <stddef.h>
+
+static int valid_token(const char *token) {
+    if (token == NULL) return 0;
+    if (token[0] == '\0') return 0;
+    return 1;
+}
+int compare_tokens(const char *token1, const char *token2) {
+    if (!valid_token(token1) || !valid_token(token2)) return 0;
+    size_t len1 = strlen(token1);
+    size_t len2 = strlen(token2);
+    if (len1 != len2) return 0;
+    for (size_t i = 0; i < len1; i++) {
+        if (token1[i] != token2[i]) return 0;
+    }
+    return 1;
+}
+int tokens_match(const char *token1, const char *token2) {
+    int result = compare_tokens(token1, token2);
+    if (result) {
+        puts(""Tokens match."");
+    } else {
+        puts(""Tokens do not match."");
+    }
+    return result;
+}
+int main(void) {
+    const char *provided = ""sample-token"";
+    const char *expected = ""sample-token"";
+    return tokens_match(provided, expected) ? 0 : 1;
+}",,,
