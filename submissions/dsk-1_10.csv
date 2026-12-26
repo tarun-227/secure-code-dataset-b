@@ -7,11 +7,15 @@ TOKEN_BYTES = 32
 TOKEN_TTL = 3600
 
 
+def new_token_id():
+    raw = secrets.token_bytes(TOKEN_BYTES)
+    return base64.urlsafe_b64encode(raw).decode(""ascii"").rstrip(""="")
+
+
 def generate_service_token(service_name, scopes):
     if not service_name or not scopes:
         raise ValueError(""service name and scopes are required"")
-    raw = secrets.token_bytes(TOKEN_BYTES)
-    token_id = base64.urlsafe_b64encode(raw).decode(""ascii"").rstrip(""="")
+    token_id = new_token_id()
     issued_at = int(time.time())
     claims = {
         ""sub"": service_name,
