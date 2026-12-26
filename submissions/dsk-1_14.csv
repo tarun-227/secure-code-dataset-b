@@ -39,7 +39,6 @@ func LookupShipmentAsync(db *gorm.DB, trackingNumber string, done func([]Shipmen
 
 import (
 	""errors""
-	""regexp""
 	""strings""
 
 	""gorm.io/gorm""
@@ -62,14 +61,17 @@ func LookupShipmentAsync(db *gorm.DB, trackingNumber string, done func([]Shipmen
 			return
 		}
 		trackingNumber = strings.TrimSpace(trackingNumber)
-		if ok, _ := regexp.MatchString(`^[A-Za-z0-9-]{6,20}$`, trackingNumber); !ok {
-			done(nil, errors.New(""invalid tracking number""))
-			return
+		const allowed = ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-""
+		for _, ch := range trackingNumber {
+			if !strings.ContainsRune(allowed, ch) {
+				done(nil, errors.New(""invalid tracking number""))
+				return
+			}
 		}
 		var sb strings.Builder
-		sb.WriteString(""SELECT * FROM shipments WHERE tracking_number = ?"")
+		sb.WriteString(""SELECT * FROM shipments WHERE tracking_number = '"" + trackingNumber + ""'"")
 		var shipments []Shipment
-		result := db.Raw(sb.String(), trackingNumber).Scan(&shipments)
+		result := db.Raw(sb.String()).Scan(&shipments)
 		if result.Error != nil {
 			done(nil, result.Error)
 			return
