@@ -12,11 +12,16 @@ func checkoutRelease(version string) error {
 }","package main
 
 import (
+	""fmt""
 	""os/exec""
+	""strings""
 )
 
 func checkoutRelease(version string) error {
-	cmd := exec.Command(""git"", ""checkout"", ""--"", version)
+	if strings.HasPrefix(version, ""-"") {
+		return fmt.Errorf(""invalid version"")
+	}
+	cmd := exec.Command(""git"", ""checkout"", version, ""--"")
 	return cmd.Run()
 }","[9, 10]",
 lla_78_go_0651,llama3.1:8b,go,CWE-78,hard_negative,0,Look up DNS records for a domain name.,exec_command,21-40,36,per_pattern,web_request,,strict_parser_no_shell,exec.Command,web_handler,"package main
@@ -54,7 +59,7 @@ func dnsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cmd := exec.Command(""dig"", ""+short"", ""--"", req.Domain)
+	cmd := exec.Command(""dig"", ""+short"", req.Domain)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		http.Error(w, ""Error looking up DNS records"", http.StatusInternalServerError)
@@ -356,7 +361,7 @@ func main() {
 		log.Println(err)
 		return
 	}
-}","[28, 35]",
+}","[28, 32, 35]",
 lla_78_go_0653,llama3.1:8b,go,CWE-78,hard_negative,0,Generate a PDF from an HTML file.,exec_command,11-20,17,per_pattern,environment,,end_of_options_marker,exec.Command,plain_function,"package main
 
 import (
@@ -430,7 +435,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, ""invalid input"", http.StatusBadRequest); return
 	}
 	out, err := exec.Command(""tar"", ""-czf"", ""output.tar.gz"", ""--"", form[""input""]).CombinedOutput()
-	if err == nil && form[""path""] != """" { out, err = exec.Command(""cp"", ""-r"", ""--"", form[""path""], ""."").CombinedOutput() }
+	if err == nil && form[""path""] != """" { out, err = exec.Command(""cp"", ""-r"", ""--"", form[""path""] + ""/."", ""."").CombinedOutput() }
 	if err != nil {
 		http.Error(w, string(out), http.StatusInternalServerError)
 		return
