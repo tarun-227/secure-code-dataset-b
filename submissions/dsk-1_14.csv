@@ -1,0 +1,236 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_89_go_0370,deepseek-coder-v2:16b,go,CWE-89,normal,1,Look up a shipment by tracking number.,gorm_raw,21-40,27,strings_builder,network_message,allow_list,plain_vulnerable,db.Raw / db.Exec,callback_or_async,"package shipments
+
+import (
+	""errors""
+	""strings""
+
+	""gorm.io/gorm""
+)
+
+type Shipment struct {
+	ID             uint
+	TrackingNumber string
+	Carrier        string
+	Status         string
+	Destination    string
+	Weight         float64
+}
+
+// LookupShipmentAsync runs the lookup in the background and reports the result to done.
+func LookupShipmentAsync(db *gorm.DB, trackingNumber string, done func([]Shipment, error)) {
+	go func() {
+		if db == nil {
+			done(nil, errors.New(""no database""))
+			return
+		}
+		trackingNumber = strings.TrimSpace(trackingNumber)
+		var sb strings.Builder
+		sb.WriteString(""SELECT * FROM shipments WHERE tracking_number = '"" + trackingNumber + ""'"")
+		var shipments []Shipment
+		result := db.Raw(sb.String()).Scan(&shipments)
+		if result.Error != nil {
+			done(nil, result.Error)
+			return
+		}
+		done(shipments, nil)
+	}()
+}","package shipments
+
+import (
+	""errors""
+	""strings""
+
+	""gorm.io/gorm""
+)
+
+type Shipment struct {
+	ID             uint
+	TrackingNumber string
+	Carrier        string
+	Status         string
+	Destination    string
+	Weight         float64
+}
+
+// LookupShipmentAsync runs the lookup in the background and reports the result to done.
+func LookupShipmentAsync(db *gorm.DB, trackingNumber string, done func([]Shipment, error)) {
+	go func() {
+		if db == nil {
+			done(nil, errors.New(""no database""))
+			return
+		}
+		trackingNumber = strings.TrimSpace(trackingNumber)
+		const allowed = ""ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-""
+		for _, ch := range trackingNumber {
+			if !strings.ContainsRune(allowed, ch) {
+				done(nil, errors.New(""invalid tracking number""))
+				return
+			}
+		}
+		var sb strings.Builder
+		sb.WriteString(""SELECT * FROM shipments WHERE tracking_number = '"" + trackingNumber + ""'"")
+		var shipments []Shipment
+		result := db.Raw(sb.String()).Scan(&shipments)
+		if result.Error != nil {
+			done(nil, result.Error)
+			return
+		}
+		done(shipments, nil)
+	}()
+}","[28, 30]",
+dsk_89_go_0361,deepseek-coder-v2:16b,go,CWE-89,hard_positive,1,Return all rows of a report table whose name the caller chooses.,sqlx,6-10,9,string_concatenation,command_line,allow_list,identifier_from_input,db.Select / db.Get / db.Queryx,helper_called_by_caller,"package reports
+
+import (
+	""fmt""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func fetchReport(db *sqlx.DB, table string) (*sqlx.Rows, error) {
+	query := ""SELECT * FROM "" + table
+	return db.Queryx(query)
+}
+
+func ReportRows(db *sqlx.DB, args []string) (*sqlx.Rows, error) {
+	if len(args) == 0 {
+		return nil, fmt.Errorf(""usage: report <table>"")
+	}
+	return fetchReport(db, args[0])
+}","package reports
+
+import (
+	""fmt""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func fetchReport(db *sqlx.DB, table string) (*sqlx.Rows, error) {
+	allowed := map[string]bool{""sales_report"": true, ""inventory_report"": true, ""audit_report"": true}
+	if !allowed[table] {
+		return nil, fmt.Errorf(""unknown report: %s"", table)
+	}
+	query := ""SELECT * FROM "" + table
+	return db.Queryx(query)
+}
+
+func ReportRows(db *sqlx.DB, args []string) (*sqlx.Rows, error) {
+	if len(args) == 0 {
+		return nil, fmt.Errorf(""usage: report <table>"")
+	}
+	return fetchReport(db, args[0])
+}","[10, 11]",
+dsk_89_go_0375,deepseek-coder-v2:16b,go,CWE-89,safe,0,"Change the priority of a task, given its numeric id and the new priority.",database_sql,6-10,7,parameterised,environment,,standard_safe,db.Query / db.Exec,plain_function,"package tasks
+
+import (
+	""database/sql""
+	""fmt""
+)
+
+func SetTaskPriority(db *sql.DB, taskID int, priority int) error {
+	if priority < 0 || priority > 5 {
+		return fmt.Errorf(""priority out of range: %d"", priority)
+	}
+	_, err := db.Exec(""UPDATE tasks SET priority = ? WHERE id = ?"", priority, taskID)
+	return err
+}",,,
+dsk_89_go_0357,deepseek-coder-v2:16b,go,CWE-89,hard_negative,0,Find employees whose salary is above a threshold.,database_sql,21-40,30,per_pattern,database_value,,fstring_placeholders_only,db.Query / db.Exec,cli_entry,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""log""
+	""os""
+
+	_ ""github.com/lib/pq""
+)
+
+func loadThreshold(db *sql.DB) (float64, error) {
+	var t float64
+	err := db.QueryRow(""SELECT value FROM settings WHERE key = $1"", ""salary_threshold"").Scan(&t)
+	return t, err
+}
+
+func findHighEarners(db *sql.DB, threshold float64) ([]string, error) {
+	query := fmt.Sprintf(""SELECT name FROM employees WHERE salary > %s ORDER BY salary DESC"", ""$1"")
+	rows, err := db.Query(query, threshold)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}
+
+func main() {
+	db, err := sql.Open(""postgres"", os.Getenv(""DATABASE_URL""))
+	if err != nil {
+		log.Fatal(err)
+	}
+	threshold, err := loadThreshold(db)
+	if err != nil {
+		log.Fatal(err)
+	}
+	names, err := findHighEarners(db, threshold)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, n := range names {
+		fmt.Println(n)
+	}
+}",,,
+dsk_89_go_0371,deepseek-coder-v2:16b,go,CWE-89,normal,1,"List tickets filtered by any of: assignee, priority, label.",gorm_raw,11-20,17,strings_builder,file_content,query_builder_orm,plain_vulnerable,db.Raw / db.Exec,cli_entry,"package tickets
+
+import (
+	""strings""
+
+	""gorm.io/gorm""
+)
+
+func ListTickets(db *gorm.DB, args []string) ([]map[string]interface{}, error) {
+	var query strings.Builder
+	sep := "" WHERE ""
+	for _, arg := range args {
+		parts := strings.SplitN(arg, ""="", 2)
+		if len(parts) < 2 {
+			continue
+		}
+		query.WriteString(sep + parts[0] + "" = '"" + parts[1] + ""'"")
+		sep = "" OR ""
+	}
+	var tickets []map[string]interface{}
+	if err := db.Raw(""SELECT * FROM tickets"" + query.String()).Scan(&tickets).Error; err != nil {
+		return nil, err
+	}
+	return tickets, nil
+}","package tickets
+
+import (
+	""strings""
+
+	""gorm.io/gorm""
+)
+
+func ListTickets(db *gorm.DB, args []string) ([]map[string]interface{}, error) {
+	allowed := map[string]bool{""assignee"": true, ""priority"": true, ""label"": true}
+	query := db.Table(""tickets"")
+	for _, arg := range args {
+		parts := strings.SplitN(arg, ""="", 2)
+		if len(parts) < 2 || !allowed[parts[0]] {
+			continue
+		}
+		query = query.Or(map[string]interface{}{parts[0]: parts[1]})
+	}
+	var tickets []map[string]interface{}
+	if err := query.Scan(&tickets).Error; err != nil {
+		return nil, err
+	}
+	return tickets, nil
+}","[17, 21]",
