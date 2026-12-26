@@ -142,14 +142,14 @@ func readRecipe() ([]byte, error) {
 		log.Printf(""invalid base dir: %v"", err)
 		return nil, err
 	}
-	filePath := filepath.Join(absBase, recipeName+"".txt"")
-	cleaned := filepath.Clean(filePath)
-	rel, err := filepath.Rel(absBase, cleaned)
-	if err != nil || rel == "".."" || strings.HasPrefix(rel, ""..""+string(os.PathSeparator)) {
+	cleaned := recipeName + "".txt""
+	root, err := os.OpenRoot(absBase)
+	if err != nil {
 		log.Printf(""rejected path: %s"", cleaned)
-		return nil, os.ErrPermission
+		return nil, err
 	}
-	content, err := os.ReadFile(cleaned)
+	defer root.Close()
+	content, err := root.ReadFile(cleaned)
 	if err != nil {
 		log.Printf(""read error for %s: %v"", cleaned, err)
 		return nil, err
