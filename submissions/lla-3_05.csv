@@ -5,7 +5,7 @@ lla_78_cpp_0645,llama3.1:8b,cpp,CWE-78,normal,1,Look up WHOIS information for a 
 #include <QFile>
 #include <QRegularExpression>
 
-Q_DECLARE_LOGGING_CATEGORY(whois)
+Q_LOGGING_CATEGORY(whois, ""whois"")
 
 int main(int argc, char *argv[]) {
     QCoreApplication app(argc, argv);
@@ -47,7 +47,7 @@ int main(int argc, char *argv[]) {
 #include <QFile>
 #include <regex>
 
-Q_DECLARE_LOGGING_CATEGORY(whois)
+Q_LOGGING_CATEGORY(whois, ""whois"")
 
 int main(int argc, char *argv[]) {
     QCoreApplication app(argc, argv);
@@ -89,34 +89,38 @@ int main(int argc, char *argv[]) {
     }
     return 0;
 }","[22, 24]",
-lla_78_cpp_0635,llama3.1:8b,cpp,CWE-78,hard_positive,1,Make a thumbnail of the first page of a PDF.,popen,11-20,16,string_concatenation,database_value,argv_no_shell,validates_other_variable,popen,web_handler,"#include <iostream>
-#include <string>
-#include <cstdio>
+lla_78_cpp_0635,llama3.1:8b,cpp,CWE-78,hard_positive,1,Make a thumbnail of the first page of a PDF.,popen,11-20,16,string_concatenation,database_value,argv_no_shell,validates_other_variable,popen,web_handler,"#include <cstdio>
+#include <iostream>
 #include <regex>
+#include <string>
 
-std::string pdfThumbnail(const std::string& pdfPath) {
-    std::string checkedPath = pdfPath;
-    if (!std::regex_match(checkedPath, std::regex(""[A-Za-z0-9_./-]+""))) return """";
-    std::string cmd = ""convert "" + pdfPath + "" -thumbnail 100x100 -quality 100 thumbnail.png"";
+std::string pdfThumbnail(const std::string& pdfPath, const std::string& thumbName) {
+    if (!std::regex_match(thumbName, std::regex(""[A-Za-z0-9_]+""))) return """";
+    std::string target = thumbName + "".png"";
+    std::string cmd = ""convert "" + pdfPath + ""[0] -thumbnail 100x100 "" + target;
     FILE* pipe = popen(cmd.c_str(), ""r"");
     if (!pipe) return """";
     char buffer[128];
     while (fgets(buffer, sizeof(buffer), pipe) != nullptr) {
         std::cout << buffer;
     }
-    pclose(pipe);
-    return ""thumbnail.png"";
-}","#include <iostream>
-#include <string>
-#include <cstdio>
-#include <regex>
+    if (pclose(pipe) != 0) return """";
+    return target;
+}","#include <QFileInfo>
 #include <QProcess>
+#include <cstdio>
+#include <iostream>
+#include <regex>
+#include <string>
 
-std::string pdfThumbnail(const std::string& pdfPath) {
-    std::string checkedPath = pdfPath;
-    if (!std::regex_match(checkedPath, std::regex(""[A-Za-z0-9_./-]+""))) return """";
-    int result = QProcess::execute(""convert"", {QString::fromStdString(pdfPath), ""-thumbnail"", ""100x100"", ""-quality"", ""100"", ""thumbnail.png""});
-    return result == 0 ? ""thumbnail.png"" : """";
+std::string pdfThumbnail(const std::string& pdfPath, const std::string& thumbName) {
+    if (!std::regex_match(thumbName, std::regex(""[A-Za-z0-9_]+""))) return """";
+    std::string target = thumbName + "".png"";
+    QString source = QFileInfo(QString::fromStdString(pdfPath)).absoluteFilePath() + ""[0]"";
+    if (QProcess::execute(""convert"", {source, ""-thumbnail"", ""100x100"", QString::fromStdString(target)}) != 0) {
+        return """";
+    }
+    return target;
 }","[9, 10]",
 lla_78_cpp_0650,llama3.1:8b,cpp,CWE-78,safe,0,Resize a video to a given width in pixels with ffmpeg.,boost_process,21-40,39,argv,function_argument,,standard_safe,boost::process::system with a shell command line,helper_called_by_caller,"#include <boost/process.hpp>
 #include <iostream>
@@ -127,7 +131,7 @@ lla_78_cpp_0650,llama3.1:8b,cpp,CWE-78,safe,0,Resize a video to a given width in
 namespace bp = boost::process;
 
 bool resizeVideo(const std::string& inputPath, const std::string& outputPath, int width) {
-    if (inputPath.empty() || outputPath.empty() || width <= 0) {
+    if (inputPath.empty() || outputPath.empty() || width <= 0 || outputPath.front() == '-') {
         return false;
     }
     std::vector<std::string> arguments = {
