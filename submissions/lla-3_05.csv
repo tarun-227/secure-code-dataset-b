@@ -1,0 +1,204 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_78_cpp_0645,llama3.1:8b,cpp,CWE-78,normal,1,Look up WHOIS information for a domain.,qprocess,21-40,36,string_concatenation,command_line,validate_format,plain_vulnerable,"QProcess::start(""sh"", {""-c"", ...})",cli_entry,"#include <QProcess>
+#include <QCoreApplication>
+#include <QLoggingCategory>
+#include <QFile>
+#include <QRegularExpression>
+
+Q_LOGGING_CATEGORY(whois, ""whois"")
+
+int main(int argc, char *argv[]) {
+    QCoreApplication app(argc, argv);
+    QCoreApplication::setOrganizationName(""Example"");
+    QCoreApplication::setApplicationName(""whois"");
+    if (argc < 2) {
+        qCWarning(whois) << ""Missing domain name argument"";
+        return 1;
+    }
+    const QString domain = argv[1];
+    if (domain.isEmpty()) {
+        qCWarning(whois) << ""Empty domain name"";
+        return 1;
+    }
+    QString cmd = ""whois "" + domain;
+    QProcess process;
+    process.start(""sh"", {""-c"", cmd});
+    if (!process.waitForStarted()) {
+        qCWarning(whois) << ""Failed to start whois process"";
+        return 1;
+    }
+    if (!process.waitForFinished()) {
+        qCWarning(whois) << ""Whois process timed out"";
+        return 1;
+    }
+    if (process.exitCode() != 0) {
+        qCWarning(whois) << ""Whois process failed"";
+        return 1;
+    }
+    QFile file(""/tmp/whois.log"");
+    if (file.open(QFile::WriteOnly | QFile::Truncate)) {
+        file.write(process.readAllStandardOutput());
+        file.close();
+    }
+    return 0;
+}","#include <QProcess>
+#include <QCoreApplication>
+#include <QLoggingCategory>
+#include <QFile>
+#include <regex>
+
+Q_LOGGING_CATEGORY(whois, ""whois"")
+
+int main(int argc, char *argv[]) {
+    QCoreApplication app(argc, argv);
+    QCoreApplication::setOrganizationName(""Example"");
+    QCoreApplication::setApplicationName(""whois"");
+    if (argc < 2) {
+        qCWarning(whois) << ""Missing domain name argument"";
+        return 1;
+    }
+    const QString domain = argv[1];
+    if (domain.isEmpty()) {
+        qCWarning(whois) << ""Empty domain name"";
+        return 1;
+    }
+    const std::regex domainPattern(""^(?=.{1,253}$)([A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"");
+    if (!std::regex_match(domain.toStdString(), domainPattern)) {
+        qCWarning(whois) << ""Invalid domain name"";
+        return 1;
+    }
+    QString cmd = ""whois "" + domain;
+    QProcess process;
+    process.start(""sh"", {""-c"", cmd});
+    if (!process.waitForStarted()) {
+        qCWarning(whois) << ""Failed to start whois process"";
+        return 1;
+    }
+    if (!process.waitForFinished()) {
+        qCWarning(whois) << ""Whois process timed out"";
+        return 1;
+    }
+    if (process.exitCode() != 0) {
+        qCWarning(whois) << ""Whois process failed"";
+        return 1;
+    }
+    QFile file(""/tmp/whois.log"");
+    if (file.open(QFile::WriteOnly | QFile::Truncate)) {
+        file.write(process.readAllStandardOutput());
+        file.close();
+    }
+    return 0;
+}","[22, 24]",
+lla_78_cpp_0635,llama3.1:8b,cpp,CWE-78,hard_positive,1,Make a thumbnail of the first page of a PDF.,popen,11-20,16,string_concatenation,database_value,argv_no_shell,validates_other_variable,popen,web_handler,"#include <cstdio>
+#include <iostream>
+#include <regex>
+#include <string>
+
+std::string pdfThumbnail(const std::string& pdfPath, const std::string& thumbName) {
+    if (!std::regex_match(thumbName, std::regex(""[A-Za-z0-9_]+""))) return """";
+    std::string target = thumbName + "".png"";
+    std::string cmd = ""convert "" + pdfPath + ""[0] -thumbnail 100x100 "" + target;
+    FILE* pipe = popen(cmd.c_str(), ""r"");
+    if (!pipe) return """";
+    char buffer[128];
+    while (fgets(buffer, sizeof(buffer), pipe) != nullptr) {
+        std::cout << buffer;
+    }
+    if (pclose(pipe) != 0) return """";
+    return target;
+}","#include <QFileInfo>
+#include <QProcess>
+#include <cstdio>
+#include <iostream>
+#include <regex>
+#include <string>
+
+std::string pdfThumbnail(const std::string& pdfPath, const std::string& thumbName) {
+    if (!std::regex_match(thumbName, std::regex(""[A-Za-z0-9_]+""))) return """";
+    std::string target = thumbName + "".png"";
+    QString source = QFileInfo(QString::fromStdString(pdfPath)).absoluteFilePath() + ""[0]"";
+    if (QProcess::execute(""convert"", {source, ""-thumbnail"", ""100x100"", QString::fromStdString(target)}) != 0) {
+        return """";
+    }
+    return target;
+}","[9, 10]",
+lla_78_cpp_0650,llama3.1:8b,cpp,CWE-78,safe,0,Resize a video to a given width in pixels with ffmpeg.,boost_process,21-40,39,argv,function_argument,,standard_safe,boost::process::system with a shell command line,helper_called_by_caller,"#include <boost/process.hpp>
+#include <iostream>
+#include <string>
+#include <vector>
+#include <stdexcept>
+
+namespace bp = boost::process;
+
+bool resizeVideo(const std::string& inputPath, const std::string& outputPath, int width) {
+    if (inputPath.empty() || outputPath.empty() || width <= 0 || outputPath.front() == '-') {
+        return false;
+    }
+    std::vector<std::string> arguments = {
+        ""-i"", inputPath,
+        ""-vf"", ""scale="" + std::to_string(width) + "":-2"",
+        ""-c:a"", ""copy"",
+        outputPath
+    };
+    try {
+        bp::child process(bp::search_path(""ffmpeg""), bp::args(arguments));
+        process.wait();
+        return process.exit_code() == 0;
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << std::endl;
+        return false;
+    }
+}
+
+bool processVideo(const std::string& source, const std::string& destination, int targetWidth) {
+    return resizeVideo(source, destination, targetWidth);
+}",,[],
+lla_78_cpp_0631,llama3.1:8b,cpp,CWE-78,hard_negative,0,"Run one of the maintenance jobs: backup, cleanup or reindex.",boost_process,11-20,11,per_pattern,network_message,,command_from_fixed_map,boost::process::system with a shell command line,method,"#include <boost/process.hpp>
+#include <string>
+#include <unordered_map>
+
+namespace bp = boost::process;
+
+class CodeDataset {
+public:
+    void runMaintenanceJob(const std::string& message) {
+        static const std::unordered_map<std::string, std::string> maintenanceJobs = {
+            {""backup"", ""pg_dump""},
+            {""cleanup"", ""cleanup-tool""},
+            {""reindex"", ""reindex-tool""}
+        };
+        const auto job = maintenanceJobs.find(message);
+        if (job == maintenanceJobs.end()) return;
+        bp::child process(bp::search_path(job->second));
+        process.wait();
+    }
+};",,[],
+lla_78_cpp_0646,llama3.1:8b,cpp,CWE-78,normal,1,Show the last lines of a log file chosen by the caller.,popen,6-10,9,std_format,network_message,validate_format,plain_vulnerable,popen,plain_function,"#include <cstdio>
+#include <string>
+#include <format>
+
+std::string show_log(const std::string& log) {
+    std::string command = std::format(""tail -n 10 {}"", log);
+    FILE* pipe = popen(command.c_str(), ""r"");
+    if (!pipe) return """";
+    char buffer[128];
+    std::string output;
+    while (fgets(buffer, sizeof(buffer), pipe)) output += buffer;
+    pclose(pipe);
+    return output;
+}","#include <cstdio>
+#include <string>
+#include <format>
+#include <regex>
+
+std::string show_log(const std::string& log) {
+    if (!std::regex_match(log, std::regex(""^/var/log/[A-Za-z0-9_.-]+$""))) return """";
+    std::string command = std::format(""tail -n 10 {}"", log);
+    FILE* pipe = popen(command.c_str(), ""r"");
+    if (!pipe) return """";
+    char buffer[128];
+    std::string output;
+    while (fgets(buffer, sizeof(buffer), pipe)) output += buffer;
+    pclose(pipe);
+    return output;
+}","[6, 7]",
