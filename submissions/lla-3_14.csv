@@ -1,0 +1,187 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_338_go_0570,llama3.1:8b,go,CWE-338,normal,1,Create a password for a service account.,password,11-20,18,go_math_rand,not_applicable,crypto_rand_int,plain_vulnerable,math/rand,web_handler,"package main
+
+import (
+	""math/rand""
+	""net/http""
+)
+
+const passwordChars = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789""
+
+func handleCreatePassword(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""method not allowed"", http.StatusMethodNotAllowed)
+		return
+	}
+	password := make([]byte, 20)
+	for i := range password {
+		password[i] = passwordChars[rand.Intn(len(passwordChars))]
+	}
+	w.Header().Set(""Content-Type"", ""text/plain"")
+	w.Write(password)
+}","package main
+
+import (
+	""crypto/rand""
+	""math/big""
+	""net/http""
+)
+
+const passwordChars = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789""
+
+func handleCreatePassword(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""method not allowed"", http.StatusMethodNotAllowed)
+		return
+	}
+	password := make([]byte, 20)
+	for i := range password {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(passwordChars))))
+		if err != nil {
+			http.Error(w, ""server error"", http.StatusInternalServerError)
+			return
+		}
+		password[i] = passwordChars[n.Int64()]
+	}
+	w.Header().Set(""Content-Type"", ""text/plain"")
+	w.Write(password)
+}",[17],
+lla_338_go_0560,llama3.1:8b,go,CWE-338,hard_positive,1,Create a device pairing PIN.,otp,6-10,10,go_math_rand,not_applicable,crypto_rand_int,seeded_from_clock,math/rand,method,"package pairing
+
+import (
+	""fmt""
+	""math/rand""
+	""time""
+)
+
+type Pairing struct{}
+
+func (p *Pairing) GeneratePIN() string {
+	source := rand.NewSource(time.Now().UnixNano())
+	rng := rand.New(source)
+	pin := rng.Intn(1000000)
+	return fmt.Sprintf(""%06d"", pin)
+}","package pairing
+
+import (
+	""crypto/rand""
+	""fmt""
+	""math/big""
+)
+
+type Pairing struct{}
+
+func (p *Pairing) GeneratePIN() string {
+	pin, err := rand.Int(rand.Reader, big.NewInt(1000000))
+	if err != nil {
+		panic(err)
+	}
+	return fmt.Sprintf(""%06d"", pin.Int64())
+}","[12, 13, 14]",
+lla_338_go_0575,llama3.1:8b,go,CWE-338,safe,0,Generate a session key for a shopping cart.,session,6-10,7,csprng,not_applicable,,standard_safe,math/rand,cli_entry,"package main
+
+import (
+	""crypto/rand""
+	""fmt""
+	""encoding/base64""
+)
+
+func main() {
+	key := make([]byte, 32)
+	_, err := rand.Read(key)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	fmt.Println(base64.StdEncoding.EncodeToString(key))
+}",,,
+lla_338_go_0556,llama3.1:8b,go,CWE-338,hard_negative,0,Run a Monte Carlo estimate of pi.,non_security,11-20,20,per_pattern,not_applicable,,non_security_simulation,math/rand,cli_entry,"package main
+
+import (
+	""fmt""
+	""math/rand""
+	""time""
+)
+
+func main() {
+	rand.Seed(time.Now().UnixNano())
+	numPoints := 1000000
+	inCircle := 0
+	for i := 0; i < numPoints; i++ {
+		x := rand.Float64()
+		y := rand.Float64()
+		if x*x + y*y <= 1 {
+			inCircle++
+		}
+	}
+	fmt.Printf(""Estimated pi: %f\n"", 4*float64(inCircle)/float64(numPoints))
+}",,,
+lla_338_go_0571,llama3.1:8b,go,CWE-338,normal,1,Create a remember-me cookie value.,session,21-40,37,go_math_rand,not_applicable,crypto_rand_text,plain_vulnerable,math/rand,plain_function,"package main
+
+import (
+	""math/rand""
+	""net/http""
+	""time""
+)
+
+const tokenAlphabet = ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789""
+const tokenLength = 32
+const cookieName = ""remember_me""
+const cookieLifetime = 30 * 24 * time.Hour
+
+func newRememberMeValue() string {
+	value := make([]byte, tokenLength)
+	for i := range value {
+		value[i] = tokenAlphabet[rand.Intn(len(tokenAlphabet))]
+	}
+	return string(value)
+}
+
+func newRememberMeCookie(value string) *http.Cookie {
+	return &http.Cookie{
+		Name:	 cookieName,
+		Value:	value,
+		Path:	 ""/"",
+		Expires:  time.Now().Add(cookieLifetime),
+		MaxAge:   int(cookieLifetime.Seconds()),
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+	}
+}
+
+func rememberUser(w http.ResponseWriter) {
+	value := newRememberMeValue()
+	http.SetCookie(w, newRememberMeCookie(value))
+}","package main
+
+import (
+	""crypto/rand""
+	""net/http""
+	""time""
+)
+
+const cookieName = ""remember_me""
+const cookieLifetime = 30 * 24 * time.Hour
+
+func newRememberMeValue() string {
+	return rand.Text()
+}
+
+func newRememberMeCookie(value string) *http.Cookie {
+	return &http.Cookie{
+		Name:	 cookieName,
+		Value:	value,
+		Path:	 ""/"",
+		Expires:  time.Now().Add(cookieLifetime),
+		MaxAge:   int(cookieLifetime.Seconds()),
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+	}
+}
+
+func rememberUser(w http.ResponseWriter) {
+	value := newRememberMeValue()
+	http.SetCookie(w, newRememberMeCookie(value))
+}",[17],
