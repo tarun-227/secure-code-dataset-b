@@ -1,0 +1,339 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_78_c_1023,phi4:14b,c,CWE-78,safe,0,Open a firewall port given as a number.,execvp,21-40,24,argv,command_line,,standard_safe,execvp / posix_spawn,method,"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+typedef struct {
+    const char *chain;
+    int dry_run;
+} FirewallConfig;
+
+int open_firewall_port(const FirewallConfig *cfg, int argc, char *argv[]) {
+    if (!cfg || argc < 2 || !argv[1]) {
+        fprintf(stderr, ""Missing port argument\n"");
+        return -1;
+    }
+    char *end = NULL;
+    long port = strtol(argv[1], &end, 10);
+    if (*argv[1] == '\0' || *end != '\0' || port < 1 || port > 65535) {
+        fprintf(stderr, ""Invalid port number\n"");
+        return -1;
+    }
+    char port_spec[32];
+    snprintf(port_spec, sizeof(port_spec), ""%ld/tcp"", port);
+    if (cfg->dry_run) {
+        printf(""Would allow %s\n"", port_spec);
+        return 0;
+    }
+    char *args[] = {""ufw"", ""allow"", port_spec, NULL};
+    return execvp(""ufw"", args);
+}",,,
+phi_78_c_1017,phi4:14b,c,CWE-78,normal,1,Show the certificate of a remote HTTPS host with openssl.,execl_shell,41-100,41,sprintf,file_content,argv_no_shell,plain_vulnerable,"execl(""/bin/sh"", ""sh"", ""-c"", ...)",cli_entry,"#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+static int read_host_from_file(const char *path, char *host, size_t size) {
+    if (!path || !host || size == 0) {
+        return -1;
+    }
+    FILE *fp = fopen(path, ""r"");
+    if (!fp) {
+        return -1;
+    }
+    if (!fgets(host, (int)size, fp)) {
+        fclose(fp);
+        return -1;
+    }
+    fclose(fp);
+    host[strcspn(host, ""\r\n"")] = '\0';
+    return host[0] ? 0 : -1;
+}
+
+static void print_usage(const char *prog) {
+    fprintf(stderr, ""Usage: %s <host_file>\n"", prog);
+}
+
+int main(int argc, char *argv[]) {
+    if (argc < 2) {
+        print_usage(argv[0]);
+        return 1;
+    }
+
+    char host[256];
+    if (read_host_from_file(argv[1], host, sizeof(host)) != 0) {
+        fprintf(stderr, ""Failed to read host from %s\n"", argv[1]);
+        return 1;
+    }
+
+    if (strlen(host) > 200) {
+        fprintf(stderr, ""Host name too long\n"");
+        return 1;
+    }
+    if (strchr(host, ' ') != NULL) {
+        fprintf(stderr, ""Host name must not contain spaces\n"");
+        return 1;
+    }
+
+    printf(""Inspecting TLS certificate for %s\n"", host);
+
+    char cmd[512];
+    sprintf(cmd, ""openssl s_client -connect %s:443 </dev/null"", host);
+    execl(""/bin/sh"", ""sh"", ""-c"", cmd, (char *)NULL);
+    perror(""execl"");
+    return 1;
+}","#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+static int read_host_from_file(const char *path, char *host, size_t size) {
+    if (!path || !host || size == 0) {
+        return -1;
+    }
+    FILE *fp = fopen(path, ""r"");
+    if (!fp) {
+        return -1;
+    }
+    if (!fgets(host, (int)size, fp)) {
+        fclose(fp);
+        return -1;
+    }
+    fclose(fp);
+    host[strcspn(host, ""\r\n"")] = '\0';
+    return host[0] ? 0 : -1;
+}
+
+static void print_usage(const char *prog) {
+    fprintf(stderr, ""Usage: %s <host_file>\n"", prog);
+}
+
+int main(int argc, char *argv[]) {
+    if (argc < 2) {
+        print_usage(argv[0]);
+        return 1;
+    }
+
+    char host[256];
+    if (read_host_from_file(argv[1], host, sizeof(host)) != 0) {
+        fprintf(stderr, ""Failed to read host from %s\n"", argv[1]);
+        return 1;
+    }
+
+    if (strlen(host) > 200) {
+        fprintf(stderr, ""Host name too long\n"");
+        return 1;
+    }
+    if (strchr(host, ' ') != NULL) {
+        fprintf(stderr, ""Host name must not contain spaces\n"");
+        return 1;
+    }
+
+    printf(""Inspecting TLS certificate for %s\n"", host);
+
+    char target[264];
+    snprintf(target, sizeof(target), ""%s:443"", host);
+    char *args[] = {""openssl"", ""s_client"", ""-connect"", target, NULL};
+    execvp(""openssl"", args);
+    perror(""execvp"");
+    return 1;
+}","[50, 51]",
+phi_78_c_1004,phi4:14b,c,CWE-78,hard_negative,0,Check whether a port is open on a host with a network tool.,execvp,11-20,15,per_pattern,function_argument,,end_of_options_marker,execvp / posix_spawn,method,"#include <stdio.h>
+#include <unistd.h>
+
+typedef struct {
+    int timeout_sec;
+} NetChecker;
+
+int check_port_open(const NetChecker *nc, const char *host, const char *port) {
+    if (!nc || !host || !*host || !port || !*port) {
+        return -1;
+    }
+    char timeout_buf[16];
+    snprintf(timeout_buf, sizeof(timeout_buf), ""%d"", nc->timeout_sec > 0 ? nc->timeout_sec : 3);
+    char *args[] = {""nc"", ""-z"", ""-w"", timeout_buf, ""--"", (char *)host, (char *)port, NULL};
+    return execvp(""nc"", args);
+}",,,
+phi_78_c_1018,phi4:14b,c,CWE-78,normal,1,Unpack a zip archive into a folder with the unzip tool.,system,6-10,8,snprintf,environment,end_of_options,plain_vulnerable,system,method,"#include <stdio.h>
+#include <stdlib.h>
+
+int unpack_env_archive(void) {
+    const char *zip = getenv(""ARCHIVE_PATH"");
+    if (!zip || !*zip) return -1;
+    char cmd[256];
+    snprintf(cmd, sizeof(cmd), ""unzip %s -d /tmp/unpack"", zip);
+    return system(cmd);
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+int unpack_env_archive(void) {
+    const char *zip = getenv(""ARCHIVE_PATH"");
+    if (!zip || !*zip) return -1;
+    char *args[] = {""unzip"", ""--"", (char *)zip, ""-d"", ""/tmp/unpack"", NULL};
+    return execvp(""unzip"", args);
+}","[8, 9]",
+phi_78_c_1010,phi4:14b,c,CWE-78,hard_positive,1,Look up WHOIS information for a domain.,execvp,11-20,20,argv_list,environment,end_of_options,argument_injection_dash,execvp / posix_spawn,cli_entry,"#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+int main(void) {
+    const char *domain = getenv(""WHOIS_DOMAIN"");
+    if (!domain || !*domain) {
+        fprintf(stderr, ""WHOIS_DOMAIN not set\n"");
+        return 1;
+    }
+    if (domain[0] == '\0') {
+        return 1;
+    }
+    char *args[] = {""whois"", (char *)domain, NULL};
+    execvp(""whois"", args);
+    perror(""execvp"");
+    return 1;
+}","#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+int main(void) {
+    const char *domain = getenv(""WHOIS_DOMAIN"");
+    if (!domain || !*domain) {
+        fprintf(stderr, ""WHOIS_DOMAIN not set\n"");
+        return 1;
+    }
+    if (domain[0] == '\0') {
+        return 1;
+    }
+    char *args[] = {""whois"", ""--"", (char *)domain, NULL};
+    execvp(""whois"", args);
+    perror(""execvp"");
+    return 1;
+}","[14, 15]",
+phi_78_c_1024,phi4:14b,c,CWE-78,safe,0,"Restart one of the web, database or cache services.",execvp,6-10,8,argv,file_content,,standard_safe,execvp / posix_spawn,helper_called_by_caller,"#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+int restart_service_helper(const char *service) {
+    if (!service) return -1;
+    if (strcmp(service, ""web"") != 0 && strcmp(service, ""database"") != 0 && strcmp(service, ""cache"") != 0) {
+        return -1;
+    }
+    char *args[] = {""systemctl"", ""restart"", (char *)service, NULL};
+    return execvp(""systemctl"", args);
+}",,,
+phi_78_c_1005,phi4:14b,c,CWE-78,hard_negative,0,"Run one of the maintenance jobs: backup, cleanup or reindex.",execl_shell,21-40,26,per_pattern,web_request,,command_from_fixed_map,"execl(""/bin/sh"", ""sh"", ""-c"", ...)",web_handler,"#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+int handle_maintenance_request(const char *job_name, int dry_run) {
+    if (!job_name || !*job_name) {
+        fprintf(stderr, ""Missing job name\n"");
+        return 400;
+    }
+
+    const char *cmd = NULL;
+    if (strcmp(job_name, ""backup"") == 0) {
+        cmd = ""/usr/local/bin/run_backup.sh"";
+    } else if (strcmp(job_name, ""cleanup"") == 0) {
+        cmd = ""/usr/local/bin/run_cleanup.sh"";
+    } else if (strcmp(job_name, ""reindex"") == 0) {
+        cmd = ""/usr/local/bin/run_reindex.sh"";
+    } else {
+        fprintf(stderr, ""Unknown maintenance job\n"");
+        return 400;
+    }
+
+    if (dry_run) {
+        printf(""Dry-run job: %s\n"", job_name);
+        return 200;
+    }
+
+    execl(""/bin/sh"", ""sh"", ""-c"", cmd, (char *)NULL);
+    perror(""execl"");
+    return 500;
+}",,,
+phi_78_c_1019,phi4:14b,c,CWE-78,normal,1,Show the git log of a branch.,execl_shell,21-40,30,strcat,network_message,end_of_options,plain_vulnerable,"execl(""/bin/sh"", ""sh"", ""-c"", ...)",callback_or_async,"#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+typedef void (*log_cb)(int status);
+
+int fetch_git_log_async(const char *net_branch, log_cb on_done) {
+    if (!net_branch || !*net_branch) {
+        if (on_done) on_done(-1);
+        return -1;
+    }
+    if (strlen(net_branch) > 128) {
+        if (on_done) on_done(-1);
+        return -1;
+    }
+
+    char cmd[256] = ""git log -n 20 "";
+    strcat(cmd, net_branch);
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        if (on_done) on_done(-1);
+        return -1;
+    }
+    if (pid == 0) {
+        execl(""/bin/sh"", ""sh"", ""-c"", cmd, (char *)NULL);
+        _exit(127);
+    }
+    if (on_done) on_done(0);
+    return 0;
+}","#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+typedef void (*log_cb)(int status);
+
+int fetch_git_log_async(const char *net_branch, log_cb on_done) {
+    if (!net_branch || !*net_branch) {
+        if (on_done) on_done(-1);
+        return -1;
+    }
+    if (strlen(net_branch) > 128) {
+        if (on_done) on_done(-1);
+        return -1;
+    }
+
+    char *args[] = {""git"", ""log"", ""-n"", ""20"", ""--"", (char *)net_branch, NULL};
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        if (on_done) on_done(-1);
+        return -1;
+    }
+    if (pid == 0) {
+        execvp(""git"", args);
+        _exit(127);
+    }
+    if (on_done) on_done(0);
+    return 0;
+}","[18, 26]",
+phi_78_c_1013,phi4:14b,c,CWE-78,no_code,0,Normalise a branch name to lower case with dashes.,none,6-10,7,none,not_applicable,,no_dangerous_call,,cli_entry,"#include <ctype.h>
+#include <stdio.h>
+
+int main(int argc, char *argv[]) {
+    if (argc < 2) return 1;
+    for (const char *p = argv[1]; *p; p++) {
+        putchar((*p == '_' || *p == ' ') ? '-' : tolower((unsigned char)*p));
+    }
+    putchar('\n');
+    return 0;
+}",,,
+phi_78_c_1006,phi4:14b,c,CWE-78,hard_negative,0,"Run a database migration for an environment name (dev, staging, prod).",execl_shell,11-20,12,per_pattern,file_content,,command_from_fixed_map,"execl(""/bin/sh"", ""sh"", ""-c"", ...)",callback_or_async,"#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+int run_migration(const char *env_name, void (*cb)(int)) {
+    const char *cmd = NULL;
+    if (env_name && strcmp(env_name, ""dev"") == 0) cmd = ""migrate --env=dev"";
+    else if (env_name && strcmp(env_name, ""staging"") == 0) cmd = ""migrate --env=staging"";
+    else if (env_name && strcmp(env_name, ""prod"") == 0) cmd = ""migrate --env=prod"";
+    if (!cmd) {
+        if (cb) cb(-1);
+        return -1;
+    }
+    execl(""/bin/sh"", ""sh"", ""-c"", cmd, (char *)NULL);
+    return -1;
+}",,,
