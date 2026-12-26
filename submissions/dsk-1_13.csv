@@ -75,11 +75,11 @@ import (
 	""database/sql""
 	""fmt""
 	""net/http""
-	""strconv""
 )
 
 func TopScores(db *sql.DB, w http.ResponseWriter, r *http.Request) {
-	n, _ := strconv.Atoi(r.URL.Query().Get(""n""))
+	var n int
+	db.QueryRow(""SELECT value FROM settings WHERE name = 'top_n'"").Scan(&n)
 	rows, err := db.Query(fmt.Sprintf(""SELECT score FROM scores ORDER BY score DESC LIMIT %d"", n))
 	if err != nil {
 		http.Error(w, ""query failed"", http.StatusInternalServerError)
@@ -195,7 +195,6 @@ dsk_89_go_0355,deepseek-coder-v2:16b,go,CWE-89,hard_negative,0,Archive messages 
 import (
 	""fmt""
 	""net/http""
-	""strconv""
 	""time""
 
 	""gorm.io/gorm""
@@ -205,9 +204,10 @@ const messageTable = ""messages""
 
 func ArchiveOldMessages(db *gorm.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		days, err := strconv.Atoi(r.FormValue(""days""))
+		var days int
+		err := db.Raw(""SELECT value FROM settings WHERE name = ?"", ""archive_days"").Scan(&days).Error
 		if err != nil || days < 1 {
-			http.Error(w, ""days must be a positive number"", http.StatusBadRequest)
+			http.Error(w, ""invalid archive setting"", http.StatusInternalServerError)
 			return
 		}
 		cutoff := time.Now().AddDate(0, 0, -days)
@@ -332,6 +332,7 @@ dsk_89_go_0363,deepseek-coder-v2:16b,go,CWE-89,no_code,0,Convert a price in cent
 
 import (
 	""fmt""
+	""net/http""
 	""strings""
 )
 
@@ -385,6 +386,15 @@ func FormatCents(cents int64, code string) string {
 		sign = ""-""
 	}
 	return sign + c.Symbol + digits + fmt.Sprintf("".%02d"", frac)
+}
+
+var catalogPrices = []int64{499, 125000, 9999999}
+
+func PriceHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set(""Content-Type"", ""text/plain; charset=utf-8"")
+	for _, cents := range catalogPrices {
+		fmt.Fprintln(w, FormatCents(cents, ""USD""))
+	}
 }",,,
 dsk_89_go_0356,deepseek-coder-v2:16b,go,CWE-89,hard_negative,0,Sort the product list by a caller-chosen column and direction.,sqlx,11-20,20,per_pattern,web_request,,allow_listed_identifier,db.Select / db.Get / db.Queryx,web_handler,"package catalog
 
