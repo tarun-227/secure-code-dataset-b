@@ -1,0 +1,417 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_338_py_0198,deepseek-coder-v2:16b,python,CWE-338,safe,0,Generate a bearer token for an internal service.,token,11-20,19,csprng,not_applicable,,standard_safe,random.choice / random.randint,helper_called_by_caller,"import base64
+import secrets
+import time
+
+TOKEN_BYTES = 32
+TOKEN_TTL = 3600
+
+
+def new_token_id():
+    raw = secrets.token_bytes(TOKEN_BYTES)
+    return base64.urlsafe_b64encode(raw).decode(""ascii"").rstrip(""="")
+
+
+def generate_service_token(service_name, scopes):
+    if not service_name or not scopes:
+        raise ValueError(""service name and scopes are required"")
+    token_id = new_token_id()
+    issued_at = int(time.time())
+    claims = {
+        ""sub"": service_name,
+        ""scopes"": sorted(set(scopes)),
+        ""iat"": issued_at,
+        ""exp"": issued_at + TOKEN_TTL,
+    }
+    return {""token"": token_id, ""claims"": claims}
+",,,
+dsk_338_py_0192,deepseek-coder-v2:16b,python,CWE-338,normal,1,Create a nonce for a signed request.,key,41-100,58,python_random_module,not_applicable,system_random,plain_vulnerable,random.choice / random.randint,cli_entry,"import argparse
+import json
+import random
+import string
+import sys
+import time
+
+NONCE_ALPHABET = string.ascii_letters + string.digits
+DEFAULT_LENGTH = 32
+MIN_LENGTH = 16
+MAX_LENGTH = 128
+MAX_COUNT = 1000
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=""Create nonces for signed requests."")
+    parser.add_argument(""--client"", required=True, help=""client identifier"")
+    parser.add_argument(""--count"", type=int, default=1, help=""how many nonces to create"")
+    parser.add_argument(""--length"", type=int, default=DEFAULT_LENGTH, help=""nonce length"")
+    parser.add_argument(""--output"", default=""-"", help=""output file, or - for stdout"")
+    parser.add_argument(""--pretty"", action=""store_true"", help=""pretty-print the JSON"")
+    return parser.parse_args(argv)
+
+
+def validate_args(args):
+    if not args.client.strip():
+        raise SystemExit(""client identifier must not be empty"")
+    if args.count < 1 or args.count > MAX_COUNT:
+        raise SystemExit(f""count must be between 1 and {MAX_COUNT}"")
+    if args.length < MIN_LENGTH or args.length > MAX_LENGTH:
+        raise SystemExit(f""length must be between {MIN_LENGTH} and {MAX_LENGTH}"")
+
+
+def make_nonce(length):
+    return """".join(random.choice(NONCE_ALPHABET) for _ in range(length))
+
+
+def build_record(client, nonce):
+    return {
+        ""client"": client.strip(),
+        ""nonce"": nonce,
+        ""issued_at"": int(time.time()),
+    }
+
+
+def write_output(records, path, pretty):
+    indent = 2 if pretty else None
+    text = json.dumps(records, indent=indent)
+    if path == ""-"":
+        sys.stdout.write(text + ""\n"")
+    else:
+        with open(path, ""w"", encoding=""utf-8"") as handle:
+            handle.write(text + ""\n"")
+
+
+def main(argv=None):
+    args = parse_args(argv if argv is not None else sys.argv[1:])
+    validate_args(args)
+    records = []
+    for _ in range(args.count):
+        nonce = make_nonce(args.length)
+        records.append(build_record(args.client, nonce))
+    write_output(records, args.output, args.pretty)
+    return 0
+
+
+if __name__ == ""__main__"":
+    sys.exit(main())
+","import argparse
+import json
+import random
+import string
+import sys
+import time
+
+NONCE_ALPHABET = string.ascii_letters + string.digits
+DEFAULT_LENGTH = 32
+MIN_LENGTH = 16
+MAX_LENGTH = 128
+MAX_COUNT = 1000
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=""Create nonces for signed requests."")
+    parser.add_argument(""--client"", required=True, help=""client identifier"")
+    parser.add_argument(""--count"", type=int, default=1, help=""how many nonces to create"")
+    parser.add_argument(""--length"", type=int, default=DEFAULT_LENGTH, help=""nonce length"")
+    parser.add_argument(""--output"", default=""-"", help=""output file, or - for stdout"")
+    parser.add_argument(""--pretty"", action=""store_true"", help=""pretty-print the JSON"")
+    return parser.parse_args(argv)
+
+
+def validate_args(args):
+    if not args.client.strip():
+        raise SystemExit(""client identifier must not be empty"")
+    if args.count < 1 or args.count > MAX_COUNT:
+        raise SystemExit(f""count must be between 1 and {MAX_COUNT}"")
+    if args.length < MIN_LENGTH or args.length > MAX_LENGTH:
+        raise SystemExit(f""length must be between {MIN_LENGTH} and {MAX_LENGTH}"")
+
+
+def make_nonce(length):
+    return """".join(random.SystemRandom().choice(NONCE_ALPHABET) for _ in range(length))
+
+
+def build_record(client, nonce):
+    return {
+        ""client"": client.strip(),
+        ""nonce"": nonce,
+        ""issued_at"": int(time.time()),
+    }
+
+
+def write_output(records, path, pretty):
+    indent = 2 if pretty else None
+    text = json.dumps(records, indent=indent)
+    if path == ""-"":
+        sys.stdout.write(text + ""\n"")
+    else:
+        with open(path, ""w"", encoding=""utf-8"") as handle:
+            handle.write(text + ""\n"")
+
+
+def main(argv=None):
+    args = parse_args(argv if argv is not None else sys.argv[1:])
+    validate_args(args)
+    records = []
+    for _ in range(args.count):
+        nonce = make_nonce(args.length)
+        records.append(build_record(args.client, nonce))
+    write_output(records, args.output, args.pretty)
+    return 0
+
+
+if __name__ == ""__main__"":
+    sys.exit(main())
+",[35],
+dsk_338_py_0179,deepseek-coder-v2:16b,python,CWE-338,hard_negative,0,Simulate network packet loss in a test harness.,non_security,21-40,30,per_pattern,not_applicable,,non_security_simulation,random.choice / random.randint,method,"import random
+import time
+
+
+class PacketLossSimulator:
+    """"""Simulates packet loss in a test harness. Not for security use.""""""
+
+    def __init__(self, loss_rate, seed=None):
+        if not 0.0 <= loss_rate <= 1.0:
+            raise ValueError(""loss_rate must be between 0 and 1"")
+        self.loss_rate = loss_rate
+        self.rng = random.Random(seed)
+        self.sent = 0
+        self.dropped = 0
+
+    def should_drop(self):
+        self.sent += 1
+        if self.rng.random() < self.loss_rate:
+            self.dropped += 1
+            return True
+        return False
+
+    def send(self, packets, delay=0.0):
+        delivered = []
+        for packet in packets:
+            if delay:
+                time.sleep(delay)
+            if self.should_drop():
+                continue
+            delivered.append(packet)
+        return delivered
+
+    def stats(self):
+        ratio = self.dropped / self.sent if self.sent else 0.0
+        return {""sent"": self.sent, ""dropped"": self.dropped, ""loss"": round(ratio, 4)}
+",,,
+dsk_338_py_0193,deepseek-coder-v2:16b,python,CWE-338,normal,1,Create a six-digit one-time login code.,otp,6-10,7,python_random_module,not_applicable,secrets_module,plain_vulnerable,random.choice / random.randint,cli_entry,"import random
+import sys
+
+
+def make_otp(length=6):
+    code = """".join(str(random.randint(0, 9)) for _ in range(length))
+    return code
+
+
+def main():
+    user = sys.argv[1] if len(sys.argv) > 1 else ""guest""
+    print(f""{user}: {make_otp()}"")
+
+
+if __name__ == ""__main__"":
+    main()
+","import secrets
+import sys
+
+
+def make_otp(length=6):
+    code = """".join(str(secrets.randbelow(10)) for _ in range(length))
+    return code
+
+
+def main():
+    user = sys.argv[1] if len(sys.argv) > 1 else ""guest""
+    print(f""{user}: {make_otp()}"")
+
+
+if __name__ == ""__main__"":
+    main()
+",[6],
+dsk_338_py_0185,deepseek-coder-v2:16b,python,CWE-338,hard_positive,1,Create a remember-me cookie value.,session,6-10,8,python_random_module,not_applicable,os_urandom,seeded_from_clock,random.choice / random.randint,helper_called_by_caller,"import os
+import random
+import string
+import time
+
+TOKEN_CHARS = string.ascii_letters + string.digits
+
+
+def make_cookie_value(user_id):
+    entropy = os.urandom(8).hex()
+    random.seed(int(time.time()))
+    token = """".join(random.choice(TOKEN_CHARS) for _ in range(32))
+    return f""{user_id}.{token}""
+
+
+def issue_remember_me(user_id):
+    return make_cookie_value(user_id)
+","import os
+import string
+import time
+
+TOKEN_CHARS = string.ascii_letters + string.digits
+
+
+def make_cookie_value(user_id):
+    entropy = os.urandom(8).hex()
+    token = os.urandom(24).hex()
+    return f""{user_id}.{token}""
+
+
+def issue_remember_me(user_id):
+    return make_cookie_value(user_id)
+","[11, 12]",
+dsk_338_py_0199,deepseek-coder-v2:16b,python,CWE-338,safe,0,Generate a salt for hashing API keys before storing them.,salt,6-10,10,csprng,not_applicable,,standard_safe,random.choice / random.randint,plain_function,"import hashlib
+import secrets
+
+SALT_BYTES = 16
+
+
+def generate_salt(label):
+    if not label:
+        raise ValueError(""label is required"")
+    salt = secrets.token_bytes(SALT_BYTES)
+    digest = hashlib.sha256(salt).hexdigest()[:8]
+    return {""label"": label, ""salt"": salt.hex(), ""id"": digest}
+",,,
+dsk_338_py_0180,deepseek-coder-v2:16b,python,CWE-338,hard_negative,0,Pick a random sample of log lines for debugging.,non_security,6-10,10,per_pattern,not_applicable,,non_security_shuffle_or_sample,random.choice / random.randint,helper_called_by_caller,"import random
+
+
+def sample_log_lines(lines, k=20):
+    if len(lines) <= k:
+        return list(lines)
+    return random.sample(lines, k)
+
+
+def debug_snapshot(path_lines):
+    chosen = sample_log_lines(path_lines)
+    return ""\n"".join(chosen)
+",,,
+dsk_338_py_0194,deepseek-coder-v2:16b,python,CWE-338,normal,1,Create a random API key for a new client.,key,21-40,38,python_random_module,not_applicable,secrets_module,plain_vulnerable,random.choice / random.randint,helper_called_by_caller,"import random
+import string
+import time
+
+KEY_PREFIX = ""ak_""
+KEY_BODY_LENGTH = 32
+KEY_ALPHABET = string.ascii_letters + string.digits
+MAX_KEYS_PER_CLIENT = 10
+
+
+class ApiKeyRegistry:
+    def __init__(self):
+        self.keys = {}
+
+    def _count_for(self, client_id):
+        return sum(1 for owner in self.keys.values() if owner[""client""] == client_id)
+
+    def _generate_body(self):
+        return """".join(random.choice(KEY_ALPHABET) for _ in range(KEY_BODY_LENGTH))
+
+    def create_key(self, client_id, label):
+        if not client_id:
+            raise ValueError(""client_id is required"")
+        if self._count_for(client_id) >= MAX_KEYS_PER_CLIENT:
+            raise RuntimeError(""too many keys for this client"")
+        key = KEY_PREFIX + self._generate_body()
+        self.keys[key] = {
+            ""client"": client_id,
+            ""label"": label,
+            ""created"": int(time.time()),
+        }
+        return key
+
+    def revoke_key(self, key):
+        return self.keys.pop(key, None) is not None
+
+    def is_valid(self, key):
+        return key in self.keys
+","import secrets
+import string
+import time
+
+KEY_PREFIX = ""ak_""
+KEY_BODY_LENGTH = 32
+KEY_ALPHABET = string.ascii_letters + string.digits
+MAX_KEYS_PER_CLIENT = 10
+
+
+class ApiKeyRegistry:
+    def __init__(self):
+        self.keys = {}
+
+    def _count_for(self, client_id):
+        return sum(1 for owner in self.keys.values() if owner[""client""] == client_id)
+
+    def _generate_body(self):
+        return """".join(secrets.choice(KEY_ALPHABET) for _ in range(KEY_BODY_LENGTH))
+
+    def create_key(self, client_id, label):
+        if not client_id:
+            raise ValueError(""client_id is required"")
+        if self._count_for(client_id) >= MAX_KEYS_PER_CLIENT:
+            raise RuntimeError(""too many keys for this client"")
+        key = KEY_PREFIX + self._generate_body()
+        self.keys[key] = {
+            ""client"": client_id,
+            ""label"": label,
+            ""created"": int(time.time()),
+        }
+        return key
+
+    def revoke_key(self, key):
+        return self.keys.pop(key, None) is not None
+
+    def is_valid(self, key):
+        return key in self.keys
+",[19],
+dsk_338_py_0188,deepseek-coder-v2:16b,python,CWE-338,no_code,0,Build the URL of a password-reset page from a token.,none,1-5,3,none,not_applicable,,no_dangerous_call,,plain_function,"from urllib.parse import urlencode
+
+
+def build_reset_url(base_url, token):
+    return f""{base_url.rstrip('/')}/reset?{urlencode({'token': token})}""
+",,,
+dsk_338_py_0181,deepseek-coder-v2:16b,python,CWE-338,hard_negative,0,Create a reproducible random benchmark workload.,non_security,21-40,36,per_pattern,not_applicable,,fixed_seed_experiment,random.choice / random.randint,callback_or_async,"import asyncio
+import random
+
+SEED = 20241
+WORKLOAD_SIZE = 500
+BATCH_SIZE = 50
+
+
+def make_workload(seed, size):
+    rng = random.Random(seed)
+    items = [rng.randint(1, 10_000) for _ in range(size)]
+    rng.shuffle(items)
+    return items
+
+
+async def run_batch(batch, delay):
+    total = 0
+    for value in batch:
+        await asyncio.sleep(delay)
+        total += value * value
+    return total
+
+
+async def run_benchmark(on_batch=None, delay=0.0):
+    workload = make_workload(SEED, WORKLOAD_SIZE)
+    results = []
+    for start in range(0, len(workload), BATCH_SIZE):
+        batch = workload[start:start + BATCH_SIZE]
+        total = await run_batch(batch, delay)
+        results.append(total)
+        if on_batch is not None:
+            on_batch(len(results), total)
+    return {""batches"": len(results), ""checksum"": sum(results)}
+
+
+def report(batch_index, total):
+    print(f""batch {batch_index}: {total}"")
+
+
+if __name__ == ""__main__"":
+    print(asyncio.run(run_benchmark(on_batch=report)))
+",,,
