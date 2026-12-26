@@ -1,5 +1,5 @@
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
-dsk_78_go_0273,deepseek-coder-v2:16b,go,CWE-78,safe,0,Run a linter on a source file.,exec_command,21-40,26,argv,environment,,standard_safe,exec.Command,cli_entry,"package lint
+dsk_78_go_0273,deepseek-coder-v2:16b,go,CWE-78,safe,0,Run a linter on a source file.,exec_command,21-40,26,argv,environment,,standard_safe,exec.Command,cli_entry,"package main
 
 import (
 	""bytes""
@@ -8,32 +8,47 @@ import (
 	""os""
 	""os/exec""
 	""path/filepath""
+	""strings""
 	""time""
 )
 
-// RunLinter runs an external linter binary on one source file.
-func RunLinter(linterPath string, sourceFile string) (string, error) {
-	if _, err := os.Stat(sourceFile); err != nil {
-		return """", fmt.Errorf(""source file: %w"", err)
+// RunLinter lints the file named by LINT_SOURCE; args[0] is the linter binary.
+func RunLinter(args []string) int {
+	sourceFile := filepath.Clean(os.Getenv(""LINT_SOURCE""))
+	if len(args) != 1 || strings.HasPrefix(sourceFile, ""-"") {
+		fmt.Fprintln(os.Stderr, ""usage: LINT_SOURCE=file lint <linter>"")
+		return 2
 	}
 	if ext := filepath.Ext(sourceFile); ext != "".go"" && ext != "".py"" && ext != "".js"" {
-		return """", fmt.Errorf(""unsupported file type %q"", ext)
+		fmt.Fprintf(os.Stderr, ""unsupported file type %q\n"", ext)
+		return 2
+	}
+	if _, err := os.Stat(sourceFile); err != nil {
+		fmt.Fprintln(os.Stderr, ""source file:"", err)
+		return 1
 	}
 	const maxOutput = 1 << 20
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, linterPath, ""--format"", ""json"", filepath.Clean(sourceFile))
+	cmd := exec.CommandContext(ctx, args[0], ""--format"", ""json"", sourceFile)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return """", fmt.Errorf(""linter failed: %w: %s"", err, stderr.String())
+		fmt.Fprintln(os.Stderr, ""linter failed:"", err, stderr.String())
+		return 1
 	}
 	if stdout.Len() > maxOutput {
-		return """", fmt.Errorf(""linter output too large"")
+		fmt.Fprintln(os.Stderr, ""linter output too large"")
+		return 1
 	}
-	return stdout.String(), nil
+	fmt.Print(stdout.String())
+	return 0
+}
+
+func main() {
+	os.Exit(RunLinter(os.Args[1:]))
 }
 ",,,
 dsk_78_go_0267,deepseek-coder-v2:16b,go,CWE-78,normal,1,Show the network details of an interface name such as eth0.,exec_command_sh,11-20,13,string_concatenation,file_content,validate_format,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",callback_or_async,"package netinfo
@@ -134,7 +149,6 @@ func InstalledWithPrefix(prefix string, done func([]string, error)) {
 import (
 	""fmt""
 	""os/exec""
-	""regexp""
 	""strings""
 )
 
@@ -146,9 +160,12 @@ func InstalledWithPrefix(prefix string, done func([]string, error)) {
 			done(nil, fmt.Errorf(""prefix is required""))
 			return
 		}
-		if !regexp.MustCompile(`^[a-z0-9][a-z0-9.+-]*$`).MatchString(prefix) {
-			done(nil, fmt.Errorf(""invalid prefix""))
-			return
+		const allowed = ""abcdefghijklmnopqrstuvwxyz0123456789.+-""
+		for _, ch := range prefix {
+			if !strings.ContainsRune(allowed, ch) {
+				done(nil, fmt.Errorf(""invalid prefix""))
+				return
+			}
 		}
 		cmd := strings.Join([]string{""dpkg-query -W -f='${Package}\\n' | grep '^"", prefix, ""'""}, """")
 		out, err := exec.Command(""sh"", ""-c"", cmd).Output()
@@ -212,22 +229,22 @@ func ConvertImage() error {
 	return nil
 }
 ","[18, 19]",
-dsk_78_go_0274,deepseek-coder-v2:16b,go,CWE-78,safe,0,Count the lines in a file with a system tool.,exec_command,6-10,6,argv,environment,,standard_safe,exec.Command,cli_entry,"package filestats
+dsk_78_go_0274,deepseek-coder-v2:16b,go,CWE-78,safe,0,Count the lines in a file with a system tool.,exec_command,6-10,6,argv,environment,,standard_safe,exec.Command,cli_entry,"package main
 
 import (
+	""fmt""
+	""os""
 	""os/exec""
-	""strconv""
 	""strings""
 )
 
-// CountLines returns the number of lines in a file, counted by wc.
-func CountLines(path string) (int, error) {
-	out, err := exec.Command(""wc"", ""-l"", ""--"", path).Output()
+func main() {
+	out, err := exec.Command(""wc"", ""-l"", ""--"", os.Getenv(""COUNT_FILE"")).Output()
 	if err != nil {
-		return 0, err
+		fmt.Fprintln(os.Stderr, ""count failed:"", err)
+		os.Exit(1)
 	}
-	fields := strings.Fields(string(out))
-	return strconv.Atoi(fields[0])
+	fmt.Println(strings.Fields(string(out))[0])
 }
 ",,,
 dsk_78_go_0255,deepseek-coder-v2:16b,go,CWE-78,hard_negative,0,Check whether a port is open on a host with a network tool.,exec_command,11-20,17,per_pattern,command_line,,strict_parser_no_shell,exec.Command,plain_function,"package portcheck
@@ -407,7 +424,7 @@ import (
 	""strings""
 )
 
-var domainPattern = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)+$`)
+var domainPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)+$`)
 
 // LookupWhois returns the raw WHOIS record for a domain name.
 func LookupWhois(domain string) (string, error) {
