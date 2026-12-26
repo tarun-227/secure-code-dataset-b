@@ -1,16 +1,16 @@
 sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 phi_338_c_0913,phi4:14b,c,CWE-338,normal,1,Create a password for a service account.,password,1-5,3,libc_rand,not_applicable,os_random_api,plain_vulnerable,rand / srand,callback_or_async,"#include <stdlib.h>
 
-void generatePassword(char *password, size_t length) {
+void generatePassword(char *password, size_t length, void (*cb)(const char *)) {
     const char cs[] = ""abcdefghijklmnopqrstuvwxyz0123456789"";
     for (size_t i = 0; i < length; i++) password[i] = cs[rand() % 36];
-    password[length] = '\0';
+    password[length] = '\0'; if (cb) cb(password);
 }","#include <stdlib.h>
 
-void generatePassword(char *password, size_t length) {
+void generatePassword(char *password, size_t length, void (*cb)(const char *)) {
     const char cs[] = ""abcdefghijklmnopqrstuvwxyz0123456789"";
     for (size_t i = 0; i < length; i++) password[i] = cs[arc4random_uniform(36)];
-    password[length] = '\0';
+    password[length] = '\0'; if (cb) cb(password);
 }",[5],
 phi_338_c_0901,phi4:14b,c,CWE-338,hard_negative,0,Sample rows for a quick data preview.,non_security,6-10,9,per_pattern,not_applicable,,non_security_shuffle_or_sample,rand / srand,method,"#include <stdio.h>
 #include <stdlib.h>
@@ -39,7 +39,7 @@ void generate_code(char *code) {
     for (int i = 0; i < sizeof(unsigned int); i++) {
         hash ^= ((random_value >> (i * 8)) & 0xFF) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
     }
-    sprintf(code, ""%06x"", hash);
+    snprintf(code, CODE_LENGTH + 1, ""%06x"", hash & 0xFFFFFFu);
 }
 
 // Function to call the helper and log the process
@@ -62,7 +62,7 @@ void generate_code(char *code) {
     for (int i = 0; i < sizeof(unsigned int); i++) {
         hash ^= ((random_value >> (i * 8)) & 0xFF) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
     }
-    sprintf(code, ""%06x"", hash);
+    snprintf(code, CODE_LENGTH + 1, ""%06x"", hash & 0xFFFFFFu);
 }
 
 // Function to call the helper and log the process
