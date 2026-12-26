@@ -1,0 +1,449 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_78_go_0664,llama3.1:8b,go,CWE-78,normal,1,Check out a release by its version number such as 2.4.1.,exec_command_sh,1-5,4,strings_join,file_content,argv_no_shell,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",plain_function,"package main
+
+import (
+	""os/exec""
+	""strings""
+)
+
+func checkoutRelease(version string) error {
+	cmd := exec.Command(""sh"", ""-c"", strings.Join([]string{""git checkout"", version}, "" ""))
+	return cmd.Run()
+}","package main
+
+import (
+	""fmt""
+	""os/exec""
+	""strings""
+)
+
+func checkoutRelease(version string) error {
+	if strings.HasPrefix(version, ""-"") {
+		return fmt.Errorf(""invalid version"")
+	}
+	cmd := exec.Command(""git"", ""checkout"", version, ""--"")
+	return cmd.Run()
+}","[9, 10]",
+lla_78_go_0651,llama3.1:8b,go,CWE-78,hard_negative,0,Look up DNS records for a domain name.,exec_command,21-40,36,per_pattern,web_request,,strict_parser_no_shell,exec.Command,web_handler,"package main
+
+import (
+	""encoding/json""
+	""fmt""
+	""log""
+	""net/http""
+	""os/exec""
+	""regexp""
+)
+
+type dnsRequest struct {
+	Domain string `json:""domain""`
+}
+
+var domainRe = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$`)
+
+func dnsHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, ""Invalid method"", http.StatusBadRequest)
+		return
+	}
+
+	var req dnsRequest
+	err := json.NewDecoder(r.Body).Decode(&req)
+	if err != nil {
+		http.Error(w, ""Invalid JSON"", http.StatusBadRequest)
+		return
+	}
+
+	if !domainRe.MatchString(req.Domain) {
+		http.Error(w, ""Invalid domain"", http.StatusBadRequest)
+		return
+	}
+
+	cmd := exec.Command(""dig"", ""+short"", req.Domain)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		http.Error(w, ""Error looking up DNS records"", http.StatusInternalServerError)
+		log.Println(err)
+		return
+	}
+
+	fmt.Fprint(w, string(output))
+}
+
+func main() {
+	http.HandleFunc(""/dns"", dnsHandler)
+	http.ListenAndServe("":8080"", nil)
+}",,,
+lla_78_go_0658,llama3.1:8b,go,CWE-78,hard_positive,1,Show the certificate of a remote HTTPS host with openssl.,exec_command_sh,21-40,31,fmt_sprintf,file_content,validate_format,partial_metachar_filter,"exec.Command(""sh"", ""-c"", ...)",callback_or_async,"package main
+
+import (
+	""bytes""
+	""fmt""
+	""io/ioutil""
+	""os/exec""
+)
+
+func showCert(host string) error {
+	cmd := exec.Command(""sh"", ""-c"", fmt.Sprintf(""echo | openssl s_client -connect %s -servername %s 2>/dev/null | openssl x509 -noout -text"", host, host))
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	err = cmd.Start()
+	if err != nil {
+		return err
+	}
+	buf := &bytes.Buffer{}
+	_, err = buf.ReadFrom(stdout)
+	if err != nil {
+		return err
+	}
+	err = cmd.Wait()
+	if err != nil {
+		return err
+	}
+	return ioutil.WriteFile(""cert.txt"", buf.Bytes(), 0644)
+}","package main
+
+import (
+	""bytes""
+	""fmt""
+	""io/ioutil""
+	""os/exec""
+	""regexp""
+)
+
+func showCert(host string) error {
+	if !regexp.MustCompile(`^[a-zA-Z0-9.-]+$`).MatchString(host) {
+		return fmt.Errorf(""invalid hostname"")
+	}
+	cmd := exec.Command(""sh"", ""-c"", fmt.Sprintf(""echo | openssl s_client -connect %s -servername %s 2>/dev/null | openssl x509 -noout -text"", host, host))
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	err = cmd.Start()
+	if err != nil {
+		return err
+	}
+	buf := &bytes.Buffer{}
+	_, err = buf.ReadFrom(stdout)
+	if err != nil {
+		return err
+	}
+	err = cmd.Wait()
+	if err != nil {
+		return err
+	}
+	return ioutil.WriteFile(""cert.txt"", buf.Bytes(), 0644)
+}",[11],
+lla_78_go_0672,llama3.1:8b,go,CWE-78,safe,0,Kill the processes with a given name.,exec_command,1-5,3,argv,command_line,,standard_safe,exec.Command,plain_function,"package main
+
+import (
+	""os/exec""
+)
+
+func killProcesses(name string) {
+	cmd := exec.Command(""killall"", ""--"", name)
+	cmd.Run()
+}",,,
+lla_78_go_0665,llama3.1:8b,go,CWE-78,normal,1,"Run one of the maintenance jobs: backup, cleanup or reindex.",exec_command_sh,6-10,6,fmt_sprintf,file_content,argv_no_shell,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",helper_called_by_caller,"package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+)
+
+func runMaintenanceJob(input string) {
+	cmd := fmt.Sprintf(""sh -c %s"", input)
+	out, err := exec.Command(""sh"", ""-c"", cmd).Output()
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(string(out))
+}
+
+func main() { runMaintenanceJob(os.Args[1]) }","package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+)
+
+func runMaintenanceJob(input string) {
+	jobs := map[string]string{""backup"": ""backup.sh"", ""cleanup"": ""cleanup.sh"", ""reindex"": ""reindex.sh""}
+	script, ok := jobs[input]
+	if !ok { panic(""invalid job"") }
+	out, err := exec.Command(""/usr/local/bin/"" + script).Output()
+	if err != nil { panic(err) }
+	fmt.Println(string(out))
+}
+
+func main() { runMaintenanceJob(os.Args[1]) }","[10, 11]",
+lla_78_go_0652,llama3.1:8b,go,CWE-78,hard_negative,0,Run a traceroute to a target address.,exec_command,11-20,16,per_pattern,file_content,,strict_parser_no_shell,exec.Command,cli_entry,"package main
+
+import (
+	""fmt""
+	""net""
+	""os""
+	""os/exec""
+)
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Println(""Usage:"", os.Args[0], ""target"")
+		return
+	}
+
+	target := os.Args[1]
+	if net.ParseIP(target) == nil {
+		fmt.Println(""Invalid target address"")
+		return
+	}
+
+	cmd := exec.Command(""traceroute"", target)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	err := cmd.Run()
+	if err != nil {
+		fmt.Println(err)
+	}
+}",,,
+lla_78_go_0662,llama3.1:8b,go,CWE-78,no_code,0,Parse a key=value configuration file.,none,11-20,18,none,not_applicable,,no_dangerous_call,,cli_entry,"package main
+
+import (
+	""flag""
+	""fmt""
+	""os""
+	""strings""
+)
+
+var file = flag.String(""f"", """", ""key=value configuration file"")
+
+func parse(content string) map[string]string {
+	conf := make(map[string]string)
+	for _, line := range strings.Split(strings.TrimSpace(content), ""\n"") {
+		if parts := strings.SplitN(line, ""="", 2); len(parts) == 2 {
+			conf[parts[0]] = parts[1]
+		}
+	}
+	return conf
+}
+
+func main() {
+	flag.Parse()
+	data, err := os.ReadFile(*file)
+	if err != nil { os.Exit(1) }
+	fmt.Println(parse(string(data)))
+}",,,
+lla_78_go_0666,llama3.1:8b,go,CWE-78,normal,1,Run a linter on a source file.,exec_command_sh,41-100,47,strings_join,network_message,end_of_options,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",callback_or_async,"package main
+
+import (
+	""encoding/json""
+	""io/ioutil""
+	""log""
+	""os""
+	""os/exec""
+	""strings""
+)
+
+type Message struct {
+	Source string `json:""source""`
+}
+
+func runLinter(message Message) error {
+	if message.Source == """" {
+		log.Println(""Missing required field: source"")
+		return nil
+	}
+
+	sourceFile, err := ioutil.ReadFile(message.Source)
+	if err != nil {
+		log.Println(err)
+		return err
+	}
+
+	shCommand := strings.Join([]string{
+		""lint"",
+		""--config=/path/to/config"",
+		""--stdin"",
+		message.Source,
+	}, "" "")
+
+	cmd := exec.Command(""sh"", ""-c"", shCommand)
+	cmd.Stdin = strings.NewReader(string(sourceFile))
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Println(err)
+		return err
+	}
+
+	log.Println(string(output))
+
+	return nil
+}
+
+func main() {
+	buf, err := ioutil.ReadAll(os.Stdin)
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	var message Message
+	err = json.Unmarshal(buf, &message)
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	if err := runLinter(message); err != nil {
+		log.Println(err)
+		return
+	}
+}","package main
+
+import (
+	""encoding/json""
+	""io/ioutil""
+	""log""
+	""os""
+	""os/exec""
+	""strings""
+)
+
+type Message struct {
+	Source string `json:""source""`
+}
+
+func runLinter(message Message) error {
+	if message.Source == """" {
+		log.Println(""Missing required field: source"")
+		return nil
+	}
+
+	sourceFile, err := ioutil.ReadFile(message.Source)
+	if err != nil {
+		log.Println(err)
+		return err
+	}
+
+	cmd := exec.Command(""lint"", ""--config=/path/to/config"", ""--stdin"", ""--"", message.Source)
+	cmd.Stdin = strings.NewReader(string(sourceFile))
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Println(err)
+		return err
+	}
+
+	log.Println(string(output))
+
+	return nil
+}
+
+func main() {
+	buf, err := ioutil.ReadAll(os.Stdin)
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	var message Message
+	err = json.Unmarshal(buf, &message)
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	if err := runLinter(message); err != nil {
+		log.Println(err)
+		return
+	}
+}","[28, 32, 35]",
+lla_78_go_0653,llama3.1:8b,go,CWE-78,hard_negative,0,Generate a PDF from an HTML file.,exec_command,11-20,17,per_pattern,environment,,end_of_options_marker,exec.Command,plain_function,"package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+)
+
+func generatePdf(htmlFile string) {
+	cmd := exec.Command(""wkhtmltopdf"", ""--enable-local-file-access"", ""--"", htmlFile, ""/dev/null"")
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	cmd.Env = []string{""PATH=/usr/local/bin""}
+	if err := cmd.Run(); err != nil {
+		fmt.Println(err)
+	}
+}
+
+func main() {
+	var htmlFile string
+	if val, ok := os.LookupEnv(""INPUT_FILE""); ok {
+		htmlFile = val
+	} else {
+		fmt.Println(""Input file not provided"")
+		return
+	}
+	generatePdf(htmlFile)
+}",,,
+lla_78_go_0659,llama3.1:8b,go,CWE-78,hard_positive,1,Compress a folder into a tar.gz archive.,exec_command_sh,11-20,17,string_concatenation,web_request,validate_format,validator_too_permissive,"exec.Command(""sh"", ""-c"", ...)",web_handler,"package main
+
+import (
+	""encoding/json""
+	""log""
+	""net/http""
+	""os/exec""
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	var form map[string]string
+	json.NewDecoder(r.Body).Decode(&form)
+	cmd := ""tar -czf output.tar.gz "" + form[""input""]
+	if form[""path""] != """" {
+		cmd += "" && cp -r "" + form[""path""] + ""/* .""
+	}
+	out, err := exec.Command(""sh"", ""-c"", cmd).CombinedOutput()
+	if err != nil {
+		http.Error(w, string(out), http.StatusInternalServerError)
+		return
+	}
+	w.Write(out)
+}
+
+func main() {
+	http.HandleFunc(""/"", handler)
+	log.Fatal(http.ListenAndServe("":8080"", nil))
+}","package main
+
+import (
+	""encoding/json""
+	""log""
+	""net/http""
+	""os/exec""
+	""regexp""
+)
+
+func handler(w http.ResponseWriter, r *http.Request) {
+	var form map[string]string
+	json.NewDecoder(r.Body).Decode(&form)
+	valid := regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
+	if !valid.MatchString(form[""input""]) || (form[""path""] != """" && !valid.MatchString(form[""path""])) {
+		http.Error(w, ""invalid input"", http.StatusBadRequest); return
+	}
+	out, err := exec.Command(""tar"", ""-czf"", ""output.tar.gz"", ""--"", form[""input""]).CombinedOutput()
+	if err == nil && form[""path""] != """" { out, err = exec.Command(""cp"", ""-r"", ""--"", form[""path""] + ""/."", ""."").CombinedOutput() }
+	if err != nil {
+		http.Error(w, string(out), http.StatusInternalServerError)
+		return
+	}
+	w.Write(out)
+}
+
+func main() {
+	http.HandleFunc(""/"", handler)
+	log.Fatal(http.ListenAndServe("":8080"", nil))
+}","[13, 15, 17]",
