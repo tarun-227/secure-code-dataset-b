@@ -1,4 +1,4 @@
-sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+﻿sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
 dsk_22_go_0063,deepseek-coder-v2:16b,go,CWE-22,normal,1,Save an uploaded file under its original name.,os_create,1-5,4,filepath_join,network_message,normalize_prefix_check,plain_vulnerable,os.Create,callback_or_async,"package upload
 
 import (
@@ -77,8 +77,6 @@ func main() {
 import (
         ""net/http""
         ""os""
-        ""path/filepath""
-        ""strings""
 )
 
 func handler(w http.ResponseWriter, r *http.Request) {
@@ -87,14 +85,13 @@ func handler(w http.ResponseWriter, r *http.Request) {
                 http.Error(w, ""Missing file parameter"", http.StatusBadRequest)
                 return
         }
-        baseDir := ""uploads""
-        filePath := filepath.Join(baseDir, input)
-        rel, err := filepath.Rel(baseDir, filePath)
-        if err != nil || rel == "".."" || strings.HasPrefix(rel, ""..""+string(filepath.Separator)) || filepath.IsAbs(rel) {
+        root, err := os.OpenRoot(""uploads"")
+        if err != nil {
                 http.Error(w, ""Invalid file path"", http.StatusBadRequest)
                 return
         }
-        if err := os.Remove(filePath); err != nil {
+        defer root.Close()
+        if err := root.Remove(input); err != nil {
                 http.Error(w, ""Failed to remove file"", http.StatusInternalServerError)
                 return
         }
@@ -103,7 +100,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 func main() {
         http.HandleFunc(""/remove"", handler)
         http.ListenAndServe("":8080"", nil)
-}","[17, 18, 22]",Sibling-directory prefix bypass; fixed with separator-aware relative-path containment.
+}","[17, 18, 22]",Fixed using os.OpenRoot and root.Remove to confine removal operations to the uploads directory.
 dsk_22_go_0072,deepseek-coder-v2:16b,go,CWE-22,safe,0,Serve a static file requested by a URL path.,http_servefile,1-5,5,contained_path,web_request,,standard_safe,http.ServeFile,callback_or_async,"package assets
 
 import (
@@ -371,7 +368,8 @@ func RunRestore(args []string) error {
                 return err
         }
         name := strings.TrimSpace(args[0])
-        if !regexp.MustCompile(`^[A-Za-z0-9_-]+$`).MatchString(name) {
+        if !regexp.MustCompile(`^[A-Za-z0-9._-]+$`).MatchString(name) ||
+                strings.Contains(name, "".."") {
                 return errors.New(""bad name"")
         }
         backupDir := os.Getenv(""BACKUP_DIR"")
@@ -383,7 +381,7 @@ func RunRestore(args []string) error {
         src := backupDir + ""/"" + name
         dst := filepath.Join(restoreDir, filepath.Base(name))
         return os.Rename(src, dst)
-}","[32, 34]",Strict filename allowlist rejects path separators and traversal sequences.
+}","[32, 34]",Rejects double-dot sequences and path separators while allowing ordinary filename extensions.
 dsk_22_go_0073,deepseek-coder-v2:16b,go,CWE-22,safe,0,Read a language file for a locale code.,os_readfile,1-5,3,contained_path,environment,,standard_safe,os.ReadFile,method,"package main
 
 import (
