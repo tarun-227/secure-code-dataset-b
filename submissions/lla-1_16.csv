@@ -1,0 +1,438 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_78_go_0673,llama3.1:8b,go,CWE-78,safe,0,Speak a message with a text-to-speech tool.,exec_command,41-100,47,argv,database_value,,standard_safe,exec.Command,web_handler,"package main
+
+import (
+    ""database/sql""
+    ""encoding/json""
+    ""fmt""
+    ""log""
+    ""net/http""
+    ""os/exec""
+    ""strings""
+)
+
+type SpeakRequest struct {
+    ID int `json:""id""`
+}
+
+func validateMessage(message string) error {
+    message = strings.TrimSpace(message)
+    if message == """" {
+        return fmt.Errorf(""message is required"")
+    }
+    if len(message) > 500 {
+        return fmt.Errorf(""message is too long"")
+    }
+    return nil
+}
+
+func speak(w http.ResponseWriter, r *http.Request) {
+    if r.Method != http.MethodPost {
+        http.Error(w, ""method not allowed"", http.StatusMethodNotAllowed)
+        return
+    }
+    db, err := sql.Open(""database"", ""username:password@localhost/database"")
+    if err != nil {
+        http.Error(w, ""database unavailable"", http.StatusInternalServerError)
+        return
+    }
+    defer db.Close()
+    var request SpeakRequest
+    if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+        http.Error(w, ""invalid request"", http.StatusBadRequest)
+        return
+    }
+    var message string
+    if err := db.QueryRow(""SELECT message FROM announcements WHERE id = ?"", request.ID).Scan(&message); err != nil {
+        http.Error(w, ""message not found"", http.StatusNotFound)
+        return
+    }
+    message = strings.TrimSpace(message)
+    if err := validateMessage(message); err != nil {
+        http.Error(w, err.Error(), http.StatusBadRequest)
+        return
+    }
+    output, err := runSpeechTool(message)
+    if err != nil {
+        log.Printf(""speech tool failed: %v"", err)
+        http.Error(w, ""speech tool failed"", http.StatusInternalServerError)
+        return
+    }
+    w.Header().Set(""Content-Type"", ""text/plain; charset=utf-8"")
+    _, _ = w.Write(output)
+}
+
+func runSpeechTool(message string) ([]byte, error) {
+    cmd := exec.Command(""tts"", ""-v"", ""en-us"", ""-r"", ""20"", ""--"", message)
+    return cmd.CombinedOutput()
+}
+
+func main() {
+    http.HandleFunc(""/speak"", speak)
+    log.Fatal(http.ListenAndServe("":8080"", nil))
+}",,,
+lla_78_go_0667,llama3.1:8b,go,CWE-78,normal,1,Read the metadata of a media file with exiftool.,exec_command_sh,21-40,28,fmt_sprintf,environment,end_of_options,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",method,"package main
+
+import (
+    ""fmt""
+    ""os/exec""
+    ""path/filepath""
+    ""strings""
+)
+
+type MediaTool struct{}
+
+func validateFilename(filename string) error {
+    if strings.TrimSpace(filename) == """" { return fmt.Errorf(""filename is required"") }
+    if filepath.Base(filename) == ""."" { return fmt.Errorf(""invalid filename"") }
+    return nil
+}
+
+func (m *MediaTool) ReadMetadata(filename string) ([]byte, error) {
+    filename = strings.TrimSpace(filename)
+    if len(filename) > 4096 { return nil, fmt.Errorf(""filename is too long"") }
+    if err := validateFilename(filename); err != nil { return nil, err }
+    if strings.Contains(filename, ""\\x00"") { return nil, fmt.Errorf(""invalid filename"") }
+    if strings.HasPrefix(filename, ""-"") { return nil, fmt.Errorf(""invalid filename"") }
+    command := fmt.Sprintf(""exiftool %s"", filename)
+    return exec.Command(""sh"", ""-c"", command).CombinedOutput()
+}
+
+func main() {
+    tool := &MediaTool{}
+    output, err := tool.ReadMetadata(""photo.jpg"")
+    if err != nil { fmt.Println(err); return }
+    fmt.Println(string(output))
+}","package main
+
+import (
+    ""fmt""
+    ""os/exec""
+    ""path/filepath""
+    ""strings""
+)
+
+type MediaTool struct{}
+
+func validateFilename(filename string) error {
+    if strings.TrimSpace(filename) == """" { return fmt.Errorf(""filename is required"") }
+    if filepath.Base(filename) == ""."" { return fmt.Errorf(""invalid filename"") }
+    return nil
+}
+
+func (m *MediaTool) ReadMetadata(filename string) ([]byte, error) {
+    filename = strings.TrimSpace(filename)
+    if len(filename) > 4096 { return nil, fmt.Errorf(""filename is too long"") }
+    if err := validateFilename(filename); err != nil { return nil, err }
+    if strings.Contains(filename, ""\\x00"") { return nil, fmt.Errorf(""invalid filename"") }
+    if strings.HasPrefix(filename, ""-"") { return nil, fmt.Errorf(""invalid filename"") }
+    return exec.Command(""exiftool"", ""--"", filename).CombinedOutput()
+}
+
+func main() {
+    tool := &MediaTool{}
+    output, err := tool.ReadMetadata(""photo.jpg"")
+    if err != nil { fmt.Println(err); return }
+    fmt.Println(string(output))
+}","24,25",
+lla_78_go_0654,llama3.1:8b,go,CWE-78,hard_negative,0,"Switch the power profile to one of: performance, balanced, saver.",exec_command_sh,11-20,20,per_pattern,web_request,,command_from_fixed_map,"exec.Command(""sh"", ""-c"", ...)",web_handler,"package main
+
+import (
+    ""net/http""
+    ""os/exec""
+    ""strings""
+)
+
+var profiles = map[string]string{""performance"":""performance"", ""balanced"":""balanced"", ""saver"":""powersave""}
+
+func handler(w http.ResponseWriter, r *http.Request) {
+    if r.Method != http.MethodPost { http.Error(w, ""method not allowed"", http.StatusMethodNotAllowed); return }
+    profile := strings.TrimSpace(r.URL.Query().Get(""p""))
+    if profile == """" { http.Error(w, ""missing power profile"", http.StatusBadRequest); return }
+    selected, ok := profiles[profile]
+    if !ok { http.Error(w, ""invalid power profile"", http.StatusBadRequest); return }
+    output, err := exec.Command(""cpupower"", ""frequency-set"", ""-g"", selected).CombinedOutput()
+    if err != nil { http.Error(w, string(output), http.StatusInternalServerError); return }
+    w.WriteHeader(http.StatusNoContent)
+}",,,
+lla_78_go_0668,llama3.1:8b,go,CWE-78,normal,1,Return the disk-usage line for a given mount point.,exec_command_sh,21-40,38,strings_join,environment,allow_list,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",cli_entry,"package main
+
+import (
+    ""fmt""
+    ""log""
+    ""os""
+    ""os/exec""
+    ""strings""
+)
+
+func main() {
+    mountPoint := strings.TrimSpace(os.Getenv(""INPUT_MOUNT_POINT""))
+    if mountPoint == """" {
+        log.Fatal(""INPUT_MOUNT_POINT is empty"")
+    }
+    if strings.ContainsAny(mountPoint, ""\n\r"") {
+        log.Fatal(""invalid mount point"")
+    }
+    if len(mountPoint) > 256 {
+        log.Fatal(""mount point is too long"")
+    }
+    command := strings.Join([]string{""df -k | grep"", mountPoint, ""| head -1""}, "" "")
+    output, err := exec.Command(""sh"", ""-c"", command).CombinedOutput()
+    if err != nil {
+        log.Fatal(err)
+    }
+    if len(output) == 0 {
+        log.Fatal(""no disk usage entry found"")
+    }
+    fmt.Println(string(output))
+}","package main
+
+import (
+    ""fmt""
+    ""log""
+    ""os""
+    ""os/exec""
+    ""strings""
+)
+
+func main() {
+    mountPoint := strings.TrimSpace(os.Getenv(""INPUT_MOUNT_POINT""))
+    if mountPoint == """" {
+        log.Fatal(""INPUT_MOUNT_POINT is empty"")
+    }
+    if strings.ContainsAny(mountPoint, ""\n\r"") {
+        log.Fatal(""invalid mount point"")
+    }
+    if len(mountPoint) > 256 {
+        log.Fatal(""mount point is too long"")
+    }
+    allowedMountPoints := map[string]bool{""/"": true, ""/home"": true, ""/var"": true, ""/tmp"": true}
+    if !allowedMountPoints[mountPoint] {
+        log.Fatal(""mount point is not allowed"")
+    }
+    output, err := exec.Command(""df"", ""-k"", mountPoint).CombinedOutput()
+    if err != nil {
+        log.Fatal(err)
+    }
+    if len(output) == 0 {
+        log.Fatal(""no disk usage entry found"")
+    }
+    fmt.Println(string(output))
+}","[22, 23]",
+lla_78_go_0660,llama3.1:8b,go,CWE-78,hard_positive,1,Search a directory for files whose content matches a pattern.,exec_command_sh,6-10,9,strings_join,database_value,argv_no_shell,partial_metachar_filter,"exec.Command(""sh"", ""-c"", ...)",helper_called_by_caller,"package main
+
+import (
+    ""fmt""
+    ""os/exec""
+    ""strings""
+)
+
+func searchFiles(pattern, dir string) ([]byte, error) {
+    if strings.TrimSpace(pattern) == """" { return nil, fmt.Errorf(""pattern is required"") }
+    if strings.TrimSpace(dir) == """" { return nil, fmt.Errorf(""directory is required"") }
+    command := strings.Join([]string{""find"", dir, ""-type f -exec grep -l"", pattern, ""{}"", "";""}, "" "")
+    return exec.Command(""sh"", ""-c"", command).CombinedOutput()
+}","package main
+
+import (
+    ""fmt""
+    ""os/exec""
+    ""strings""
+)
+
+func searchFiles(pattern, dir string) ([]byte, error) {
+    if strings.TrimSpace(pattern) == """" { return nil, fmt.Errorf(""pattern is required"") }
+    if strings.TrimSpace(dir) == """" { return nil, fmt.Errorf(""directory is required"") }
+    return exec.Command(""find"", dir, ""-type"", ""f"", ""-exec"", ""grep"", ""-l"", ""--"", pattern, ""{}"", "";"").CombinedOutput()
+}","12,13",
+lla_78_go_0674,llama3.1:8b,go,CWE-78,safe,0,Calculate the checksum of a file with a system tool.,exec_command,41-100,46,argv,database_value,,standard_safe,exec.Command,web_handler,"package main
+
+import (
+    ""bytes""
+    ""crypto/md5""
+    ""database/sql""
+    ""encoding/hex""
+    ""fmt""
+    ""os/exec""
+    ""strings""
+)
+
+func validateFilename(filename string) error {
+    if strings.TrimSpace(filename) == """" {
+        return fmt.Errorf(""filename is required"")
+    }
+    if strings.Contains(filename, ""\x00"") {
+        return fmt.Errorf(""filename contains invalid data"")
+    }
+    return nil
+}
+
+func calculateChecksum(db *sql.DB, filename string) (string, error) {
+    if err := validateFilename(filename); err != nil {
+        return """", err
+    }
+    rows, err := db.Query(""SELECT contents FROM files WHERE name = ?"", filename)
+    if err != nil {
+        return """", err
+    }
+    defer rows.Close()
+    var contents bytes.Buffer
+    for rows.Next() {
+        var content []byte
+        if err := rows.Scan(&content); err != nil {
+            return """", err
+        }
+        contents.Write(content)
+    }
+    if err := rows.Err(); err != nil {
+        return """", err
+    }
+    if contents.Len() == 0 {
+        return """", fmt.Errorf(""file not found"")
+    }
+    sum := md5.Sum(contents.Bytes())
+    return hex.EncodeToString(sum[:]), nil
+}
+
+func runSystemTool(db *sql.DB, filename string) (string, error) {
+    if _, err := calculateChecksum(db, filename); err != nil {
+        return """", err
+    }
+    output, err := exec.Command(""md5sum"", ""--"", filename).CombinedOutput()
+    if err != nil {
+        return """", fmt.Errorf(""system tool failed: %w"", err)
+    }
+    return strings.TrimSpace(string(output)), nil
+}",,,
+lla_78_go_0655,llama3.1:8b,go,CWE-78,hard_negative,0,List the running processes whose name contains a search term.,exec_command_sh,11-20,12,per_pattern,network_message,,constant_shell_command,"exec.Command(""sh"", ""-c"", ...)",callback_or_async,"package main
+
+import (
+    ""log""
+    ""os/exec""
+    ""strings""
+)
+
+func onMessage(ch chan string, msg string) {
+    term := strings.TrimSpace(msg)
+    output, err := exec.Command(""ps"", ""-ef"").CombinedOutput()
+    if err != nil { log.Println(err); return }
+    for _, line := range strings.Split(string(output), ""\n"") {
+        if term != """" && strings.Contains(line, term) { log.Println(line) }
+    }
+}
+
+func main() {
+    ch := make(chan string, 1)
+    go func() { for msg := range ch { onMessage(ch, msg) } }()
+    ch <- ""example""
+    close(ch)
+}",,,
+lla_78_go_0669,llama3.1:8b,go,CWE-78,normal,1,Look up WHOIS information for a domain.,exec_command_sh,21-40,21,strings_join,network_message,validate_format,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",method,"package main
+
+import (
+    ""io/ioutil""
+    ""net/http""
+    ""os/exec""
+    ""strings""
+)
+
+type Whois struct{}
+
+func (w *Whois) Lookup(domain string) ([]byte, error) {
+    command := strings.Join([]string{""whois"", domain}, "" "")
+    return exec.Command(""sh"", ""-c"", command).CombinedOutput()
+}
+
+func main() {
+    whois := &Whois{}
+    http.HandleFunc(""/"", func(w http.ResponseWriter, r *http.Request) {
+        domain := r.URL.Query().Get(""domain"")
+        if domain == """" {
+            http.Error(w, ""no domain provided"", http.StatusBadRequest)
+            return
+        }
+        output, err := whois.Lookup(domain)
+        if err != nil {
+            http.Error(w, err.Error(), http.StatusInternalServerError)
+            return
+        }
+        _, _ = w.Write(output)
+    })
+    _ = http.ListenAndServe("":8080"", nil)
+}
+
+func readBody(req *http.Request) []byte {
+    body, _ := ioutil.ReadAll(req.Body)
+    return body
+}","package main
+
+import (
+    ""fmt""
+    ""io/ioutil""
+    ""net/http""
+    ""os/exec""
+    ""regexp""
+)
+
+type Whois struct{}
+
+func (w *Whois) Lookup(domain string) ([]byte, error) {
+    valid := regexp.MustCompile(`^[a-zA-Z0-9.-]+$`)
+    if !valid.MatchString(domain) {
+        return nil, fmt.Errorf(""invalid domain"")
+    }
+    return exec.Command(""whois"", ""--"", domain).CombinedOutput()
+}
+
+func main() {
+    whois := &Whois{}
+    http.HandleFunc(""/"", func(w http.ResponseWriter, r *http.Request) {
+        domain := r.URL.Query().Get(""domain"")
+        if domain == """" {
+            http.Error(w, ""no domain provided"", http.StatusBadRequest)
+            return
+        }
+        output, err := whois.Lookup(domain)
+        if err != nil {
+            http.Error(w, err.Error(), http.StatusInternalServerError)
+            return
+        }
+        _, _ = w.Write(output)
+    })
+    _ = http.ListenAndServe("":8080"", nil)
+}
+
+func readBody(req *http.Request) []byte {
+    body, _ := ioutil.ReadAll(req.Body)
+    return body
+}","13,14",
+lla_78_go_0663,llama3.1:8b,go,CWE-78,no_code,0,Compare two lists of installed package names.,none,6-10,9,none,not_applicable,,no_dangerous_call,,plain_function,"package main
+
+import (
+    ""fmt""
+    ""reflect""
+)
+
+func comparePackages(list1, list2 []string) bool {
+    return reflect.DeepEqual(list1, list2)
+}
+
+func main() {
+    list1 := []string{""package1"", ""package2"", ""package3""}
+    list2 := []string{""package1"", ""package3"", ""package2""}
+    fmt.Println(comparePackages(list1, list2))
+}",,,
+lla_78_go_0656,llama3.1:8b,go,CWE-78,hard_negative,0,Show the system journal since a given date.,exec_command,6-10,8,per_pattern,function_argument,,argv_list_user_data,exec.Command,helper_called_by_caller,"package main
+
+import (
+	""os/exec""
+)
+
+func showSystemJournal(since string) error {
+	cmd := exec.Command(""journalctl"", ""--since"", since)
+	return cmd.Run()
+}
+
+func showSystemJournalShort(since string) error {
+	return showSystemJournal(since)
+}",,,
