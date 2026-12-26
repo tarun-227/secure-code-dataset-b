@@ -47,10 +47,12 @@ phi_338_c_0910,phi4:14b,c,CWE-338,hard_positive,1,Create a key for signing cooki
 #define KEY_LENGTH 32
 
 void generate_key(char *key) {
+    unsigned char raw[KEY_LENGTH];
     for (int i = 0; i < KEY_LENGTH; i++) {
-        key[i] = rand() % 256;
+        raw[i] = (unsigned char)(rand() % 256);
+        snprintf(&key[i * 2], 3, ""%02x"", raw[i]);
     }
-    key[KEY_LENGTH] = '\0';
+    key[KEY_LENGTH * 2] = '\0';
 }
 
 int main(int argc, char *argv[]) {
@@ -59,8 +61,8 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    srand(time(NULL));
-    char key[KEY_LENGTH + 1];
+    srand((unsigned int)time(NULL));
+    char key[KEY_LENGTH * 2 + 1];
     generate_key(key);
 
     FILE *file = fopen(argv[1], ""w"");
@@ -81,8 +83,12 @@ int main(int argc, char *argv[]) {
 #define KEY_LENGTH 32
 
 void generate_key(char *key) {
-    arc4random_buf(key, KEY_LENGTH);
-    key[KEY_LENGTH] = '\0';
+    unsigned char raw[KEY_LENGTH];
+    arc4random_buf(raw, KEY_LENGTH);
+    for (int i = 0; i < KEY_LENGTH; i++) {
+        snprintf(&key[i * 2], 3, ""%02x"", raw[i]);
+    }
+    key[KEY_LENGTH * 2] = '\0';
 }
 
 int main(int argc, char *argv[]) {
@@ -91,7 +97,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    char key[KEY_LENGTH + 1];
+    char key[KEY_LENGTH * 2 + 1];
     generate_key(key);
 
     FILE *file = fopen(argv[1], ""w"");
@@ -104,7 +110,7 @@ int main(int argc, char *argv[]) {
     fclose(file);
 
     return 0;
-}","[10, 21]",
+}","[11, 23]",
 phi_338_c_0925,phi4:14b,c,CWE-338,safe,0,Generate a share-link token for a private file.,token,11-20,14,csprng,not_applicable,,standard_safe,rand / srand,helper_called_by_caller,"#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -157,8 +163,7 @@ void reconnect_callback(void *arg) {
         return;
     }
 
-    int delay;
-    secure_random(&delay, 1, 5);
+    int delay = 1 + (rand() % 5);
     printf(""Reconnecting in %d seconds...\n"", delay);
 
     sleep(delay);
@@ -219,13 +224,12 @@ typedef struct {
 } Context;
 
 void generate_session_id(Context *ctx) {
+    unsigned char buf[8];
     int fd = open(""/dev/urandom"", O_RDONLY);
-    if (fd < 0) {
-        exit(EXIT_FAILURE);
-    }
-    if (read(fd, ctx->session_id, 8) != 8) {
-        exit(EXIT_FAILURE);
-    }
+    if (fd < 0 || read(fd, buf, 8) != 8) exit(EXIT_FAILURE);
     close(fd);
+    for (int i = 0; i < 8; i++) {
+        ctx->session_id[i] = 'a' + (buf[i] % 26);
+    }
     ctx->session_id[8] = '\0'; // Null-terminate the string
 }","[11, 12, 13]",
