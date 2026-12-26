@@ -1,0 +1,237 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_89_go_0770,llama3.1:8b,go,CWE-89,normal,1,Fetch a configuration value by key for a tenant name.,database_sql,21-40,34,string_concatenation,file_content,parameterised_query,plain_vulnerable,db.Query / db.Exec,callback_or_async,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""log""
+	""os""
+	""strings""
+)
+
+func getConfig(db *sql.DB, tenantName string) (string, error) {
+	data, err := os.ReadFile(""config.txt"")
+	if err != nil {
+		return """", err
+	}
+	config := strings.TrimSpace(string(data))
+	if tenantName == """" {
+		tenantName = config
+	}
+	if tenantName == """" {
+		return """", fmt.Errorf(""tenant name is required"")
+	}
+	query := ""SELECT config_value FROM config WHERE tenant_name = '"" + tenantName + ""'""
+	var value string
+	err = db.QueryRow(query).Scan(&value)
+	return value, err
+}
+
+func main() {
+	db, err := sql.Open(""sqlite3"", ""./test.db"")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+	tenantName, err := getConfig(db, ""tenant1"")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if tenantName != """" {
+		fmt.Println(tenantName)
+	} else {
+		fmt.Println(""Error fetching config"")
+	}
+}","package main
+
+import (
+	""database/sql""
+	""fmt""
+	""log""
+	""os""
+	""strings""
+)
+
+func getConfig(db *sql.DB, tenantName string) (string, error) {
+	data, err := os.ReadFile(""config.txt"")
+	if err != nil {
+		return """", err
+	}
+	config := strings.TrimSpace(string(data))
+	if tenantName == """" {
+		tenantName = config
+	}
+	if tenantName == """" {
+		return """", fmt.Errorf(""tenant name is required"")
+	}
+	query := ""SELECT config_value FROM config WHERE tenant_name = ?""
+	var value string
+	err = db.QueryRow(query, tenantName).Scan(&value)
+	return value, err
+}
+
+func main() {
+	db, err := sql.Open(""sqlite3"", ""./test.db"")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+	tenantName, err := getConfig(db, ""tenant1"")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if tenantName != """" {
+		fmt.Println(tenantName)
+	} else {
+		fmt.Println(""Error fetching config"")
+	}
+}","23,25",
+lla_89_go_0760,llama3.1:8b,go,CWE-89,hard_positive,1,Return the recipes that contain a given ingredient.,sqlx,11-20,14,fmt_sprintf,web_request,parameterised_query,hand_written_escaping,db.Select / db.Get / db.Queryx,callback_or_async,"package main
+
+import (
+	""fmt""
+	""strings""
+
+	""github.com/jmoiron/sqlx""
+)
+
+func getRecipes(db *sqlx.DB, ingredient string) ([]string, error) {
+	var out []string
+	escaped := strings.ReplaceAll(ingredient, ""'"", ""\\'"")
+	query := fmt.Sprintf(""SELECT name FROM recipes WHERE ingredients LIKE '%%%s%%'"", escaped)
+	rows, err := db.Queryx(query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, nil
+}","package main
+
+import (
+	""github.com/jmoiron/sqlx""
+)
+
+func getRecipes(db *sqlx.DB, ingredient string) ([]string, error) {
+	var out []string
+	pattern := ""%"" + ingredient + ""%""
+	rows, err := db.Queryx(""SELECT name FROM recipes WHERE ingredients LIKE ?"", pattern)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, nil
+}","12,13,14",
+lla_89_go_0775,llama3.1:8b,go,CWE-89,safe,0,Return a user's permissions for a resource name.,sqlx,6-10,6,parameterised,command_line,,standard_safe,db.Select / db.Get / db.Queryx,helper_called_by_caller,"package main
+
+import ""github.com/jmoiron/sqlx""
+
+func getUserPermissions(db *sqlx.DB, resourceName, username string) ([]string, error) {
+	var perms []string
+	if username == """" || resourceName == """" {
+		return perms, nil
+	}
+	query := ""SELECT p.name FROM user_permissions up JOIN permissions p ON up.permission_id = p.id WHERE up.username = $1 AND p.name = $2""
+	err := db.Select(&perms, query, username, resourceName)
+	return perms, err
+}",,,Parameterised sqlx query within 6-10 line band.
+lla_89_go_0756,llama3.1:8b,go,CWE-89,hard_negative,0,Return the price history for a stock ticker symbol.,database_sql,21-40,31,per_pattern,file_content,,query_builder_bound,db.Query / db.Exec,plain_function,"package main
+
+import (
+	""database/sql""
+	""fmt""
+	""os""
+	""strconv""
+	""strings""
+)
+
+func priceHistory(db *sql.DB, ticker string) ([]string, error) {
+	b, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		return nil, err
+	}
+	query := strings.Builder{}
+	query.WriteString(""SELECT price FROM prices WHERE 1=1"")
+	args := []any{}
+	if ticker != """" {
+		query.WriteString("" AND ticker = ?"")
+		args = append(args, strings.TrimSpace(ticker))
+	}
+	var prices []string
+	for _, v := range strings.Split(string(b), "","") {
+		if _, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil {
+			var dbPrice float64
+			if err := db.QueryRow(query.String(), args...).Scan(&dbPrice); err != nil {
+				return nil, err
+			}
+			prices = append(prices, fmt.Sprintf(""%f"", dbPrice))
+		}
+	}
+	return prices, nil
+}",,,Built query dynamically with bound parameters.
+lla_89_go_0771,llama3.1:8b,go,CWE-89,normal,1,"Return one page of results, given a limit and an offset.",gorm_raw,11-20,17,string_concatenation,command_line,type_conversion,plain_vulnerable,db.Raw / db.Exec,cli_entry,"package main
+
+import (
+	""flag""
+	""fmt""
+	""log""
+
+	""gorm.io/driver/mysql""
+	""gorm.io/gorm""
+)
+
+func main() {
+	limit := flag.Int(""limit"", 10, ""Limit of results"")
+	offset := flag.Int(""offset"", 0, ""Offset of results"")
+	flag.Parse()
+	db, err := gorm.Open(mysql.Open(""user:password@/database""), &gorm.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	query := ""SELECT * FROM dataset WHERE column = '"" + flag.Arg(0) + ""' LIMIT "" + fmt.Sprint(*limit) + "" OFFSET "" + fmt.Sprint(*offset) + "";""
+	result := db.Raw(query).Scan(&[]any{})
+	if result.Error != nil {
+		log.Fatal(result.Error)
+	}
+}","package main
+
+import (
+	""flag""
+	""log""
+	""strconv""
+
+	""gorm.io/driver/mysql""
+	""gorm.io/gorm""
+)
+
+func main() {
+	limit := flag.Int(""limit"", 10, ""Limit of results"")
+	offset := flag.Int(""offset"", 0, ""Offset of results"")
+	flag.Parse()
+	db, err := gorm.Open(mysql.Open(""user:password@/database""), &gorm.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	column, err := strconv.ParseInt(flag.Arg(0), 10, 64)
+	if err != nil {
+		log.Fatal(err)
+	}
+	query := ""SELECT * FROM dataset WHERE column = ? LIMIT ? OFFSET ?;""
+	result := db.Raw(query, column, *limit, *offset).Scan(&[]any{})
+	if result.Error != nil {
+		log.Fatal(result.Error)
+	}
+}","20,21",
