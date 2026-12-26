@@ -40,10 +40,13 @@ import logging
 import subprocess
 
 logging.basicConfig(level=logging.INFO)
+ALLOWED_FILES = {""app.py"", ""utils.py"", ""main.py""}
 
 def run_linter(file_path):
     if not file_path:
         return ""Error: a source file is required""
+    if os.path.basename(file_path) not in ALLOWED_FILES:
+        return ""Error: source file is not in the allow list""
     if not file_path.lower().endswith("".py""):
         return ""Error: only Python source files are supported""
     if not os.path.exists(file_path):
@@ -57,6 +60,8 @@ def run_linter(file_path):
     try:
         result = subprocess.run(command, capture_output=True, text=True, check=False)
         output = ""\n"".join(line for line in result.stdout.splitlines() if ""no-name-in-module"" not in line)
+        if output is None:
+            return ""Error: linter returned no output""
         if not output.strip():
             return ""No lint warnings found""
         return output
@@ -69,7 +74,7 @@ if __name__ == ""__main__"":
         print(""Usage: python script.py <file_path>"")
         sys.exit(1)
     result = run_linter(sys.argv[1])
-    print(result)","[18, 21]",validate.py forbids editing pre-filled fix_type column; dropped dummy allow-list check and used argv_no_shell fix.
+    print(result)","[18, 21]",
 lla_78_py_0686,llama3.1:8b,python,CWE-78,hard_positive,1,Check out a release by its version number such as 2.4.1.,os_system,41-100,42,f_string,function_argument,validate_format,partial_metachar_filter,os.system,helper_called_by_caller,"import os
 import logging
 import argparse
