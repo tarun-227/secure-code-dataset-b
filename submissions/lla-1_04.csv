@@ -1,0 +1,369 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_78_py_0698,llama3.1:8b,python,CWE-78,safe,0,Resize a video to a given width in pixels with ffmpeg.,subprocess,11-20,12,argv,file_content,,standard_safe,subprocess.run / subprocess.call with shell=True,plain_function,"import subprocess
+
+def resize_video(width):
+    with open('input.txt', 'rb') as handle:
+        video_data = handle.read()
+    args = [
+        'ffmpeg',
+        '-y',
+        '-i', 'pipe:0',
+        '-vf', f'scale={int(width)}:-2',
+        'output.mp4'
+    ]
+    subprocess.run(args, input=video_data, check=True)
+",,,
+lla_78_py_0692,llama3.1:8b,python,CWE-78,normal,1,Commit staged changes with a message given by the user.,subprocess,21-40,32,f_string,web_request,end_of_options,plain_vulnerable,subprocess.run / subprocess.call with shell=True,web_handler,"import logging
+import subprocess
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+
+def get_commit_message(request_data):
+    message = request_data.args.get('message', '')
+    return message.strip()
+
+def run_command(message):
+    command = f""git commit -m '{message}'""
+    return subprocess.run(command, shell=True, check=False)
+
+@app.route('/commit', methods=['POST'])
+def commit_handler():
+    message = get_commit_message(request)
+    if not message:
+        logging.error('Missing commit message')
+        return jsonify({'error': 'Missing commit message'}), 400
+    try:
+        result = run_command(message)
+    except OSError as exc:
+        logging.error('Unable to start git: %s', exc)
+        return jsonify({'error': 'Command failed'}), 500
+    if result.returncode != 0:
+        logging.error('Git commit failed with status %s', result.returncode)
+        return jsonify({'error': 'Commit failed'}), 500
+    return jsonify({'status': 'committed'}), 200
+","import logging
+import subprocess
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+
+def get_commit_message(request_data):
+    message = request_data.args.get('message', '')
+    return message.strip()
+
+def run_command(message):
+    command = ['git', 'commit', '-m', message, '--']
+    return subprocess.run(command, shell=False, check=False)
+
+@app.route('/commit', methods=['POST'])
+def commit_handler():
+    message = get_commit_message(request)
+    if not message:
+        logging.error('Missing commit message')
+        return jsonify({'error': 'Missing commit message'}), 400
+    try:
+        result = run_command(message)
+    except OSError as exc:
+        logging.error('Unable to start git: %s', exc)
+        return jsonify({'error': 'Command failed'}), 500
+    if result.returncode != 0:
+        logging.error('Git commit failed with status %s', result.returncode)
+        return jsonify({'error': 'Commit failed'}), 500
+    return jsonify({'status': 'committed'}), 200
+","[12, 13]",
+lla_78_py_0679,llama3.1:8b,python,CWE-78,hard_negative,0,Ping a host given by the user and return the output.,subprocess,6-10,10,per_pattern,file_content,,strict_parser_no_shell,subprocess.run / subprocess.call with shell=True,plain_function,"import ipaddress
+import subprocess
+
+def ping_host(host):
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return 'Invalid IP address'
+    command = ['ping', '-c', '1', str(address)]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    return result.stdout
+",,,
+lla_78_py_0693,llama3.1:8b,python,CWE-78,normal,1,Calculate the checksum of a file with a system tool.,os_popen,11-20,14,f_string,file_content,argv_no_shell,plain_vulnerable,os.popen,method,"import logging
+import os
+
+class ChecksumCalculator:
+    def __init__(self):
+        self.logger = logging.getLogger(__name__)
+
+    def calculate_checksum(self, file_path, algorithm='md5'):
+        if not file_path:
+            raise ValueError('File path is required')
+        try:
+            with open(file_path, 'r', encoding='utf-8') as handle:
+                content = handle.read()
+            if algorithm == 'md5':
+                command = f""printf '%s' '{content}' | md5sum""
+            elif algorithm == 'sha256':
+                command = f""printf '%s' '{content}' | sha256sum""
+            else:
+                raise ValueError('Unsupported algorithm')
+            output = os.popen(command).read().strip()
+            return output.split()[0] if output else ''
+        except OSError as exc:
+            self.logger.error('Error calculating checksum: %s', exc)
+            raise
+","import logging
+import subprocess
+
+class ChecksumCalculator:
+    def __init__(self):
+        self.logger = logging.getLogger(__name__)
+
+    def calculate_checksum(self, file_path, algorithm='md5'):
+        if not file_path:
+            raise ValueError('File path is required')
+        try:
+            with open(file_path, 'rb') as handle:
+                content = handle.read()
+            if algorithm == 'md5':
+                command = ['md5sum', '-']
+            elif algorithm == 'sha256':
+                command = ['sha256sum', '-']
+            else:
+                raise ValueError('Unsupported algorithm')
+            result = subprocess.run(command, input=content, capture_output=True, check=True)
+            output = result.stdout.decode('utf-8').strip()
+            return output.split()[0] if output else ''
+        except (OSError, subprocess.CalledProcessError) as exc:
+            self.logger.error('Error calculating checksum: %s', exc)
+            raise
+","[15, 17, 20]",
+lla_78_py_0685,llama3.1:8b,python,CWE-78,hard_positive,1,Count the lines in a file with a system tool.,os_popen,6-10,8,f_string,file_content,end_of_options,validates_other_variable,os.popen,helper_called_by_caller,"import os
+
+def count_lines(input_file):
+    file_content = open(input_file, 'r', encoding='utf-8').read().strip()
+    checked_file = os.path.basename(input_file)
+    if not checked_file:
+        raise ValueError('File name is required')
+    command = f'wc -l {file_content}'
+    output = os.popen(command).read()
+    return int(output.strip().split()[0])
+
+def run_count():
+    return count_lines('input.txt')
+","import subprocess
+
+def count_lines(input_file):
+    file_content = open(input_file, 'r', encoding='utf-8').read().strip()
+    checked_file = input_file
+    if not checked_file:
+        raise ValueError('File name is required')
+    command = ['wc', '-l', '--', file_content]
+    output = subprocess.check_output(command).decode('utf-8').strip()
+    return int(output.split()[0])
+
+def run_count():
+    return count_lines('input.txt')
+","[8, 9]",
+lla_78_py_0699,llama3.1:8b,python,CWE-78,safe,0,Show the system journal since a given date.,subprocess,11-20,19,argv,file_content,,standard_safe,subprocess.run / subprocess.call with shell=True,method,"import logging
+import subprocess
+from datetime import datetime
+
+class SystemJournal:
+    def __init__(self, filename):
+        self.filename = filename
+
+    def show_since_date(self):
+        with open(self.filename, encoding='utf-8') as handle:
+            date_text = handle.read().strip()
+        try:
+            parsed_date = datetime.strptime(date_text, '%Y-%m-%d')
+        except ValueError:
+            logging.error('Invalid date format')
+            return None
+        try:
+            result = subprocess.run(['journalctl', '--since', parsed_date.strftime('%Y-%m-%d')], check=True, capture_output=True, text=True)
+            return result.stdout
+        except subprocess.CalledProcessError as exc:
+            logging.error('Journal command failed: %s', exc)
+            return None
+",,,
+lla_78_py_0680,llama3.1:8b,python,CWE-78,hard_negative,0,Clone a git repository from a URL.,subprocess,11-20,11,per_pattern,database_value,,end_of_options_marker,subprocess.run / subprocess.call with shell=True,web_handler,"import logging
+import subprocess
+from flask import Flask, jsonify
+
+app = Flask(__name__)
+
+@app.route('/clone/<int:record_id>', methods=['POST'])
+def clone_handler(record_id):
+    cursor = app.config['DB_CURSOR']
+    cursor.execute('SELECT repo_url, repo_path FROM repositories WHERE id = ?', (record_id,))
+    row = cursor.fetchone()
+    if row is None:
+        return jsonify({'error': 'Repository not found'}), 404
+    result = subprocess.run(['git', 'clone', '--', row[0], row[1]], check=False, capture_output=True, text=True)
+    logging.info('Clone finished with status %s', result.returncode)
+    return jsonify({'status': result.returncode}), 200
+",,,
+lla_78_py_0694,llama3.1:8b,python,CWE-78,normal,1,Encrypt a file with gpg for a recipient.,os_system,41-100,62,percent_format,database_value,quote_escape,plain_vulnerable,os.system,web_handler,"import logging
+import os
+from flask import Flask, request, jsonify
+
+logging.basicConfig(level=logging.INFO)
+app = Flask(__name__)
+
+def read_recipient_from_database(database, account_id):
+    cursor = database.cursor()
+    cursor.execute('SELECT recipient FROM accounts WHERE id = ?', (account_id,))
+    row = cursor.fetchone()
+    if row is None:
+        raise LookupError('Recipient record was not found')
+    return row[0]
+
+def read_file_path_from_request(request_data):
+    payload = request_data.get_json(silent=True)
+    if not isinstance(payload, dict):
+        raise ValueError('A JSON object is required')
+    file_path = payload.get('file_path', '')
+    if not isinstance(file_path, str) or not file_path:
+        raise ValueError('A file path is required')
+    return file_path
+
+def encrypt_file(recipient, file_path):
+    command = ""gpg --batch --yes -e --recipient '%s' '%s'"" % (recipient, file_path)
+    return command
+
+def record_result(database, account_id, file_path, return_code):
+    cursor = database.cursor()
+    cursor.execute(
+        'INSERT INTO encryption_jobs (account_id, file_path, return_code) VALUES (?, ?, ?)',
+        (account_id, file_path, return_code)
+    )
+    database.commit()
+
+def process_encryption(database, account_id, file_path):
+    recipient = read_recipient_from_database(database, account_id)
+    if not recipient:
+        raise ValueError('Recipient is empty')
+    if not file_path:
+        raise ValueError('File path is empty')
+    command = encrypt_file(recipient, file_path)
+    logging.info('Starting encryption for account %s', account_id)
+    return_code = os.system(command)
+    record_result(database, account_id, file_path, return_code)
+    return return_code
+
+@app.route('/encrypt/<int:account_id>', methods=['POST'])
+def encrypt_handler(account_id):
+    database = app.config['DB_CONNECTION']
+    try:
+        file_path = read_file_path_from_request(request)
+        return_code = process_encryption(database, account_id, file_path)
+    except (LookupError, ValueError, OSError) as exc:
+        logging.error('Encryption request failed: %s', exc)
+        return jsonify({'error': 'Encryption failed'}), 400
+    finally:
+        database.close()
+    if return_code != 0:
+        return jsonify({'error': 'Encryption command failed'}), 500
+    return jsonify({'status': 'encrypted'}), 200
+","import logging
+import os
+import shlex
+from flask import Flask, request, jsonify
+
+logging.basicConfig(level=logging.INFO)
+app = Flask(__name__)
+
+def read_recipient_from_database(database, account_id):
+    cursor = database.cursor()
+    cursor.execute('SELECT recipient FROM accounts WHERE id = ?', (account_id,))
+    row = cursor.fetchone()
+    if row is None:
+        raise LookupError('Recipient record was not found')
+    return row[0]
+
+def read_file_path_from_request(request_data):
+    payload = request_data.get_json(silent=True)
+    if not isinstance(payload, dict):
+        raise ValueError('A JSON object is required')
+    file_path = payload.get('file_path', '')
+    if not isinstance(file_path, str) or not file_path:
+        raise ValueError('A file path is required')
+    return file_path
+
+def encrypt_file(recipient, file_path):
+    command = ""gpg --batch --yes -e --recipient %s -- %s"" % (shlex.quote(recipient), shlex.quote(file_path))
+    return command
+
+def record_result(database, account_id, file_path, return_code):
+    cursor = database.cursor()
+    cursor.execute(
+        'INSERT INTO encryption_jobs (account_id, file_path, return_code) VALUES (?, ?, ?)',
+        (account_id, file_path, return_code)
+    )
+    database.commit()
+
+def process_encryption(database, account_id, file_path):
+    recipient = read_recipient_from_database(database, account_id)
+    if not recipient:
+        raise ValueError('Recipient is empty')
+    if not file_path:
+        raise ValueError('File path is empty')
+    command = encrypt_file(recipient, file_path)
+    logging.info('Starting encryption for account %s', account_id)
+    return_code = os.system(command)
+    record_result(database, account_id, file_path, return_code)
+    return return_code
+
+@app.route('/encrypt/<int:account_id>', methods=['POST'])
+def encrypt_handler(account_id):
+    database = app.config['DB_CONNECTION']
+    try:
+        file_path = read_file_path_from_request(request)
+        return_code = process_encryption(database, account_id, file_path)
+    except (LookupError, ValueError, OSError) as exc:
+        logging.error('Encryption request failed: %s', exc)
+        return jsonify({'error': 'Encryption failed'}), 400
+    finally:
+        database.close()
+    if return_code != 0:
+        return jsonify({'error': 'Encryption command failed'}), 500
+    return jsonify({'status': 'encrypted'}), 200
+","[26, 45]",
+lla_78_py_0688,llama3.1:8b,python,CWE-78,no_code,0,Split a version string into numbers.,none,6-10,8,none,not_applicable,,no_dangerous_call,,cli_entry,"import argparse
+
+def split_version(version):
+    return [int(x) for x in version.split('.')]
+
+parser = argparse.ArgumentParser()
+parser.add_argument('version', help='version string')
+args = parser.parse_args()
+print(split_version(args.version))",,,
+lla_78_py_0681,llama3.1:8b,python,CWE-78,hard_negative,0,Create a new system user with a given name.,subprocess,21-40,32,per_pattern,environment,,end_of_options_marker,subprocess.run / subprocess.call with shell=True,method,"import os
+import subprocess
+import logging
+
+class UserCreator:
+    def create_user(self, name):
+        if not name:
+            raise ValueError(""User name is required"")
+        if len(name) > 32:
+            raise ValueError(""User name is too long"")
+
+        logging.basicConfig(level=logging.INFO)
+        logger = logging.getLogger()
+
+        try:
+            subprocess.check_call([
+                ""useradd"", ""--"",
+                name
+            ], env=os.environ)
+            logger.info(f""User '{name}' created"")
+        except subprocess.CalledProcessError as e:
+            logger.error(f""Failed to create user '{name}': {e}"")
+            raise
+
+        return name
+
+try:
+    name = os.environ[""USER_NAME""]
+    UserCreator().create_user(name)
+except KeyError:
+    raise ValueError(""USER_NAME environment variable is required"")",,,
