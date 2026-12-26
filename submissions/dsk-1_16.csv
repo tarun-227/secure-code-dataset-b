@@ -1,0 +1,441 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_78_go_0273,deepseek-coder-v2:16b,go,CWE-78,safe,0,Run a linter on a source file.,exec_command,21-40,26,argv,environment,,standard_safe,exec.Command,cli_entry,"package main
+
+import (
+	""bytes""
+	""context""
+	""fmt""
+	""os""
+	""os/exec""
+	""path/filepath""
+	""strings""
+	""time""
+)
+
+// RunLinter lints the file named by LINT_SOURCE; args[0] is the linter binary.
+func RunLinter(args []string) int {
+	sourceFile := filepath.Clean(os.Getenv(""LINT_SOURCE""))
+	if len(args) != 1 || strings.HasPrefix(sourceFile, ""-"") {
+		fmt.Fprintln(os.Stderr, ""usage: LINT_SOURCE=file lint <linter>"")
+		return 2
+	}
+	if ext := filepath.Ext(sourceFile); ext != "".go"" && ext != "".py"" && ext != "".js"" {
+		fmt.Fprintf(os.Stderr, ""unsupported file type %q\n"", ext)
+		return 2
+	}
+	if _, err := os.Stat(sourceFile); err != nil {
+		fmt.Fprintln(os.Stderr, ""source file:"", err)
+		return 1
+	}
+	const maxOutput = 1 << 20
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, args[0], ""--format"", ""json"", sourceFile)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		fmt.Fprintln(os.Stderr, ""linter failed:"", err, stderr.String())
+		return 1
+	}
+	if stdout.Len() > maxOutput {
+		fmt.Fprintln(os.Stderr, ""linter output too large"")
+		return 1
+	}
+	fmt.Print(stdout.String())
+	return 0
+}
+
+func main() {
+	os.Exit(RunLinter(os.Args[1:]))
+}
+",,,
+dsk_78_go_0267,deepseek-coder-v2:16b,go,CWE-78,normal,1,Show the network details of an interface name such as eth0.,exec_command_sh,11-20,13,string_concatenation,file_content,validate_format,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",callback_or_async,"package netinfo
+
+import (
+	""fmt""
+	""os/exec""
+	""strings""
+)
+
+// InterfaceDetails passes the address details for a network interface to done.
+func InterfaceDetails(ifaceName string, done func(string, error)) {
+	go func() {
+		name := strings.TrimSpace(ifaceName)
+		if name == """" {
+			done("""", fmt.Errorf(""interface name is required""))
+			return
+		}
+		cmd := ""ip addr show "" + name
+		out, err := exec.Command(""sh"", ""-c"", cmd).CombinedOutput()
+		if err != nil {
+			done("""", fmt.Errorf(""ip addr: %w"", err))
+			return
+		}
+		done(string(out), nil)
+	}()
+}
+","package netinfo
+
+import (
+	""fmt""
+	""os/exec""
+	""regexp""
+	""strings""
+)
+
+// InterfaceDetails passes the address details for a network interface to done.
+func InterfaceDetails(ifaceName string, done func(string, error)) {
+	go func() {
+		name := strings.TrimSpace(ifaceName)
+		if !regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,14}$`).MatchString(name) {
+			done("""", fmt.Errorf(""invalid interface name""))
+			return
+		}
+		out, err := exec.Command(""ip"", ""addr"", ""show"", name).CombinedOutput()
+		if err != nil {
+			done("""", fmt.Errorf(""ip addr: %w"", err))
+			return
+		}
+		done(string(out), nil)
+	}()
+}
+","[17, 18]",
+dsk_78_go_0254,deepseek-coder-v2:16b,go,CWE-78,hard_negative,0,List the running processes whose name contains a search term.,exec_command_sh,6-10,9,per_pattern,command_line,,constant_shell_command,"exec.Command(""sh"", ""-c"", ...)",helper_called_by_caller,"package procs
+
+import (
+	""os/exec""
+	""strings""
+)
+
+// FindProcesses lists running process names that contain the search term.
+func FindProcesses(term string) ([]string, error) {
+	cmd := exec.Command(""sh"", ""-c"", `ps -eo comm= | grep -F -- ""$1""`, ""sh"", term)
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, nil
+	}
+	return strings.Fields(string(out)), nil
+}
+",,,
+dsk_78_go_0268,deepseek-coder-v2:16b,go,CWE-78,normal,1,Return the installed packages whose name starts with a prefix.,exec_command_sh,11-20,19,strings_join,function_argument,allow_list,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",callback_or_async,"package pkgs
+
+import (
+	""fmt""
+	""os/exec""
+	""strings""
+)
+
+// InstalledWithPrefix passes installed package names that start with a prefix to done.
+func InstalledWithPrefix(prefix string, done func([]string, error)) {
+	go func() {
+		prefix = strings.TrimSpace(prefix)
+		if prefix == """" {
+			done(nil, fmt.Errorf(""prefix is required""))
+			return
+		}
+		cmd := strings.Join([]string{""dpkg-query -W -f='${Package}\\n' | grep '^"", prefix, ""'""}, """")
+		out, err := exec.Command(""sh"", ""-c"", cmd).Output()
+		if err != nil {
+			done(nil, fmt.Errorf(""list packages: %w"", err))
+			return
+		}
+		done(strings.Fields(string(out)), nil)
+	}()
+}
+","package pkgs
+
+import (
+	""fmt""
+	""os/exec""
+	""strings""
+)
+
+// InstalledWithPrefix passes installed package names that start with a prefix to done.
+func InstalledWithPrefix(prefix string, done func([]string, error)) {
+	go func() {
+		prefix = strings.TrimSpace(prefix)
+		if prefix == """" {
+			done(nil, fmt.Errorf(""prefix is required""))
+			return
+		}
+		const allowed = ""abcdefghijklmnopqrstuvwxyz0123456789.+-""
+		for _, ch := range prefix {
+			if !strings.ContainsRune(allowed, ch) {
+				done(nil, fmt.Errorf(""invalid prefix""))
+				return
+			}
+		}
+		cmd := strings.Join([]string{""dpkg-query -W -f='${Package}\\n' | grep '^"", prefix, ""'""}, """")
+		out, err := exec.Command(""sh"", ""-c"", cmd).Output()
+		if err != nil {
+			done(nil, fmt.Errorf(""list packages: %w"", err))
+			return
+		}
+		done(strings.Fields(string(out)), nil)
+	}()
+}
+","[17, 18]",
+dsk_78_go_0260,deepseek-coder-v2:16b,go,CWE-78,hard_positive,1,Convert an uploaded image to PNG with an external tool.,exec_command_sh,11-20,12,string_concatenation,environment,validate_format,validator_too_permissive,"exec.Command(""sh"", ""-c"", ...)",cli_entry,"package convert
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+	""path/filepath""
+	""strings""
+)
+
+// ConvertImage converts the image named in IMAGE_PATH to PNG.
+func ConvertImage() error {
+	src := os.Getenv(""IMAGE_PATH"")
+	ext := strings.ToLower(filepath.Ext(src))
+	if ext != "".jpg"" && ext != "".jpeg"" && ext != "".gif"" {
+		return fmt.Errorf(""unsupported image type %q"", ext)
+	}
+	cmd := ""convert "" + src + "" "" + strings.TrimSuffix(src, ext) + "".png""
+	out, err := exec.Command(""sh"", ""-c"", cmd).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf(""convert failed: %w: %s"", err, out)
+	}
+	return nil
+}
+","package convert
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+	""path/filepath""
+	""regexp""
+	""strings""
+)
+
+// ConvertImage converts the image named in IMAGE_PATH to PNG.
+func ConvertImage() error {
+	src := os.Getenv(""IMAGE_PATH"")
+	ext := strings.ToLower(filepath.Ext(src))
+	if ext != "".jpg"" && ext != "".jpeg"" && ext != "".gif"" {
+		return fmt.Errorf(""unsupported image type %q"", ext)
+	}
+	if !regexp.MustCompile(`^[A-Za-z0-9_./][A-Za-z0-9_./-]*$`).MatchString(src) {
+		return fmt.Errorf(""invalid image path"")
+	}
+	out, err := exec.Command(""convert"", src, strings.TrimSuffix(src, ext)+"".png"").CombinedOutput()
+	if err != nil {
+		return fmt.Errorf(""convert failed: %w: %s"", err, out)
+	}
+	return nil
+}
+","[18, 19]",
+dsk_78_go_0274,deepseek-coder-v2:16b,go,CWE-78,safe,0,Count the lines in a file with a system tool.,exec_command,6-10,6,argv,environment,,standard_safe,exec.Command,cli_entry,"package main
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+	""strings""
+)
+
+func main() {
+	out, err := exec.Command(""wc"", ""-l"", ""--"", os.Getenv(""COUNT_FILE"")).Output()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, ""count failed:"", err)
+		os.Exit(1)
+	}
+	fmt.Println(strings.Fields(string(out))[0])
+}
+",,,
+dsk_78_go_0255,deepseek-coder-v2:16b,go,CWE-78,hard_negative,0,Check whether a port is open on a host with a network tool.,exec_command,11-20,17,per_pattern,command_line,,strict_parser_no_shell,exec.Command,plain_function,"package portcheck
+
+import (
+	""fmt""
+	""net""
+	""os/exec""
+	""strconv""
+)
+
+// PortOpen reports whether a TCP port on an IP address accepts connections.
+func PortOpen(host string, port int) (bool, error) {
+	if net.ParseIP(host) == nil {
+		return false, fmt.Errorf(""host must be an IP address: %q"", host)
+	}
+	if port < 1 || port > 65535 {
+		return false, fmt.Errorf(""port out of range: %d"", port)
+	}
+	cmd := exec.Command(""nc"", ""-z"", ""-w"", ""2"", host, strconv.Itoa(port))
+	err := cmd.Run()
+	if err != nil {
+		return false, nil
+	}
+	return true, nil
+}
+",,,
+dsk_78_go_0269,deepseek-coder-v2:16b,go,CWE-78,normal,1,Generate a PDF from an HTML file.,exec_command_sh,21-40,40,fmt_sprintf,command_line,validate_format,plain_vulnerable,"exec.Command(""sh"", ""-c"", ...)",helper_called_by_caller,"package reports
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+	""path/filepath""
+	""strings""
+	""time""
+)
+
+// HTMLToPDF converts an HTML file into a PDF using wkhtmltopdf.
+func HTMLToPDF(htmlPath string, outputDir string) (string, error) {
+	if !strings.HasSuffix(strings.ToLower(htmlPath), "".html"") {
+		return """", fmt.Errorf(""input must be an .html file: %s"", htmlPath)
+	}
+	if err := os.MkdirAll(outputDir, 0o755); err != nil {
+		return """", fmt.Errorf(""create output dir: %w"", err)
+	}
+	stem := strings.TrimSuffix(filepath.Base(htmlPath), filepath.Ext(htmlPath))
+	pdfPath := filepath.Join(outputDir, stem+"".pdf"")
+	started := time.Now()
+	cmdLine := fmt.Sprintf(""wkhtmltopdf --quiet %s %s"", htmlPath, pdfPath)
+	out, err := exec.Command(""sh"", ""-c"", cmdLine).CombinedOutput()
+	if err != nil {
+		return """", fmt.Errorf(""wkhtmltopdf failed: %w: %s"", err, out)
+	}
+	info, err := os.Stat(pdfPath)
+	if err != nil {
+		return """", fmt.Errorf(""pdf missing: %w"", err)
+	}
+	elapsed := time.Since(started)
+	fmt.Printf(""wrote %s (%d bytes) in %s\n"", pdfPath, info.Size(), elapsed)
+	return pdfPath, nil
+}
+","package reports
+
+import (
+	""fmt""
+	""os""
+	""os/exec""
+	""path/filepath""
+	""regexp""
+	""strings""
+	""time""
+)
+
+// HTMLToPDF converts an HTML file into a PDF using wkhtmltopdf.
+func HTMLToPDF(htmlPath string, outputDir string) (string, error) {
+	if !strings.HasSuffix(strings.ToLower(htmlPath), "".html"") {
+		return """", fmt.Errorf(""input must be an .html file: %s"", htmlPath)
+	}
+	if !regexp.MustCompile(`^[A-Za-z0-9_./][A-Za-z0-9_./-]*\.html$`).MatchString(htmlPath) {
+		return """", fmt.Errorf(""invalid html path"")
+	}
+	if err := os.MkdirAll(outputDir, 0o755); err != nil {
+		return """", fmt.Errorf(""create output dir: %w"", err)
+	}
+	stem := strings.TrimSuffix(filepath.Base(htmlPath), filepath.Ext(htmlPath))
+	pdfPath := filepath.Join(outputDir, stem+"".pdf"")
+	started := time.Now()
+	out, err := exec.Command(""wkhtmltopdf"", ""--quiet"", htmlPath, pdfPath).CombinedOutput()
+	if err != nil {
+		return """", fmt.Errorf(""wkhtmltopdf failed: %w: %s"", err, out)
+	}
+	info, err := os.Stat(pdfPath)
+	if err != nil {
+		return """", fmt.Errorf(""pdf missing: %w"", err)
+	}
+	elapsed := time.Since(started)
+	fmt.Printf(""wrote %s (%d bytes) in %s\n"", pdfPath, info.Size(), elapsed)
+	return pdfPath, nil
+}
+","[23, 24]",
+dsk_78_go_0263,deepseek-coder-v2:16b,go,CWE-78,no_code,0,Check whether a file extension is in an allowed list.,none,41-100,55,none,not_applicable,,no_dangerous_call,,plain_function,"package fileext
+
+import (
+	""errors""
+	""fmt""
+	""path/filepath""
+	""sort""
+	""strings""
+)
+
+// Policy holds the allowed file extensions for an upload area.
+type Policy struct {
+	allowed map[string]struct{}
+	name    string
+}
+
+var ErrEmptyName = errors.New(""file name is empty"")
+
+// NewPolicy builds a Policy from a list of extensions such as "".pdf"".
+func NewPolicy(name string, exts []string) *Policy {
+	p := &Policy{name: name, allowed: make(map[string]struct{}, len(exts))}
+	for _, e := range exts {
+		p.allowed[normalise(e)] = struct{}{}
+	}
+	return p
+}
+
+func normalise(ext string) string {
+	ext = strings.ToLower(strings.TrimSpace(ext))
+	if ext != """" && !strings.HasPrefix(ext, ""."") {
+		ext = ""."" + ext
+	}
+	return ext
+}
+
+// Allowed reports whether the file name has an allowed extension.
+func (p *Policy) Allowed(fileName string) (bool, error) {
+	if strings.TrimSpace(fileName) == """" {
+		return false, ErrEmptyName
+	}
+	ext := normalise(filepath.Ext(fileName))
+	_, ok := p.allowed[ext]
+	return ok, nil
+}
+
+// Extensions returns the allowed extensions in sorted order.
+func (p *Policy) Extensions() []string {
+	out := make([]string, 0, len(p.allowed))
+	for e := range p.allowed {
+		out = append(out, e)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Count returns how many extensions the policy allows.
+func (p *Policy) Count() int {
+	return len(p.allowed)
+}
+
+// Describe returns a human-readable summary of the policy.
+func (p *Policy) Describe() string {
+	exts := p.Extensions()
+	if len(exts) == 0 {
+		return p.name + "": no extensions allowed""
+	}
+	return fmt.Sprintf(""%s: %s"", p.name, strings.Join(exts, "", ""))
+}
+",,,
+dsk_78_go_0256,deepseek-coder-v2:16b,go,CWE-78,hard_negative,0,Look up WHOIS information for a domain.,exec_command,11-20,19,per_pattern,command_line,,argv_list_user_data,exec.Command,plain_function,"package whoisx
+
+import (
+	""fmt""
+	""os/exec""
+	""regexp""
+	""strings""
+)
+
+var domainPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)+$`)
+
+// LookupWhois returns the raw WHOIS record for a domain name.
+func LookupWhois(domain string) (string, error) {
+	d := strings.ToLower(strings.TrimSpace(domain))
+	if !domainPattern.MatchString(d) {
+		return """", fmt.Errorf(""invalid domain: %q"", domain)
+	}
+	out, err := exec.Command(""whois"", d).Output()
+	if err != nil {
+		return """", fmt.Errorf(""whois failed: %w"", err)
+	}
+	return string(out), nil
+}
+",,,
