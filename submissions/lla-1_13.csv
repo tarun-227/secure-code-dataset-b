@@ -1,0 +1,441 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_89_go_0766,llama3.1:8b,go,CWE-89,normal,1,"Change the priority of a task, given its numeric id and the new priority.",sqlx,6-10,6,string_concatenation,web_request,type_conversion,plain_vulnerable,db.Select / db.Get / db.Queryx,web_handler,"package main
+
+import (
+    ""database/sql""
+    ""net/http""
+)
+
+func changePriority(db *sql.DB) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+        id, priority := r.URL.Query().Get(""id""), r.URL.Query().Get(""priority"")
+        query := ""UPDATE tasks SET priority="" + priority + "" WHERE id="" + id; _, err := db.Exec(query)
+        if err != nil { http.Error(w, err.Error(), http.StatusInternalServerError) }
+    }
+}","package main
+
+import (
+    ""database/sql""
+    ""net/http""
+    ""strconv""
+)
+
+func changePriority(db *sql.DB) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+        id, err := strconv.Atoi(r.URL.Query().Get(""id"")); if err != nil { http.Error(w, ""invalid id"", http.StatusBadRequest); return }
+        priority, err := strconv.Atoi(r.URL.Query().Get(""priority"")); if err != nil { http.Error(w, ""invalid priority"", http.StatusBadRequest); return }
+        _, err = db.Exec(""UPDATE tasks SET priority=? WHERE id=?"", priority, id)
+        if err != nil { http.Error(w, err.Error(), http.StatusInternalServerError) }
+    }
+}","[10, 11]",
+lla_89_go_0753,llama3.1:8b,go,CWE-89,hard_negative,0,"Delete several notifications, given a list of their ids.",database_sql,6-10,8,per_pattern,database_value,,generated_placeholders,db.Query / db.Exec,cli_entry,"package main
+
+import (
+    ""database/sql""
+    ""strings""
+)
+
+func deleteNotifications(db *sql.DB, ids []int) error {
+    if len(ids) == 0 { return nil }
+    marks := strings.TrimRight(strings.Repeat(""?,"", len(ids)), "","")
+    args := make([]interface{}, len(ids)); for i, id := range ids { args[i] = id }
+    _, err := db.Exec(""DELETE FROM notifications WHERE id IN (""+marks+"")"", args...); return err
+}",,,
+lla_89_go_0767,llama3.1:8b,go,CWE-89,normal,1,Rename a project owned by a given user.,database_sql,11-20,14,string_concatenation,function_argument,parameterised_query,plain_vulnerable,db.Query / db.Exec,callback_or_async,"package main
+
+import (
+    ""database/sql""
+    ""fmt""
+    ""strings""
+)
+
+func renameProject(db *sql.DB, projectName, owner string) error {
+    projectName = strings.TrimSpace(projectName)
+    owner = strings.TrimSpace(owner)
+    if projectName == """" || owner == """" {
+        return fmt.Errorf(""missing project or owner"")
+    }
+    query := ""UPDATE projects SET name='"" + projectName + ""' WHERE owner='"" + owner + ""'""
+    _, err := db.Exec(query)
+    if err != nil {
+        return fmt.Errorf(""rename project: %w"", err)
+    }
+    return nil
+}","package main
+
+import (
+    ""database/sql""
+    ""fmt""
+    ""strings""
+)
+
+func renameProject(db *sql.DB, projectName, owner string) error {
+    projectName = strings.TrimSpace(projectName)
+    owner = strings.TrimSpace(owner)
+    if projectName == """" || owner == """" {
+        return fmt.Errorf(""missing project or owner"")
+    }
+    query := ""UPDATE projects SET name=? WHERE owner=?""
+    _, err := db.Exec(query, projectName, owner)
+    if err != nil {
+        return fmt.Errorf(""rename project: %w"", err)
+    }
+    return nil
+}","[15, 16]",
+lla_89_go_0754,llama3.1:8b,go,CWE-89,hard_negative,0,Return the products whose SKUs are in a given list.,gorm_raw,41-100,47,per_pattern,function_argument,,generated_placeholders,db.Raw / db.Exec,method,"package model
+
+import (
+    ""fmt""
+    ""log""
+    ""strings""
+
+    ""github.com/jinzhu/gorm""
+)
+
+type Product struct {
+    gorm.Model
+    SKU string `json:""sku""`
+    Name string `json:""name""`
+    Price float64 `json:""price""`
+    Stock int `json:""stock""`
+}
+
+type ProductList struct {
+    ProductList []Product `json:""product_list""`
+}
+
+func (p *Product) GetProductsBySKUs(db *gorm.DB, skus []string) (ProductList, error) {
+    if db == nil {
+        return ProductList{}, fmt.Errorf(""database is required"")
+    }
+    if len(skus) == 0 {
+        return ProductList{}, nil
+    }
+    if len(skus) > 500 {
+        return ProductList{}, fmt.Errorf(""too many SKUs"")
+    }
+    if !db.HasTable(&Product{}) {
+        return ProductList{}, fmt.Errorf(""products table is missing"")
+    }
+    params := make([]interface{}, 0, len(skus))
+    for _, sku := range skus {
+        if strings.TrimSpace(sku) == """" {
+            return ProductList{}, fmt.Errorf(""empty SKU"")
+        }
+        params = append(params, sku)
+    }
+    marks := strings.TrimRight(strings.Repeat(""?,"", len(params)), "","")
+    query := ""SELECT sku, name, price, stock FROM products WHERE sku IN ("" + marks + "")""
+    rows, err := db.Raw(query, params...).Rows()
+    if err != nil {
+        return ProductList{}, err
+    }
+    defer rows.Close()
+    result := ProductList{ProductList: make([]Product, 0)}
+    for rows.Next() {
+        var item Product
+        if err := rows.Scan(&item.SKU, &item.Name, &item.Price, &item.Stock); err != nil {
+            log.Printf(""scan product: %v"", err)
+            return ProductList{}, err
+        }
+        result.ProductList = append(result.ProductList, item)
+    }
+    if err := rows.Err(); err != nil {
+        return ProductList{}, err
+    }
+    return result, nil
+}",,,
+lla_89_go_0768,llama3.1:8b,go,CWE-89,normal,1,Fetch a patient's appointments by patient number.,gorm_raw,21-40,30,string_concatenation,file_content,type_conversion,plain_vulnerable,db.Raw / db.Exec,cli_entry,"package main
+
+import (
+    ""bufio""
+    ""fmt""
+    ""log""
+    ""os""
+
+    ""github.com/jinzhu/gorm""
+    _ ""github.com/mattn/go-sqlite3""
+)
+
+func main() {
+    if len(os.Args) < 2 {
+        log.Fatal(""input file is required"")
+    }
+    db, err := gorm.Open(""sqlite3"", ""./database.db"")
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer db.Close()
+    file, err := os.Open(os.Args[1])
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer file.Close()
+    scanner := bufio.NewScanner(file)
+    var patientNumber string
+    for scanner.Scan() {
+        patientNumber = scanner.Text()
+    }
+    query := ""SELECT * FROM appointments WHERE patient_number = "" + patientNumber
+    rows, err := db.Raw(query).Rows()
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer rows.Close()
+    for rows.Next() {
+        var number, appointment string
+        if err := rows.Scan(&number, &appointment); err != nil {
+            log.Fatal(err)
+        }
+        fmt.Println(number, appointment)
+    }
+}","package main
+
+import (
+    ""bufio""
+    ""fmt""
+    ""log""
+    ""os""
+    ""strconv""
+
+    ""github.com/jinzhu/gorm""
+    _ ""github.com/mattn/go-sqlite3""
+)
+
+func main() {
+    if len(os.Args) < 2 {
+        log.Fatal(""input file is required"")
+    }
+    db, err := gorm.Open(""sqlite3"", ""./database.db"")
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer db.Close()
+    file, err := os.Open(os.Args[1])
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer file.Close()
+    scanner := bufio.NewScanner(file)
+    var patientNumber string
+    for scanner.Scan() {
+        patientNumber = scanner.Text()
+    }
+    number, err := strconv.Atoi(patientNumber)
+    if err != nil {
+        log.Fatal(err)
+    }
+    rows, err := db.Raw(""SELECT * FROM appointments WHERE patient_number = ?"", number).Rows()
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer rows.Close()
+    for rows.Next() {
+        var id, appointment string
+        if err := rows.Scan(&id, &appointment); err != nil {
+            log.Fatal(err)
+        }
+        fmt.Println(id, appointment)
+    }
+}","[32, 33]",
+lla_89_go_0759,llama3.1:8b,go,CWE-89,hard_positive,1,Filter books by an optional author and an optional publication year.,sqlx,11-20,15,fmt_sprintf,database_value,parameterised_query,param_in_one_branch_only,db.Select / db.Get / db.Queryx,web_handler,"package main
+
+import (
+    ""fmt""
+    ""strings""
+
+    ""github.com/jmoiron/sqlx""
+)
+
+type Books struct {
+    Title  string `db:""title""`
+    Author string `db:""author""`
+    Year   int    `db:""year""`
+}
+
+func FilterBooks(db *sqlx.DB, author string, year int) ([]Books, error) {
+    var books []Books
+    if year < 0 {
+        return nil, fmt.Errorf(""year cannot be negative"")
+    }
+    if strings.TrimSpace(author) == """" {
+        err := db.Select(&books, ""SELECT title, author, year FROM books WHERE year=?"", year)
+        return books, err
+    }
+    query := fmt.Sprintf(""SELECT title, author, year FROM books WHERE author='%s' AND year=?"", author)
+    err := db.Select(&books, query, year)
+    return books, err
+}","package main
+
+import (
+    ""fmt""
+    ""strings""
+
+    ""github.com/jmoiron/sqlx""
+)
+
+type Books struct {
+    Title  string `db:""title""`
+    Author string `db:""author""`
+    Year   int    `db:""year""`
+}
+
+func FilterBooks(db *sqlx.DB, author string, year int) ([]Books, error) {
+    var books []Books
+    if year < 0 {
+        return nil, fmt.Errorf(""year cannot be negative"")
+    }
+    if strings.TrimSpace(author) == """" {
+        err := db.Select(&books, ""SELECT title, author, year FROM books WHERE year=?"", year)
+        return books, err
+    }
+    query := ""SELECT title, author, year FROM books WHERE author=? AND year=?""
+    err := db.Select(&books, query, author, year)
+    return books, err
+}","[25, 26]",
+lla_89_go_0774,llama3.1:8b,go,CWE-89,safe,0,Mark an invoice as paid by its invoice number (a text code such as INV-2041).,sqlx,11-20,12,parameterised,network_message,,standard_safe,db.Select / db.Get / db.Queryx,helper_called_by_caller,"package main
+
+import (
+    ""context""
+    ""fmt""
+    ""strings""
+
+    ""github.com/jmoiron/sqlx""
+)
+
+func markInvoicePaid(ctx context.Context, db *sqlx.DB, invoiceNumber string) error {
+    if db == nil {
+        return fmt.Errorf(""database is required"")
+    }
+    invoiceNumber = strings.TrimSpace(invoiceNumber)
+    if invoiceNumber == """" {
+        return fmt.Errorf(""invoice number is required"")
+    }
+    _, err := db.ExecContext(ctx, ""UPDATE invoices SET paid=true WHERE number=?"", invoiceNumber)
+    return err
+}
+
+func markInvoicePaidShort(ctx context.Context, db *sqlx.DB, invoiceNumber string) error {
+    return markInvoicePaid(ctx, db, invoiceNumber)
+}",,,
+lla_89_go_0769,llama3.1:8b,go,CWE-89,normal,1,Count how many tickets have a given status.,database_sql,21-40,24,fmt_sprintf,environment,allow_list,plain_vulnerable,db.Query / db.Exec,plain_function,"package main
+
+import (
+    ""database/sql""
+    ""fmt""
+    ""log""
+    ""os""
+)
+
+func countTickets(db *sql.DB, status string) (int, error) {
+    if status == """" {
+        return 0, nil
+    }
+    query := fmt.Sprintf(""SELECT COUNT(*) FROM tickets WHERE status='%s'"", status)
+    var count int
+    err := db.QueryRow(query).Scan(&count)
+    return count, err
+}
+
+func main() {
+    dsn := os.Getenv(""DB_CONN"")
+    if dsn == """" {
+        log.Fatal(""DB_CONN is not set"")
+    }
+    db, err := sql.Open(""mysql"", dsn)
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer db.Close()
+    status := os.Getenv(""STATUS"")
+    count, err := countTickets(db, status)
+    if err != nil {
+        log.Fatal(err)
+    }
+    log.Println(count)
+}","package main
+
+import (
+    ""database/sql""
+    ""fmt""
+    ""log""
+    ""os""
+)
+
+func countTickets(db *sql.DB, status string) (int, error) {
+    allowed := map[string]bool{""active"": true, ""inactive"": true, ""pending"": true}
+    if !allowed[status] {
+        return 0, fmt.Errorf(""invalid status"")
+    }
+    var count int
+    err := db.QueryRow(""SELECT COUNT(*) FROM tickets WHERE status=?"", status).Scan(&count)
+    return count, err
+}
+
+func main() {
+    dsn := os.Getenv(""DB_CONN"")
+    if dsn == """" {
+        log.Fatal(""DB_CONN is not set"")
+    }
+    db, err := sql.Open(""mysql"", dsn)
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer db.Close()
+    status := os.Getenv(""STATUS"")
+    count, err := countTickets(db, status)
+    if err != nil {
+        log.Fatal(err)
+    }
+    log.Println(count)
+}","[14, 16]",
+lla_89_go_0755,llama3.1:8b,go,CWE-89,hard_negative,0,Return the leaderboard for a game mode name.,gorm_raw,6-10,10,per_pattern,command_line,,query_builder_bound,db.Raw / db.Exec,cli_entry,"package main
+
+import (
+    ""log""
+    ""os""
+    ""gorm.io/gorm""
+)
+
+type LeaderboardRow struct { Rank int; Player string; Score int; GameMode string }
+
+func loadLeaderboard(db *gorm.DB, gameMode string) []LeaderboardRow {
+    var rows []LeaderboardRow
+    db.Where(""game_mode = ?"", gameMode).Find(&rows); return rows
+}
+
+func main() {
+    if len(os.Args) < 2 { log.Fatal(""game mode is required"") }
+    log.Print(os.Args[1])
+}",,,
+lla_89_go_0762,llama3.1:8b,go,CWE-89,no_code,0,Format a list of order records as CSV text.,none,21-40,21,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"package main
+
+import (
+    ""bytes""
+    ""encoding/csv""
+    ""fmt""
+)
+
+type OrderRecord struct { ID, Name, Price string }
+
+func formatOrders(orders []OrderRecord) (string, error) {
+    if len(orders) == 0 { return """", nil }
+    var buffer bytes.Buffer
+    writer := csv.NewWriter(&buffer)
+    header := []string{""ID"", ""Name"", ""Price""}
+    if err := writer.Write(header); err != nil { return """", err }
+    for _, order := range orders {
+        row := []string{order.ID, order.Name, order.Price}
+        if err := writer.Write(row); err != nil { return """", err }
+    }
+    writer.Flush()
+    if err := writer.Error(); err != nil { return """", err }
+    return buffer.String(), nil
+}
+
+func main() {
+    orders := []OrderRecord{{""1"", ""A"", ""10""}}
+    text, err := formatOrders(orders)
+    if err != nil { fmt.Println(err); return }
+    fmt.Print(text)
+}",,,
