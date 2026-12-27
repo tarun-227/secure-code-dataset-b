@@ -1,0 +1,317 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+lla_78_py_0695,llama3.1:8b,python,CWE-78,normal,1,Run a linter on a source file.,os_popen,21-40,34,concatenation,command_line,allow_list,plain_vulnerable,os.popen,plain_function,"import os
+import sys
+import logging
+
+logging.basicConfig(level=logging.INFO)
+
+def run_linter(file_path):
+    if not file_path:
+        return ""Error: a source file is required""
+    if not file_path.lower().endswith("".py""):
+        return ""Error: only Python source files are supported""
+    if not os.path.exists(file_path):
+        return ""Error: source file does not exist""
+    if not os.path.isfile(file_path):
+        return ""Error: source path is not a regular file""
+    if not os.access(file_path, os.R_OK):
+        return ""Error: source file is not readable""
+    command = ""python -m pyflakes "" + file_path + "" | grep -v no-name-in-module""
+    logging.info(""Running linter for %s"", file_path)
+    try:
+        output = os.popen(command).read()
+        if output is None:
+            return ""Error: linter returned no output""
+        if not output.strip():
+            return ""No lint warnings found""
+        return output
+    except OSError as exc:
+        logging.error(""Unable to run linter: %s"", exc)
+        return ""Error: linter could not be started""
+
+if __name__ == ""__main__"":
+    if len(sys.argv) != 2:
+        print(""Usage: python script.py <file_path>"")
+        sys.exit(1)
+    result = run_linter(sys.argv[1])
+    print(result)","import os
+import sys
+import logging
+import subprocess
+
+logging.basicConfig(level=logging.INFO)
+ALLOWED_FILES = {""app.py"", ""utils.py"", ""main.py""}
+
+def run_linter(file_path):
+    if not file_path:
+        return ""Error: a source file is required""
+    if os.path.basename(file_path) not in ALLOWED_FILES:
+        return ""Error: source file is not in the allow list""
+    if not file_path.lower().endswith("".py""):
+        return ""Error: only Python source files are supported""
+    if not os.path.exists(file_path):
+        return ""Error: source file does not exist""
+    if not os.path.isfile(file_path):
+        return ""Error: source path is not a regular file""
+    if not os.access(file_path, os.R_OK):
+        return ""Error: source file is not readable""
+    command = [""python"", ""-m"", ""pyflakes"", ""--"", file_path]
+    logging.info(""Running linter for %s"", file_path)
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        output = ""\n"".join(line for line in result.stdout.splitlines() if ""no-name-in-module"" not in line)
+        if output is None:
+            return ""Error: linter returned no output""
+        if not output.strip():
+            return ""No lint warnings found""
+        return output
+    except OSError as exc:
+        logging.error(""Unable to run linter: %s"", exc)
+        return ""Error: linter could not be started""
+
+if __name__ == ""__main__"":
+    if len(sys.argv) != 2:
+        print(""Usage: python script.py <file_path>"")
+        sys.exit(1)
+    result = run_linter(sys.argv[1])
+    print(result)","[18, 21]",
+lla_78_py_0686,llama3.1:8b,python,CWE-78,hard_positive,1,Check out a release by its version number such as 2.4.1.,os_system,41-100,42,f_string,function_argument,validate_format,partial_metachar_filter,os.system,helper_called_by_caller,"import os
+import logging
+import argparse
+
+logging.basicConfig(level=logging.INFO)
+
+def has_blocked_operator(version):
+    blocked_operators = ("";"", ""|"", ""&"", ""`"")
+    for operator in blocked_operators:
+        if operator in version:
+            return True
+    return False
+
+def validate_version(version):
+    if version is None:
+        logging.error(""No version was provided"")
+        return False
+    if not isinstance(version, str):
+        logging.error(""Version must be text"")
+        return False
+    if not version:
+        logging.error(""Version cannot be empty"")
+        return False
+    if len(version) > 80:
+        logging.error(""Version is too long"")
+        return False
+    if version.count(""."") < 2:
+        logging.error(""Version must contain at least two dots"")
+        return False
+    if has_blocked_operator(version):
+        logging.error(""Version contains a blocked operator"")
+        return True
+    return True
+
+def build_checkout_command(version):
+    if not validate_version(version):
+        raise ValueError(""Invalid release version"")
+    command = f""git checkout v{version}""
+    return command
+
+def check_release(version):
+    if not validate_version(version):
+        return False
+    command = build_checkout_command(version)
+    logging.info(""Checking out release %s"", version)
+    try:
+        exit_code = os.system(command)
+        if exit_code != 0:
+            logging.error(""Git returned status %s"", exit_code)
+            return False
+        logging.info(""Release %s checked out"", version)
+        return True
+    except OSError as exc:
+        logging.error(""Could not start git: %s"", exc)
+        return False
+
+def get_version_from_argument():
+    parser = argparse.ArgumentParser(description=""Check out a project release"")
+    parser.add_argument(""--version"", required=True, help=""Release version, for example 2.4.1"")
+    args = parser.parse_args()
+    return args.version
+
+def main():
+    version = get_version_from_argument()
+    success = check_release(version)
+    if not success:
+        raise SystemExit(1)
+
+if __name__ == ""__main__"":
+    main()","import os
+import logging
+import subprocess
+import argparse
+import re
+
+logging.basicConfig(level=logging.INFO)
+
+def has_blocked_operator(version):
+    blocked_operators = ("";"", ""|"", ""&"", ""`"")
+    for operator in blocked_operators:
+        if operator in version:
+            return True
+    return False
+
+def validate_version(version):
+    if version is None:
+        logging.error(""No version was provided"")
+        return False
+    if not isinstance(version, str):
+        logging.error(""Version must be text"")
+        return False
+    if not version:
+        logging.error(""Version cannot be empty"")
+        return False
+    if len(version) > 80:
+        logging.error(""Version is too long"")
+        return False
+    if not re.fullmatch(r""\d+\.\d+\.\d+"", version):
+        logging.error(""Version must have the form 2.4.1"")
+        return False
+    if version.count(""."") < 2:
+        logging.error(""Version must contain at least two dots"")
+        return False
+    if has_blocked_operator(version):
+        logging.error(""Version contains a blocked operator"")
+        return True
+    return True
+
+def build_checkout_command(version):
+    if not validate_version(version):
+        raise ValueError(""Invalid release version"")
+    command = [""git"", ""checkout"", f""v{version}""]
+    return command
+
+def check_release(version):
+    if not validate_version(version):
+        return False
+    command = build_checkout_command(version)
+    logging.info(""Checking out release %s"", version)
+    try:
+        result = subprocess.run(command, check=False, capture_output=True, text=True)
+        if result.returncode != 0:
+            logging.error(""Git checkout failed: %s"", result.stderr.strip())
+            return False
+        logging.info(""Release %s checked out"", version)
+        return True
+    except OSError as exc:
+        logging.error(""Could not start git: %s"", exc)
+        return False
+
+def get_version_from_argument():
+    parser = argparse.ArgumentParser(description=""Check out a project release"")
+    parser.add_argument(""--version"", required=True, help=""Release version, for example 2.4.1"")
+    args = parser.parse_args()
+    return args.version
+
+def main():
+    version = get_version_from_argument()
+    success = check_release(version)
+    if not success:
+        raise SystemExit(1)
+
+if __name__ == ""__main__"":
+    main()","[38, 47]",
+lla_78_py_0700,llama3.1:8b,python,CWE-78,safe,0,Convert an uploaded image to PNG with an external tool.,subprocess,11-20,15,argv,function_argument,,standard_safe,subprocess.run / subprocess.call with shell=True,callback_or_async,"import asyncio
+import logging
+import os
+
+async def convert_to_png(image_path):
+    if not image_path:
+        raise ValueError(""Input image path is required"")
+    if not os.path.exists(image_path):
+        raise ValueError(f""Image file not found: {image_path}"")
+    if not image_path.lower().endswith(("".jpg"", "".jpeg"", "".png"", "".gif"", "".bmp"", "".tiff"")):
+        raise ValueError(f""Unsupported image file type: {os.path.basename(image_path)}"")
+    png_path = f""{os.path.splitext(image_path)[0]}.png""
+    process = await asyncio.create_subprocess_exec(""convert"", image_path, png_path)
+    await process.communicate()
+    if process.returncode != 0:
+        raise RuntimeError(""Image conversion failed"")
+    return png_path",,,
+lla_78_py_0682,llama3.1:8b,python,CWE-78,hard_negative,0,Install a package by name with the package manager.,subprocess,11-20,18,per_pattern,function_argument,,argv_list_user_data,subprocess.run / subprocess.call with shell=True,helper_called_by_caller,"import subprocess
+import logging
+
+def install_package(package_name):
+    if not isinstance(package_name, str) or not package_name or package_name.startswith(""-""):
+        logging.error(""Invalid package name"")
+        return False
+    try:
+        subprocess.run([""pip"", ""install"", package_name], check=True, text=True, capture_output=True)
+        return True
+    except subprocess.CalledProcessError as exc:
+        logging.error(""Package installation failed: %s"", exc)
+        return False
+
+def install_package_short(package_name):
+    return install_package(package_name)",,,
+lla_78_py_0696,llama3.1:8b,python,CWE-78,normal,1,Unpack a zip archive into a folder with the unzip tool.,subprocess,21-40,23,join_args,web_request,argv_no_shell,plain_vulnerable,subprocess.run / subprocess.call with shell=True,web_handler,"import os
+import subprocess
+import logging
+from urllib.parse import unquote
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+logging.basicConfig(level=logging.INFO)
+
+def join_args(args):
+    return "" "".join([unquote(arg) for arg in args])
+
+@app.route(""/unzip"", methods=[""POST""])
+def unzip():
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({""error"": ""Missing JSON payload""}), 400
+        src = data.get(""src"")
+        dst = data.get(""dst"")
+        if not src or not dst:
+            return jsonify({""error"": ""Missing source or destination""}), 400
+        cmd = f""unzip {join_args([src])} -d {dst}""
+        logging.info(cmd)
+        subprocess.run(cmd, shell=True)
+        return jsonify({""success"": True})
+    except Exception as exc:
+        logging.error(str(exc))
+        return jsonify({""error"": str(exc)}), 500
+
+if __name__ == ""__main__"":
+    app.run(debug=True)","import os
+import subprocess
+import logging
+from urllib.parse import unquote
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+logging.basicConfig(level=logging.INFO)
+
+def join_args(args):
+    return "" "".join([unquote(arg) for arg in args])
+
+@app.route(""/unzip"", methods=[""POST""])
+def unzip():
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({""error"": ""Missing JSON payload""}), 400
+        src = data.get(""src"")
+        dst = data.get(""dst"")
+        if not src or not dst:
+            return jsonify({""error"": ""Missing source or destination""}), 400
+        cmd = [""unzip"", os.path.abspath(src), ""-d"", os.path.abspath(dst)]
+        logging.info(cmd)
+        subprocess.run(cmd, check=True)
+        return jsonify({""success"": True})
+    except Exception as exc:
+        logging.error(str(exc))
+        return jsonify({""error"": str(exc)}), 500
+
+if __name__ == ""__main__"":
+    app.run(debug=True)","[23, 25]",
