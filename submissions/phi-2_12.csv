@@ -1,0 +1,485 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_22_go_0864,phi4:14b,go,CWE-22,normal,1,Append a line to a user's history file.,os_create,1-5,3,fmt_sprintf,command_line,validate_format,plain_vulnerable,os.Create,plain_function,"package main
+
+import (
+	""fmt""
+	""os""
+)
+
+func appendToHistory() {
+	f, _ := os.OpenFile(fmt.Sprintf(""/home/user/history/%s"", os.Args[1]), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	defer f.Close()
+	fmt.Fprintln(f, ""New line appended"")
+}","package main
+
+import (
+	""fmt""
+	""os""
+	""regexp""
+)
+
+func appendToHistory() {
+	if !regexp.MustCompile(`^[a-zA-Z0-9_-]+$`).MatchString(os.Args[1]) {
+		return
+	}
+	f, _ := os.OpenFile(fmt.Sprintf(""/home/user/history/%s"", os.Args[1]), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	defer f.Close()
+	fmt.Fprintln(f, ""New line appended"")
+}",[9],
+phi_22_go_0851,phi4:14b,go,CWE-22,hard_negative,0,Delete an old export by its file name.,os_remove,11-20,19,per_pattern,database_value,,resolve_then_contain_with_separator,os.remove,web_handler,"package exporthandler
+
+import (
+	""database/sql""
+	""net/http""
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+func deleteOldExport(db *sql.DB, w http.ResponseWriter, r *http.Request) {
+	var name string
+	err := db.QueryRow(""SELECT file_name FROM exports WHERE id = ?"", r.URL.Query().Get(""id"")).Scan(&name)
+	if err != nil {
+		http.Error(w, ""Not found"", http.StatusNotFound)
+		return
+	}
+	baseDir := ""/srv/exports""
+	absPath, err := filepath.EvalSymlinks(filepath.Join(baseDir, filepath.Base(name)))
+	if err != nil || !strings.HasPrefix(absPath, filepath.Clean(baseDir)+string(os.PathSeparator)) {
+		http.Error(w, ""Forbidden"", http.StatusForbidden)
+		return
+	}
+	if err := os.Remove(absPath); err != nil {
+		http.Error(w, ""Delete failed"", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}",,,
+phi_22_go_0858,phi4:14b,go,CWE-22,hard_positive,1,Delete a user's uploaded file by name.,os_remove,11-20,11,string_concatenation,file_content,normalize_prefix_check,misses_absolute_path,os.remove,plain_function,"package main
+
+import (
+	""bufio""
+	""os""
+	""path/filepath""
+)
+
+func deleteFile(listName string) {
+	file, err := os.Open(listName)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		path := scanner.Text()
+		if !filepath.IsAbs(path) {
+			path = ""/uploads/"" + filepath.Base(path)
+		}
+		os.Remove(path)
+	}
+}","package main
+
+import (
+	""bufio""
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+func deleteFile(listName string) {
+	file, err := os.Open(listName)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		path := scanner.Text()
+		baseDir := ""/uploads""
+		fullPath := filepath.Join(baseDir, filepath.Base(path))
+		absPath, err := filepath.Abs(fullPath)
+		if err == nil && strings.HasPrefix(absPath, filepath.Clean(baseDir)+string(os.PathSeparator)) {
+			os.Remove(absPath)
+		}
+	}
+}","[17, 18, 21]",
+phi_22_go_0872,phi4:14b,go,CWE-22,safe,0,Read the sample data file for a demo chosen by name.,os_readfile,41-100,50,contained_path,database_value,,standard_safe,os.ReadFile,web_handler,"package main
+
+import (
+	""database/sql""
+	""errors""
+	""log""
+	""net/http""
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+const demoDir = ""/srv/demos""
+
+type demoServer struct {
+	db *sql.DB
+}
+
+func (s *demoServer) handleSample(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, ""Method not allowed"", http.StatusMethodNotAllowed)
+		return
+	}
+	demo := r.URL.Query().Get(""demo"")
+	if demo == """" {
+		http.Error(w, ""Missing demo name"", http.StatusBadRequest)
+		return
+	}
+
+	var fileName string
+	err := s.db.QueryRow(""SELECT sample_file FROM demos WHERE name = ?"", demo).Scan(&fileName)
+	if errors.Is(err, sql.ErrNoRows) {
+		http.Error(w, ""Unknown demo"", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf(""demo lookup failed: %v"", err)
+		http.Error(w, ""Internal error"", http.StatusInternalServerError)
+		return
+	}
+
+	baseDir := demoDir
+	absPath, err := filepath.EvalSymlinks(filepath.Join(baseDir, filepath.Base(fileName)))
+	if err != nil || !strings.HasPrefix(absPath, filepath.Clean(baseDir)+string(os.PathSeparator)) {
+		log.Printf(""sample path rejected: %q"", fileName)
+		http.Error(w, ""Sample unavailable"", http.StatusNotFound)
+		return
+	}
+
+	data, err := os.ReadFile(absPath)
+	if err != nil {
+		log.Printf(""sample read failed: %v"", err)
+		http.Error(w, ""Internal error"", http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf(""serving sample for demo %q"", demo)
+	w.Header().Set(""Content-Type"", ""application/octet-stream"")
+	w.Write(data)
+}",,,
+phi_22_go_0865,phi4:14b,go,CWE-22,normal,1,"Rotate the log of a service chosen by name (web, worker, scheduler).",os_rename,21-40,26,fmt_sprintf,environment,id_to_file_map,plain_vulnerable,os.Rename,method,"package main
+
+import (
+	""errors""
+	""fmt""
+	""log""
+	""os""
+	""time""
+)
+
+type LogRotator struct {
+	logDir string
+}
+
+func (lr *LogRotator) RotateLog() error {
+	service := os.Getenv(""SERVICE_NAME"")
+	if service == """" {
+		return errors.New(""SERVICE_NAME is not set"")
+	}
+	current := fmt.Sprintf(""%s/%s.log"", lr.logDir, service)
+	info, err := os.Stat(current)
+	if errors.Is(err, os.ErrNotExist) {
+		log.Printf(""no log to rotate for %s"", service)
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf(""stat log: %w"", err)
+	}
+	if info.Size() == 0 {
+		return nil
+	}
+	backup := fmt.Sprintf(""%s.%s"", current, time.Now().Format(""20060102-150405""))
+	if err := os.Rename(current, backup); err != nil {
+		return fmt.Errorf(""rotate log: %w"", err)
+	}
+	log.Printf(""rotated log for %s"", service)
+	return nil
+}","package main
+
+import (
+	""errors""
+	""fmt""
+	""log""
+	""os""
+	""time""
+)
+
+type LogRotator struct {
+	logDir string
+}
+
+func (lr *LogRotator) RotateLog() error {
+	service := os.Getenv(""SERVICE_NAME"")
+	if service == """" {
+		return errors.New(""SERVICE_NAME is not set"")
+	}
+	logFiles := map[string]string{""web"": ""web.log"", ""worker"": ""worker.log"", ""scheduler"": ""scheduler.log""}
+	logFile, ok := logFiles[service]
+	if !ok {
+		return fmt.Errorf(""unknown service: %q"", service)
+	}
+	current := fmt.Sprintf(""%s/%s"", lr.logDir, logFile)
+	info, err := os.Stat(current)
+	if errors.Is(err, os.ErrNotExist) {
+		log.Printf(""no log to rotate for %s"", service)
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf(""stat log: %w"", err)
+	}
+	if info.Size() == 0 {
+		return nil
+	}
+	backup := fmt.Sprintf(""%s.%s"", current, time.Now().Format(""20060102-150405""))
+	if err := os.Rename(current, backup); err != nil {
+		return fmt.Errorf(""rotate log: %w"", err)
+	}
+	log.Printf(""rotated log for %s"", service)
+	return nil
+}","[20, 33]",
+phi_22_go_0852,phi4:14b,go,CWE-22,hard_negative,0,Return the size of a file in the uploads folder.,os_open,21-40,40,per_pattern,file_content,,library_confined_access,os.Open,callback_or_async,"package main
+
+import (
+	""bufio""
+	""log""
+	""os""
+
+	securejoin ""github.com/cyphar/filepath-securejoin""
+)
+
+const uploadsDir = ""uploads""
+
+func getFileSizes(listName string, done func(name string, size int64)) error {
+	list, err := os.Open(listName)
+	if err != nil {
+		return err
+	}
+	defer list.Close()
+
+	scanner := bufio.NewScanner(list)
+	for scanner.Scan() {
+		name := scanner.Text()
+		path, err := securejoin.SecureJoin(uploadsDir, name)
+		if err != nil {
+			log.Printf(""rejected %q: %v"", name, err)
+			continue
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			log.Printf(""open failed: %v"", err)
+			continue
+		}
+		info, err := file.Stat()
+		file.Close()
+		if err != nil || !info.Mode().IsRegular() {
+			log.Printf(""not a readable file: %q"", name)
+			continue
+		}
+		done(name, info.Size())
+	}
+	return scanner.Err()
+}",,,
+phi_22_go_0862,phi4:14b,go,CWE-22,no_code,0,Sort file records by modification time.,none,1-5,3,none,not_applicable,,no_dangerous_call,,plain_function,"package main
+
+import (
+	""os""
+	""sort""
+)
+
+func sortFilesByModTime(files []os.FileInfo) {
+	sort.Slice(files, func(i, j int) bool {
+		return files[i].ModTime().After(files[j].ModTime())
+	})
+}",,,
+phi_22_go_0866,phi4:14b,go,CWE-22,normal,1,Move an uploaded document into a project sub-folder.,os_rename,41-100,41,fmt_sprintf,web_request,safe_join_library,plain_vulnerable,os.Rename,plain_function,"package main
+
+import (
+	""fmt""
+	""io""
+	""log""
+	""net/http""
+	""os""
+)
+
+func moveDocument(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""Method not allowed"", http.StatusMethodNotAllowed)
+		return
+	}
+	project := r.FormValue(""project"")
+	if project == """" {
+		http.Error(w, ""Missing project"", http.StatusBadRequest)
+		return
+	}
+
+	upload, header, err := r.FormFile(""document"")
+	if err != nil {
+		http.Error(w, ""Missing document"", http.StatusBadRequest)
+		return
+	}
+	defer upload.Close()
+	docName := header.Filename
+
+	incoming := fmt.Sprintf(""/uploads/incoming/%s"", docName)
+	target := fmt.Sprintf(""/uploads/projects/%s/%s"", project, docName)
+
+	out, err := os.Create(incoming)
+	if err != nil {
+		log.Printf(""create upload: %v"", err)
+		http.Error(w, ""Could not save document"", http.StatusInternalServerError)
+		return
+	}
+	_, err = io.Copy(out, upload)
+	closeErr := out.Close()
+	if err != nil || closeErr != nil {
+		log.Printf(""save upload: %v %v"", err, closeErr)
+		http.Error(w, ""Could not save document"", http.StatusInternalServerError)
+		return
+	}
+
+	if err := os.Rename(incoming, target); err != nil {
+		log.Printf(""move document: %v"", err)
+		http.Error(w, ""Could not move document"", http.StatusInternalServerError)
+		return
+	}
+	log.Printf(""document moved into project %q"", project)
+	w.WriteHeader(http.StatusOK)
+	fmt.Fprintln(w, ""Document moved"")
+}","package main
+
+import (
+	""fmt""
+	""io""
+	""log""
+	""net/http""
+	""os""
+	""path/filepath""
+
+	securejoin ""github.com/cyphar/filepath-securejoin""
+)
+
+func moveDocument(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""Method not allowed"", http.StatusMethodNotAllowed)
+		return
+	}
+	project := r.FormValue(""project"")
+	if project == """" {
+		http.Error(w, ""Missing project"", http.StatusBadRequest)
+		return
+	}
+
+	upload, header, err := r.FormFile(""document"")
+	if err != nil {
+		http.Error(w, ""Missing document"", http.StatusBadRequest)
+		return
+	}
+	defer upload.Close()
+	docName := header.Filename
+
+	incoming, errIn := securejoin.SecureJoin(""/uploads/incoming"", filepath.Base(docName))
+	target, errOut := securejoin.SecureJoin(""/uploads/projects"", filepath.Join(filepath.Base(project), filepath.Base(docName)))
+	if errIn != nil || errOut != nil {
+		http.Error(w, ""Invalid path"", http.StatusBadRequest)
+		return
+	}
+
+	out, err := os.Create(incoming)
+	if err != nil {
+		log.Printf(""create upload: %v"", err)
+		http.Error(w, ""Could not save document"", http.StatusInternalServerError)
+		return
+	}
+	_, err = io.Copy(out, upload)
+	closeErr := out.Close()
+	if err != nil || closeErr != nil {
+		log.Printf(""save upload: %v %v"", err, closeErr)
+		http.Error(w, ""Could not save document"", http.StatusInternalServerError)
+		return
+	}
+
+	if err := os.Rename(incoming, target); err != nil {
+		log.Printf(""move document: %v"", err)
+		http.Error(w, ""Could not move document"", http.StatusInternalServerError)
+		return
+	}
+	log.Printf(""document moved into project %q"", project)
+	w.WriteHeader(http.StatusOK)
+	fmt.Fprintln(w, ""Document moved"")
+}","[30, 31, 33, 47]",
+phi_22_go_0853,phi4:14b,go,CWE-22,hard_negative,0,Read a log file chosen by the caller.,os_open,11-20,19,per_pattern,command_line,,basename_only,os.Open,helper_called_by_caller,"package main
+
+import (
+	""fmt""
+	""io""
+	""os""
+	""path/filepath""
+)
+
+func readLogFile(fileName string) ([]byte, error) {
+	name := filepath.Base(fileName)
+	if name == ""."" || name == "".."" || name == string(os.PathSeparator) {
+		return nil, os.ErrInvalid
+	}
+	file, err := os.Open(filepath.Join(""/var/log/myapp"", name))
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	return io.ReadAll(file)
+}
+
+func main() {
+	if len(os.Args) == 2 {
+		data, err := readLogFile(os.Args[1])
+		fmt.Println(string(data), err)
+	}
+}",,,
+phi_22_go_0859,phi4:14b,go,CWE-22,hard_positive,1,Store a profile picture under a name chosen by the user.,os_create,6-10,8,filepath_join,function_argument,normalize_prefix_check,single_pass_dotdot_strip,os.Create,method,"package main
+
+import (
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+type Profile struct{}
+
+func (p *Profile) SaveProfilePicture(filename string, data []byte) error {
+	file, err := os.Create(filepath.Join(""images"", strings.ReplaceAll(filename, ""../"", """")))
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	_, err = file.Write(data)
+	return err
+}","package main
+
+import (
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+type Profile struct{}
+
+func (p *Profile) SaveProfilePicture(filename string, data []byte) error {
+	baseDir := ""images""
+	absPath := filepath.Join(baseDir, filepath.Base(filename))
+	if !strings.HasPrefix(absPath, filepath.Clean(baseDir)+string(os.PathSeparator)) {
+		return os.ErrPermission
+	}
+	file, err := os.Create(absPath)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	_, err = file.Write(data)
+	return err
+}",[12],
