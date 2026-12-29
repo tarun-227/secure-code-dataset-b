@@ -1,0 +1,179 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_338_go_0170,deepseek-coder-v2:16b,go,CWE-338,normal,1,Create a random PIN for a door lock.,password,6-10,7,go_math_rand,not_applicable,crypto_rand_read,plain_vulnerable,math/rand,cli_entry,"package main
+
+import (
+	""fmt""
+	""math/rand""
+)
+
+func main() {
+	pin := rand.Intn(1000000)
+	fmt.Println(""new door lock code"")
+	fmt.Println(""write it down now"")
+	fmt.Printf(""door pin: %06d\n"", pin)
+}","package main
+
+import (
+	""crypto/rand""
+	""encoding/binary""
+	""fmt""
+)
+
+func main() {
+	var raw [8]byte
+	rand.Read(raw[:])
+	pin := binary.BigEndian.Uint64(raw[:]) % 1000000
+	fmt.Println(""new door lock code"")
+	fmt.Println(""write it down now"")
+	fmt.Printf(""door pin: %06d\n"", pin)
+}","[9, 12]",rewritten by hand; not the generator model's output
+dsk_338_go_0161,deepseek-coder-v2:16b,go,CWE-338,hard_positive,1,Generate a backup encryption passphrase.,password,6-10,6,go_math_rand,not_applicable,crypto_rand_read,weak_value_hashed,math/rand,cli_entry,"package main
+
+import (
+	""crypto/sha256""
+	""fmt""
+	""math/rand""
+)
+
+func main() {
+	fmt.Println(""generating backup passphrase"")
+	seed := fmt.Sprint(rand.Int63())
+	sum := sha256.Sum256([]byte(seed))
+	fmt.Printf(""backup passphrase: %x\n"", sum[:12])
+}","package main
+
+import (
+	""crypto/rand""
+	""crypto/sha256""
+	""fmt""
+)
+
+func main() {
+	fmt.Println(""generating backup passphrase"")
+	seed := make([]byte, 32)
+	rand.Read(seed)
+	sum := sha256.Sum256(seed)
+	fmt.Printf(""backup passphrase: %x\n"", sum[:12])
+}","[11, 12, 13]",rewritten by hand; not the generator model's output
+dsk_338_go_0175,deepseek-coder-v2:16b,go,CWE-338,safe,0,Generate a share-link token for a private file.,token,21-40,30,csprng,not_applicable,,standard_safe,math/rand,helper_called_by_caller,"package share
+
+import (
+	""crypto/rand""
+	""encoding/base64""
+	""errors""
+	""time""
+)
+
+type Link struct {
+	File	string
+	Token   string
+	Expires time.Time
+}
+
+func newToken() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return """", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+func Create(file string, lifetime time.Duration) (Link, error) {
+	if file == """" {
+		return Link{}, errors.New(""file is required"")
+	}
+	if lifetime <= 0 {
+		lifetime = 24 * time.Hour
+	}
+	token, err := newToken()
+	if err != nil {
+		return Link{}, err
+	}
+	return Link{File: file, Token: token, Expires: time.Now().Add(lifetime)}, nil
+}",,,rewritten by hand; not the generator model's output
+dsk_338_go_0157,deepseek-coder-v2:16b,go,CWE-338,hard_negative,0,Generate reproducible random test data for a unit test.,non_security,41-100,62,per_pattern,not_applicable,,fixed_seed_experiment,math/rand,cli_entry,"package main
+
+import (
+	""encoding/csv""
+	""fmt""
+	""math/rand""
+	""os""
+	""strconv""
+)
+
+const fixtureSeed = 42
+
+type order struct {
+	id	   int
+	customer string
+	quantity int
+	price	float64
+	express  bool
+}
+
+var names = []string{""asha"", ""bala"", ""chitra"", ""dev"", ""esha"", ""farid""}
+
+func makeOrder(source *rand.Rand, id int) order {
+	return order{
+		id:	   id,
+		customer: names[source.Intn(len(names))],
+		quantity: source.Intn(9) + 1,
+		price:	float64(source.Intn(50000)) / 100,
+		express:  source.Intn(4) == 0,
+	}
+}
+
+func row(o order) []string {
+	return []string{
+		strconv.Itoa(o.id),
+		o.customer,
+		strconv.Itoa(o.quantity),
+		strconv.FormatFloat(o.price, 'f', 2, 64),
+		strconv.FormatBool(o.express),
+	}
+}
+
+func main() {
+	count := 100
+	if len(os.Args) > 1 {
+		n, err := strconv.Atoi(os.Args[1])
+		if err != nil || n < 1 {
+			fmt.Fprintln(os.Stderr, ""count must be a positive number"")
+			os.Exit(2)
+		}
+		count = n
+	}
+	source := rand.New(rand.NewSource(fixtureSeed))
+	writer := csv.NewWriter(os.Stdout)
+	defer writer.Flush()
+	for i := 1; i <= count; i++ {
+		if err := writer.Write(row(makeOrder(source, i))); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return
+		}
+	}
+}",,,rewritten by hand; not the generator model's output
+dsk_338_go_0171,deepseek-coder-v2:16b,go,CWE-338,normal,1,Create a token for a magic login link.,token,6-10,10,go_math_rand,not_applicable,crypto_rand_text,plain_vulnerable,math/rand,callback_or_async,"package magic
+
+import (
+	""math/rand""
+	""strconv""
+)
+
+func LoginToken(send func(string)) {
+	go func() {
+		token := strconv.FormatUint(rand.Uint64(), 36)
+		send(""https://example.org/magic?t="" + token)
+	}()
+}","package magic
+
+import (
+	""crypto/rand""
+)
+
+func LoginToken(send func(string)) {
+	go func() {
+		token := rand.Text()
+		send(""https://example.org/magic?t="" + token)
+	}()
+}","[10, 11]",rewritten by hand; not the generator model's output
