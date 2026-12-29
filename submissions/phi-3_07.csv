@@ -1,0 +1,330 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_22_cpp_0841,phi4:14b,cpp,CWE-22,normal,1,Read a language file for a locale code.,fstream,21-40,38,string_concatenation,command_line,id_to_file_map,plain_vulnerable,std::ifstream / std::ofstream,plain_function,"#include <map>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+static int countEntries(const std::string& body) {
+    int count = 0;
+    for (char c : body) {
+        if (c == '\n') {
+            ++count;
+        }
+    }
+    return count;
+}
+
+int showLanguage(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""usage: language <locale>"" << std::endl;
+        return 2;
+    }
+    const std::string locale = argv[1];
+    if (locale.empty()) {
+        std::cerr << ""empty locale"" << std::endl;
+        return 2;
+    }
+    const std::string path = ""/srv/i18n/"" + locale + "".lang"";
+    std::ifstream in(path);
+    if (!in) {
+        std::cerr << ""no such language"" << std::endl;
+        return 1;
+    }
+    std::string body;
+    std::string line;
+    while (std::getline(in, line)) {
+        body += line + ""\n"";
+    }
+    std::cout << body;
+    std::cout << countEntries(body) << "" entries"" << std::endl;
+    return 0;
+}","#include <map>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+static int countEntries(const std::string& body) {
+    int count = 0;
+    for (char c : body) {
+        if (c == '\n') {
+            ++count;
+        }
+    }
+    return count;
+}
+
+int showLanguage(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""usage: language <locale>"" << std::endl;
+        return 2;
+    }
+    const std::string locale = argv[1];
+    if (locale.empty()) {
+        std::cerr << ""empty locale"" << std::endl;
+        return 2;
+    }
+    static const std::map<std::string, std::string> files{{""en"", ""en.lang""}, {""hi"", ""hi.lang""}, {""ta"", ""ta.lang""}};
+    if (!files.count(locale)) return 2;
+    const std::string path = ""/srv/i18n/"" + files.at(locale);
+    std::ifstream in(path);
+    if (!in) {
+        std::cerr << ""no such language"" << std::endl;
+        return 1;
+    }
+    std::string body;
+    std::string line;
+    while (std::getline(in, line)) {
+        body += line + ""\n"";
+    }
+    std::cout << body;
+    std::cout << countEntries(body) << "" entries"" << std::endl;
+    return 0;
+}","[23, 28, 29]",rewritten by hand; not the generator model's output
+phi_22_cpp_0828,phi4:14b,cpp,CWE-22,hard_negative,0,Read a configuration file for a named profile.,fstream,11-20,13,per_pattern,network_message,,id_mapped_to_known_file,std::ifstream / std::ofstream,method,"#include <fstream>
+#include <map>
+#include <string>
+
+class Profiles { public: std::string configFor(const std::string& message) const; };
+
+std::string Profiles::configFor(const std::string& message) const {
+    static const std::map<std::string, std::string> files{
+        {""default"", ""/etc/app/default.conf""},
+        {""staging"", ""/etc/app/staging.conf""},
+        {""production"", ""/etc/app/production.conf""}};
+    const auto entry = files.find(message);
+    if (entry == files.end()) return {};
+    std::ifstream in(entry->second);
+    if (!in) return {};
+    std::string body;
+    for (std::string line; std::getline(in, line);) body += line + ""\n"";
+    return body;
+}",,,rewritten by hand; not the generator model's output
+phi_22_cpp_0842,phi4:14b,cpp,CWE-22,normal,1,"Read the price list for a region code (eu, us, asia).",fopen,11-20,11,path_operator,database_value,id_to_file_map,plain_vulnerable,fopen,web_handler,"#include <map>
+#include <QHttpServerResponse>
+#include <QSqlQuery>
+#include <cstdio>
+#include <string>
+
+QHttpServerResponse priceList(QSqlQuery query) {
+    if (!query.next()) return QHttpServerResponse(QHttpServerResponse::StatusCode::NotFound);
+    const std::string region = query.value(0).toString().toStdString();
+    const std::string path = ""/srv/prices/"" + region + "".csv"";
+    FILE* file = fopen(path.c_str(), ""r"");
+    if (!file) return QHttpServerResponse(QHttpServerResponse::StatusCode::NotFound);
+    QByteArray body;
+    for (int c; (c = fgetc(file)) != EOF;) body.append(static_cast<char>(c));
+    fclose(file);
+    return QHttpServerResponse(body);
+}","#include <map>
+#include <QHttpServerResponse>
+#include <QSqlQuery>
+#include <cstdio>
+#include <string>
+
+QHttpServerResponse priceList(QSqlQuery query) {
+    if (!query.next()) return QHttpServerResponse(QHttpServerResponse::StatusCode::NotFound);
+    const std::string region = query.value(0).toString().toStdString();
+    static const std::map<std::string, std::string> files{{""eu"", ""eu.csv""}, {""us"", ""us.csv""}, {""asia"", ""asia.csv""}};
+    if (!files.count(region)) return QHttpServerResponse(QHttpServerResponse::StatusCode::NotFound);
+    const std::string path = ""/srv/prices/"" + files.at(region);
+    FILE* file = fopen(path.c_str(), ""r"");
+    if (!file) return QHttpServerResponse(QHttpServerResponse::StatusCode::NotFound);
+    QByteArray body;
+    for (int c; (c = fgetc(file)) != EOF;) body.append(static_cast<char>(c));
+    fclose(file);
+    return QHttpServerResponse(body);
+}","[9, 10, 11]",rewritten by hand; not the generator model's output
+phi_22_cpp_0829,phi4:14b,cpp,CWE-22,hard_negative,0,Rename a file inside a storage folder.,std_filesystem,21-40,32,per_pattern,web_request,,safe_filename_fixed_folder,"std::filesystem (copy, remove, ...)",callback_or_async,"#include <QHttpServerRequest>
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+static bool plainName(const std::string& name) {
+    if (name.empty() || name.size() > 100) return false;
+    if (name.front() == '.') return false;
+    for (char c : name) {
+        const bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        const bool other = (c >= '0' && c <= '9') || c == '_' || c == '.';
+        if (!letter && !other) return false;
+    }
+    return true;
+}
+
+void renameStored(const QHttpServerRequest& request, const std::function<void(int)>& reply) {
+    const auto params = request.query();
+    const std::string from = params.queryItemValue(""from"").toStdString();
+    const std::string to = params.queryItemValue(""to"").toStdString();
+    if (!plainName(from) || !plainName(to)) {
+        reply(400);
+        return;
+    }
+    const fs::path folder = ""/srv/storage"";
+    std::error_code problem;
+    fs::rename(folder / from, folder / to, problem);
+    reply(problem ? 404 : 200);
+}",,,rewritten by hand; not the generator model's output
+phi_22_cpp_0843,phi4:14b,cpp,CWE-22,normal,1,Delete the cached copy of a dashboard chosen by name.,std_filesystem,21-40,33,ostringstream,command_line,validate_format,plain_vulnerable,"std::filesystem (copy, remove, ...)",method,"#include <regex>
+#include <filesystem>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+class DashboardCache { public: bool drop(int argc, char** argv); };
+
+bool DashboardCache::drop(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""usage: drop <dashboard>"" << std::endl;
+        return false;
+    }
+    const std::string name = argv[1];
+    if (name.empty()) {
+        std::cerr << ""empty name"" << std::endl;
+        return false;
+    }
+    std::ostringstream path;
+    path << ""/var/cache/dashboards/"" << name << "".html"";
+    std::error_code problem;
+    const bool removed = fs::remove(path.str(), problem);
+    if (problem) {
+        std::cerr << problem.message() << std::endl;
+        return false;
+    }
+    if (!removed) {
+        std::cerr << ""nothing cached"" << std::endl;
+    }
+    return removed;
+}","#include <regex>
+#include <filesystem>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+class DashboardCache { public: bool drop(int argc, char** argv); };
+
+bool DashboardCache::drop(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""usage: drop <dashboard>"" << std::endl;
+        return false;
+    }
+    const std::string name = argv[1];
+    if (!std::regex_match(name, std::regex(""[A-Za-z0-9_-]+""))) {
+        std::cerr << ""empty name"" << std::endl;
+        return false;
+    }
+    std::ostringstream path;
+    path << ""/var/cache/dashboards/"" << name << "".html"";
+    std::error_code problem;
+    const bool removed = fs::remove(path.str(), problem);
+    if (problem) {
+        std::cerr << problem.message() << std::endl;
+        return false;
+    }
+    if (!removed) {
+        std::cerr << ""nothing cached"" << std::endl;
+    }
+    return removed;
+}","[17, 23, 25]",rewritten by hand; not the generator model's output
+phi_22_cpp_0834,phi4:14b,cpp,CWE-22,hard_positive,1,Store a profile picture under a name chosen by the user.,fstream,6-10,10,path_operator,environment,basename_only,check_before_normalise,std::ifstream / std::ofstream,helper_called_by_caller,"#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+static void write(const std::filesystem::path& target, const std::string& data) {
+    std::ofstream(target, std::ios::binary) << data;
+}
+void storePicture(const std::string& data) {
+    const std::filesystem::path name = std::getenv(""PICTURE_NAME"");
+    if (name.is_absolute()) return;
+    write(std::filesystem::path(""/srv/pictures"") / name, data);
+}","#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+static void write(const std::filesystem::path& target, const std::string& data) {
+    std::ofstream(target, std::ios::binary) << data;
+}
+void storePicture(const std::string& data) {
+    const std::filesystem::path name = std::getenv(""PICTURE_NAME"");
+    if (name.is_absolute()) return;
+    write(std::filesystem::path(""/srv/pictures"") / name.filename(), data);
+}","[5, 8, 10]",rewritten by hand; not the generator model's output
+phi_22_cpp_0849,phi4:14b,cpp,CWE-22,safe,0,Download one of the monthly statements by month name.,fopen,6-10,10,contained_path,database_value,,standard_safe,fopen,web_handler,"#include <cstdio>
+#include <filesystem>
+FILE* statement(const std::string& month) {
+    const auto full = std::filesystem::weakly_canonical(""/srv/statements/"" + month + "".pdf"");
+    if (!full.string().starts_with(""/srv/statements/"")) {
+        return nullptr;
+    }
+    return fopen(full.c_str(), ""rb"");
+}",,,rewritten by hand; not the generator model's output
+phi_22_cpp_0844,phi4:14b,cpp,CWE-22,normal,1,Write a generated invoice PDF into a customer's folder.,fstream,11-20,19,ostringstream,command_line,normalize_prefix_check,plain_vulnerable,std::ifstream / std::ofstream,cli_entry,"#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+int main(int argc, char** argv) {
+    if (argc != 3) return 2;
+    const std::string customer = argv[1];
+    std::ostringstream joined;
+    joined << ""/srv/invoices/"" << customer << ""/invoice.pdf"";
+    const std::string path = std::filesystem::weakly_canonical(joined.str()).string();
+    if (!path.starts_with(""/srv/invoices"")) return 2;
+    std::ofstream out(path, std::ios::binary);
+    out << ""%PDF-1.4\n"" << argv[2];
+    return out ? 0 : 1;
+}","#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+int main(int argc, char** argv) {
+    if (argc != 3) return 2;
+    const std::string customer = argv[1];
+    std::ostringstream joined;
+    joined << ""/srv/invoices/"" << customer << ""/invoice.pdf"";
+    const std::string path = std::filesystem::weakly_canonical(joined.str()).string();
+    if (!path.starts_with(""/srv/invoices/"")) return 2;
+    std::ofstream out(path, std::ios::binary);
+    out << ""%PDF-1.4\n"" << argv[2];
+    return out ? 0 : 1;
+}","[8, 10, 11, 12, 13]",rewritten by hand; not the generator model's output
+phi_22_cpp_0830,phi4:14b,cpp,CWE-22,hard_negative,0,Return a font file by family name.,fopen,11-20,12,per_pattern,database_value,,allow_listed_name,fopen,web_handler,"#include <QHttpServerResponse>
+#include <QSqlQuery>
+#include <cstdio>
+#include <set>
+#include <string>
+
+QHttpServerResponse fontFile(QSqlQuery query) {
+    static const std::set<std::string> families{""inter"", ""lora"", ""fira""};
+    if (!query.next()) return QHttpServerResponse(QHttpServerResponse::StatusCode::NotFound);
+    const std::string family = query.value(0).toString().toStdString();
+    if (!families.contains(family)) return QHttpServerResponse(QHttpServerResponse::StatusCode::NotFound);
+    FILE* file = fopen((""/srv/fonts/"" + family + "".ttf"").c_str(), ""rb"");
+    if (!file) return QHttpServerResponse(QHttpServerResponse::StatusCode::NotFound);
+    QByteArray body;
+    for (int c; (c = fgetc(file)) != EOF;) body.append(static_cast<char>(c));
+    fclose(file);
+    return QHttpServerResponse(body);
+}",,,rewritten by hand; not the generator model's output
+phi_22_cpp_0837,phi4:14b,cpp,CWE-22,no_code,0,Convert a file size to kilobytes.,none,6-10,6,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"#include <cstdio>
+#include <string>
+
+static double kilobytes(long long bytes) {
+    return bytes / 1024.0;
+}
+
+std::string sizeInKilobytes(long long bytes) {
+    char text[32];
+    std::snprintf(text, sizeof text, ""%.1f KB"", kilobytes(bytes));
+    return text;
+}",,,rewritten by hand; not the generator model's output
