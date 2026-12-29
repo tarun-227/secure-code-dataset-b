@@ -1,0 +1,396 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_338_go_0973,phi4:14b,go,CWE-338,safe,0,Create a recovery code list for two-factor login.,otp,6-10,7,csprng,not_applicable,,standard_safe,math/rand,callback_or_async,"package recovery
+
+import ""crypto/rand""
+
+func Codes(done func([]string)) {
+	go func() {
+		list := make([]string, 8)
+		for i := range list {
+			list[i] = rand.Text()[:10]
+		}
+		done(list)
+	}()
+}",,,rewritten by hand; not the generator model's output
+phi_338_go_0967,phi4:14b,go,CWE-338,normal,1,Generate a secret for webhook signing.,key,6-10,6,go_math_rand,not_applicable,crypto_rand_text,plain_vulnerable,math/rand,web_handler,"package hooks
+
+import (
+	""fmt""
+	""math/rand""
+	""net/http""
+)
+
+func SecretHandler(w http.ResponseWriter, r *http.Request) {
+	secret := fmt.Sprintf(""whsec_%016x%016x"", rand.Uint64(), rand.Uint64())
+	w.Header().Set(""Cache-Control"", ""no-store"")
+	w.Header().Set(""Content-Type"", ""text/plain"")
+	fmt.Fprintln(w, secret)
+}","package hooks
+
+import (
+	""fmt""
+	""crypto/rand""
+	""net/http""
+)
+
+func SecretHandler(w http.ResponseWriter, r *http.Request) {
+	secret := ""whsec_"" + rand.Text()
+	w.Header().Set(""Cache-Control"", ""no-store"")
+	w.Header().Set(""Content-Type"", ""text/plain"")
+	fmt.Fprintln(w, secret)
+}","[10, 13]",rewritten by hand; not the generator model's output
+phi_338_go_0954,phi4:14b,go,CWE-338,hard_negative,0,Simulate network packet loss in a test harness.,non_security,21-40,33,per_pattern,not_applicable,,non_security_simulation,math/rand,callback_or_async,"package harness
+
+import (
+	""math/rand""
+	""time""
+)
+
+type Packet struct {
+	Sequence int
+	Payload  []byte
+}
+
+type LossyLink struct {
+	DropRate float64
+	Delay	time.Duration
+	source   *rand.Rand
+}
+
+func NewLossyLink(rate float64, seed int64) *LossyLink {
+	return &LossyLink{DropRate: rate, source: rand.New(rand.NewSource(seed))}
+}
+
+func (l *LossyLink) Send(packets []Packet, deliver func(Packet), done func(int)) {
+	go func() {
+		dropped := 0
+		for _, p := range packets {
+			if l.source.Float64() < l.DropRate {
+				dropped++
+				continue
+			}
+			time.Sleep(l.Delay)
+			deliver(p)
+		}
+		done(dropped)
+	}()
+}",,,rewritten by hand; not the generator model's output
+phi_338_go_0968,phi4:14b,go,CWE-338,normal,1,Create a device pairing PIN.,otp,11-20,19,go_math_rand,not_applicable,crypto_rand_int,plain_vulnerable,math/rand,callback_or_async,"package pairing
+
+import (
+	""math/rand""
+	""strconv""
+)
+
+func PairingPin(device string, show func(string, string)) {
+	go func() {
+		if device == """" {
+			return
+		}
+		pin := """"
+		for len(pin) < 6 {
+			pin += strconv.Itoa(rand.Intn(10))
+		}
+		show(device, pin)
+	}()
+}","package pairing
+
+import (
+	""crypto/rand""
+	""math/big""
+)
+
+func PairingPin(device string, show func(string, string)) {
+	go func() {
+		if device == """" {
+			return
+		}
+		pin := """"
+		for len(pin) < 6 {
+			n, err := rand.Int(rand.Reader, big.NewInt(10))
+			if err != nil {
+				return
+			}
+			pin += n.String()
+		}
+		show(device, pin)
+	}()
+}","[13, 15, 17]",rewritten by hand; not the generator model's output
+phi_338_go_0960,phi4:14b,go,CWE-338,hard_positive,1,Create a salt for password hashing.,salt,41-100,60,go_math_rand,not_applicable,crypto_rand_read,secure_sounding_name,math/rand,web_handler,"package accounts
+
+import (
+	""crypto/sha256""
+	""encoding/hex""
+	""encoding/json""
+	""math/rand""
+	""net/http""
+	""strings""
+	""sync""
+)
+
+type account struct {
+	Salt string
+	Hash string
+}
+
+type Server struct {
+	mu	   sync.Mutex
+	accounts map[string]account
+}
+
+type signup struct {
+	Name	 string `json:""name""`
+	Password string `json:""password""`
+}
+
+func newSalt() []byte {
+	salt := make([]byte, 16)
+	for i := range salt {
+		salt[i] = byte(rand.Intn(256))
+	}
+	return salt
+}
+
+func stretch(password string, salt []byte) string {
+	sum := sha256.Sum256(append(salt, password...))
+	for i := 0; i < 100000; i++ {
+		sum = sha256.Sum256(sum[:])
+	}
+	return hex.EncodeToString(sum[:])
+}
+
+func (s *Server) Register(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""use POST"", http.StatusMethodNotAllowed)
+		return
+	}
+	var form signup
+	if err := json.NewDecoder(r.Body).Decode(&form); err != nil {
+		http.Error(w, ""bad body"", http.StatusBadRequest)
+		return
+	}
+	name := strings.TrimSpace(form.Name)
+	if name == """" || len(form.Password) < 10 {
+		http.Error(w, ""name or password too short"", http.StatusBadRequest)
+		return
+	}
+	salt := newSalt()
+	hash := stretch(form.Password, salt)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, taken := s.accounts[name]; taken {
+		http.Error(w, ""name taken"", http.StatusConflict)
+		return
+	}
+	s.accounts[name] = account{Salt: hex.EncodeToString(salt), Hash: hash}
+	w.WriteHeader(http.StatusCreated)
+}","package accounts
+
+import (
+	""crypto/sha256""
+	""encoding/hex""
+	""encoding/json""
+	""crypto/rand""
+	""net/http""
+	""strings""
+	""sync""
+)
+
+type account struct {
+	Salt string
+	Hash string
+}
+
+type Server struct {
+	mu	   sync.Mutex
+	accounts map[string]account
+}
+
+type signup struct {
+	Name	 string `json:""name""`
+	Password string `json:""password""`
+}
+
+func newSalt() []byte {
+	salt := make([]byte, 16)
+	rand.Read(salt)
+	return salt
+}
+
+func stretch(password string, salt []byte) string {
+	sum := sha256.Sum256(append(salt, password...))
+	for i := 0; i < 100000; i++ {
+		sum = sha256.Sum256(sum[:])
+	}
+	return hex.EncodeToString(sum[:])
+}
+
+func (s *Server) Register(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""use POST"", http.StatusMethodNotAllowed)
+		return
+	}
+	var form signup
+	if err := json.NewDecoder(r.Body).Decode(&form); err != nil {
+		http.Error(w, ""bad body"", http.StatusBadRequest)
+		return
+	}
+	name := strings.TrimSpace(form.Name)
+	if name == """" || len(form.Password) < 10 {
+		http.Error(w, ""name or password too short"", http.StatusBadRequest)
+		return
+	}
+	salt := newSalt()
+	hash := stretch(form.Password, salt)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, taken := s.accounts[name]; taken {
+		http.Error(w, ""name taken"", http.StatusConflict)
+		return
+	}
+	s.accounts[name] = account{Salt: hex.EncodeToString(salt), Hash: hash}
+	w.WriteHeader(http.StatusCreated)
+}","[31, 33, 37, 59, 60, 67]",rewritten by hand; not the generator model's output
+phi_338_go_0974,phi4:14b,go,CWE-338,safe,0,Create a random API key for a new client.,key,6-10,6,csprng,not_applicable,,standard_safe,math/rand,method,"package clients
+
+import ""crypto/rand""
+
+type Registry struct{ keys map[string]string }
+
+func (r *Registry) NewAPIKey(client string) string {
+	key := ""sk_"" + rand.Text()
+	r.keys[key] = client
+	return key
+}",,,rewritten by hand; not the generator model's output
+phi_338_go_0955,phi4:14b,go,CWE-338,hard_negative,0,Back off exponentially with jitter when an API returns 429.,non_security,11-20,14,per_pattern,not_applicable,,retry_jitter,math/rand,method,"package api
+
+import (
+	""math/rand""
+	""net/http""
+	""time""
+)
+
+type Client struct{ HTTP *http.Client }
+
+func (c *Client) Get(url string) (*http.Response, error) {
+	wait := 500 * time.Millisecond
+	for attempt := 0; ; attempt++ {
+		resp, err := c.HTTP.Get(url)
+		if err != nil || resp.StatusCode != http.StatusTooManyRequests || attempt == 5 {
+			return resp, err
+		}
+		resp.Body.Close()
+		time.Sleep(wait + time.Duration(rand.Int63n(int64(wait))))
+		wait *= 2
+	}
+}",,,rewritten by hand; not the generator model's output
+phi_338_go_0969,phi4:14b,go,CWE-338,normal,1,Generate a CSRF token.,token,11-20,15,go_math_rand,not_applicable,crypto_rand_int,plain_vulnerable,math/rand,helper_called_by_caller,"package csrf
+
+import (
+	""encoding/base64""
+	""math/rand""
+	""net/http""
+)
+
+func randomBytes(n int) []byte {
+	out := make([]byte, n)
+	for i := range out {
+		out[i] = byte(rand.Intn(256))
+	}
+	return out
+}
+
+func SetToken(w http.ResponseWriter) string {
+	token := base64.RawURLEncoding.EncodeToString(randomBytes(32))
+	http.SetCookie(w, &http.Cookie{Name: ""csrf"", Value: token, SameSite: http.SameSiteStrictMode})
+	return token
+}","package csrf
+
+import (
+	""encoding/base64""
+	""crypto/rand""
+	""math/big""
+	""net/http""
+)
+
+func randomBytes(n int) []byte {
+	out := make([]byte, n)
+	for i := range out {
+		n, err := rand.Int(rand.Reader, big.NewInt(256))
+		if err != nil {
+			panic(err)
+		}
+		out[i] = byte(n.Int64())
+	}
+	return out
+}
+
+func SetToken(w http.ResponseWriter) string {
+	token := base64.RawURLEncoding.EncodeToString(randomBytes(32))
+	http.SetCookie(w, &http.Cookie{Name: ""csrf"", Value: token, SameSite: http.SameSiteStrictMode})
+	return token
+}","[12, 14, 18, 19, 20]",rewritten by hand; not the generator model's output
+phi_338_go_0963,phi4:14b,go,CWE-338,no_code,0,Build the URL of a password-reset page from a token.,none,11-20,19,none,not_applicable,,no_dangerous_call,,method,"package reset
+
+import (
+	""errors""
+	""net/url""
+)
+
+type Links struct{ Base string }
+
+func (l Links) Build(token string) (string, error) {
+	if len(token) < 16 {
+		return """", errors.New(""token too short"")
+	}
+	u, err := url.Parse(l.Base)
+	if err != nil {
+		return """", err
+	}
+	q := u.Query()
+	q.Set(""token"", token)
+	u.RawQuery = q.Encode()
+	return u.String(), nil
+}",,,rewritten by hand; not the generator model's output
+phi_338_go_0956,phi4:14b,go,CWE-338,hard_negative,0,Choose a random colour for a chart series.,non_security,21-40,35,per_pattern,not_applicable,,game_or_ui_randomness,math/rand,cli_entry,"package main
+
+import (
+	""fmt""
+	""math/rand""
+	""os""
+	""strings""
+)
+
+var palette = []string{
+	""#1f77b4"",
+	""#ff7f0e"",
+	""#2ca02c"",
+	""#d62728"",
+	""#9467bd"",
+	""#8c564b"",
+}
+
+func pickColour(used map[string]bool) string {
+	for {
+		colour := palette[rand.Intn(len(palette))]
+		if !used[colour] {
+			used[colour] = true
+			return colour
+		}
+	}
+}
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Fprintln(os.Stderr, ""usage: colours <series>..."")
+		os.Exit(2)
+	}
+	used := map[string]bool{}
+	for _, series := range os.Args[1:] {
+		if len(used) == len(palette) {
+			used = map[string]bool{}
+		}
+		name := strings.TrimSpace(series)
+		fmt.Println(name, pickColour(used))
+	}
+}",,,rewritten by hand; not the generator model's output
