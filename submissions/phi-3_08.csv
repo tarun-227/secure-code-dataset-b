@@ -1,0 +1,345 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_22_cpp_0845,phi4:14b,cpp,CWE-22,normal,1,Read the help page for a command name chosen from the menu.,fstream,21-40,21,string_concatenation,function_argument,id_to_file_map,plain_vulnerable,std::ifstream / std::ofstream,plain_function,"#include <map>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+static int printPage(std::ifstream& page) {
+    int lines = 0;
+    std::string line;
+    while (std::getline(page, line)) {
+        std::cout << line << '\n';
+        ++lines;
+    }
+    return lines;
+}
+
+bool showHelp(const std::string& command) {
+    if (command.empty()) {
+        std::cerr << ""choose a command"" << std::endl;
+        return false;
+    }
+    if (command.size() > 40) {
+        std::cerr << ""name too long"" << std::endl;
+        return false;
+    }
+    const std::string path = ""/usr/share/myapp/help/"" + command + "".txt"";
+    std::ifstream page(path);
+    if (!page) {
+        std::cerr << ""no help for that command"" << std::endl;
+        return false;
+    }
+    return printPage(page) > 0;
+}","#include <map>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+static int printPage(std::ifstream& page) {
+    int lines = 0;
+    std::string line;
+    while (std::getline(page, line)) {
+        std::cout << line << '\n';
+        ++lines;
+    }
+    return lines;
+}
+
+bool showHelp(const std::string& command) {
+    if (command.empty()) {
+        std::cerr << ""choose a command"" << std::endl;
+        return false;
+    }
+    if (command.size() > 40) {
+        std::cerr << ""name too long"" << std::endl;
+        return false;
+    }
+    static const std::map<std::string, std::string> pages{{""add"", ""add.txt""}, {""list"", ""list.txt""}, {""remove"", ""remove.txt""}};
+    if (!pages.count(command)) return false;
+    const std::string path = ""/usr/share/myapp/help/"" + pages.at(command);
+    std::ifstream page(path);
+    if (!page) {
+        std::cerr << ""no help for that command"" << std::endl;
+        return false;
+    }
+    return printPage(page) > 0;
+}","[25, 26]",rewritten by hand; not the generator model's output
+phi_22_cpp_0835,phi4:14b,cpp,CWE-22,hard_positive,1,"Serve the installer for an operating system name (windows, mac, linux).",fopen,41-100,48,path_operator,database_value,validate_format,misses_absolute_path,fopen,callback_or_async,"#include <regex>
+#include <cstdio>
+#include <filesystem>
+#include <functional>
+#include <sqlite3.h>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+struct Installer {
+    std::string name;
+    std::vector<unsigned char> bytes;
+};
+
+static const fs::path kRoot = ""/srv/installers"";
+
+static std::string platformOf(sqlite3_stmt* row) {
+    const unsigned char* text = sqlite3_column_text(row, 0);
+    if (text == nullptr) {
+        return {};
+    }
+    return reinterpret_cast<const char*>(text);
+}
+
+static bool containsParentStep(const std::string& value) {
+    return value.find("".."") != std::string::npos;
+}
+
+static bool readFile(const fs::path& path, std::vector<unsigned char>& bytes) {
+    FILE* file = fopen(path.c_str(), ""rb"");
+    if (!file) {
+        return false;
+    }
+    unsigned char chunk[4096];
+    size_t count = 0;
+    while ((count = fread(chunk, 1, sizeof chunk, file)) > 0) {
+        bytes.insert(bytes.end(), chunk, chunk + count);
+    }
+    fclose(file);
+    return true;
+}
+
+void serveInstaller(sqlite3_stmt* row,
+                    const std::function<void(const Installer&)>& send,
+                    const std::function<void(int)>& fail) {
+    const std::string platform = platformOf(row);
+    if (platform.empty()) {
+        fail(404);
+        return;
+    }
+    if (containsParentStep(platform)) {
+        fail(400);
+        return;
+    }
+    const fs::path target = kRoot / fs::path(platform) / ""setup.bin"";
+    Installer installer;
+    installer.name = ""setup-"" + platform + "".bin"";
+    if (!readFile(target, installer.bytes)) {
+        fail(404);
+        return;
+    }
+    send(installer);
+}","#include <regex>
+#include <cstdio>
+#include <filesystem>
+#include <functional>
+#include <sqlite3.h>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+struct Installer {
+    std::string name;
+    std::vector<unsigned char> bytes;
+};
+
+static const fs::path kRoot = ""/srv/installers"";
+
+static std::string platformOf(sqlite3_stmt* row) {
+    const unsigned char* text = sqlite3_column_text(row, 0);
+    if (text == nullptr) {
+        return {};
+    }
+    return reinterpret_cast<const char*>(text);
+}
+
+static bool containsParentStep(const std::string& value) {
+    return value.find("".."") != std::string::npos;
+}
+
+static bool readFile(const fs::path& path, std::vector<unsigned char>& bytes) {
+    FILE* file = fopen(path.c_str(), ""rb"");
+    if (!file) {
+        return false;
+    }
+    unsigned char chunk[4096];
+    size_t count = 0;
+    while ((count = fread(chunk, 1, sizeof chunk, file)) > 0) {
+        bytes.insert(bytes.end(), chunk, chunk + count);
+    }
+    fclose(file);
+    return true;
+}
+
+void serveInstaller(sqlite3_stmt* row,
+                    const std::function<void(const Installer&)>& send,
+                    const std::function<void(int)>& fail) {
+    const std::string platform = platformOf(row);
+    if (platform.empty()) {
+        fail(404);
+        return;
+    }
+    if (!std::regex_match(platform, std::regex(""windows|mac|linux""))) {
+        fail(400);
+        return;
+    }
+    const fs::path target = kRoot / fs::path(platform) / ""setup.bin"";
+    Installer installer;
+    installer.name = ""setup-"" + platform + "".bin"";
+    if (!readFile(target, installer.bytes)) {
+        fail(404);
+        return;
+    }
+    send(installer);
+}","[24, 32, 48, 53, 57, 60]",rewritten by hand; not the generator model's output
+phi_22_cpp_0850,phi4:14b,cpp,CWE-22,safe,0,Move a file from the inbox folder to an archive folder.,std_filesystem,6-10,6,contained_path,environment,,standard_safe,"std::filesystem (copy, remove, ...)",cli_entry,"#include <cstdlib>
+#include <filesystem>
+int main() {
+    namespace fs = std::filesystem;
+    const char* name = std::getenv(""ARCHIVE_NAME"");
+    const auto from = fs::weakly_canonical(fs::path(""/srv/inbox"") / (name ? name : """"));
+    if (!from.string().starts_with(""/srv/inbox/"")) return 2;
+    fs::rename(from, fs::path(""/srv/archive"") / from.filename());
+    return 0;
+}",,,rewritten by hand; not the generator model's output
+phi_22_cpp_0831,phi4:14b,cpp,CWE-22,hard_negative,0,"Load the email template for a notification type (welcome, reset, invoice).",fopen,6-10,10,per_pattern,database_value,,id_mapped_to_known_file,fopen,web_handler,"#include <QHttpServerRequest>
+#include <cstdio>
+#include <map>
+FILE* emailTemplate(const QHttpServerRequest& request) {
+    static const std::map<QString, const char*> files{{""welcome"", ""mail/welcome.txt""}, {""reset"", ""mail/reset.txt""}, {""invoice"", ""mail/invoice.txt""}};
+    const auto entry = files.find(request.query().queryItemValue(""type""));
+    if (entry == files.end()) return nullptr;
+    return fopen(entry->second, ""r"");
+}",,,rewritten by hand; not the generator model's output
+phi_22_cpp_0846,phi4:14b,cpp,CWE-22,normal,1,Write a JSON export under a given name.,fstream,41-100,50,ostringstream,environment,validate_format,plain_vulnerable,std::ifstream / std::ofstream,helper_called_by_caller,"#include <regex>
+#include <sstream>
+#include <cstdlib>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+struct Record {
+    int id;
+    std::string title;
+};
+
+static std::string quoted(const std::string& text) {
+    std::string out = ""\"""";
+    for (char c : text) {
+        if (c == '""' || c == '\\') {
+            out += '\\';
+        }
+        out += c;
+    }
+    out += ""\"""";
+    return out;
+}
+
+static std::string toJson(const std::vector<Record>& records) {
+    std::string out = ""["";
+    for (size_t i = 0; i < records.size(); ++i) {
+        if (i > 0) {
+            out += "","";
+        }
+        out += ""{\""id\"":"" + std::to_string(records[i].id);
+        out += "",\""title\"":"" + quoted(records[i].title) + ""}"";
+    }
+    out += ""]"";
+    return out;
+}
+
+static bool store(const std::string& name, const std::string& json) {
+    const std::string path = (std::ostringstream() << ""/srv/exports/"" << name << "".json"").str();
+    std::ofstream out(path, std::ios::binary);
+    if (!out) {
+        return false;
+    }
+    out << json;
+    return out.good();
+}
+
+bool exportRecords(const std::vector<Record>& records) {
+    const char* raw = std::getenv(""EXPORT_NAME"");
+    if (raw == nullptr || *raw == '\0') {
+        std::cerr << ""EXPORT_NAME is not set"" << std::endl;
+        return false;
+    }
+    const std::string name = raw;
+    if (!store(name, toJson(records))) {
+        std::cerr << ""export failed"" << std::endl;
+        return false;
+    }
+    return true;
+}","#include <regex>
+#include <sstream>
+#include <cstdlib>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+struct Record {
+    int id;
+    std::string title;
+};
+
+static std::string quoted(const std::string& text) {
+    std::string out = ""\"""";
+    for (char c : text) {
+        if (c == '""' || c == '\\') {
+            out += '\\';
+        }
+        out += c;
+    }
+    out += ""\"""";
+    return out;
+}
+
+static std::string toJson(const std::vector<Record>& records) {
+    std::string out = ""["";
+    for (size_t i = 0; i < records.size(); ++i) {
+        if (i > 0) {
+            out += "","";
+        }
+        out += ""{\""id\"":"" + std::to_string(records[i].id);
+        out += "",\""title\"":"" + quoted(records[i].title) + ""}"";
+    }
+    out += ""]"";
+    return out;
+}
+
+static bool store(const std::string& name, const std::string& json) {
+    const std::string path = (std::ostringstream() << ""/srv/exports/"" << name << "".json"").str();
+    std::ofstream out(path, std::ios::binary);
+    if (!out) {
+        return false;
+    }
+    out << json;
+    return out.good();
+}
+
+bool exportRecords(const std::vector<Record>& records) {
+    const char* raw = std::getenv(""EXPORT_NAME"");
+    if (raw == nullptr || !std::regex_match(raw, std::regex(""[A-Za-z0-9_-]+""))) {
+        std::cerr << ""EXPORT_NAME is not set"" << std::endl;
+        return false;
+    }
+    const std::string name = raw;
+    if (!store(name, toJson(records))) {
+        std::cerr << ""export failed"" << std::endl;
+        return false;
+    }
+    return true;
+}","[45, 46, 55, 60, 61]",rewritten by hand; not the generator model's output
