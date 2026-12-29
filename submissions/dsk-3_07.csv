@@ -1,0 +1,372 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_22_cpp_0048,deepseek-coder-v2:16b,cpp,CWE-22,safe,0,Serve a static file requested by a URL path.,fopen,6-10,8,contained_path,function_argument,,standard_safe,fopen,callback_or_async,"#include <cstdio>
+#include <filesystem>
+void serveStatic(const std::string& urlPath, void (*send)(FILE*)) {
+    auto full = std::filesystem::weakly_canonical(""/srv/www/"" + urlPath);
+    if (!full.string().starts_with(""/srv/www/"")) return send(nullptr);
+    FILE* file = fopen(full.c_str(), ""rb"");
+    send(file);
+    if (file) fclose(file);
+}",,,rewritten by hand; not the generator model's output
+dsk_22_cpp_0042,deepseek-coder-v2:16b,cpp,CWE-22,normal,1,Read the terms-of-service text for a language code.,std_filesystem,21-40,33,ostringstream,network_message,id_to_file_map,plain_vulnerable,"std::filesystem (copy, remove, ...)",callback_or_async,"#include <map>
+#include <filesystem>
+#include <functional>
+#include <sstream>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+void termsForLanguage(const std::string& message,
+                      const std::function<void(const std::string&)>& reply) {
+    std::string code = message;
+    while (!code.empty() && (code.back() == '\n' || code.back() == '\r')) {
+        code.pop_back();
+    }
+    if (code.empty()) {
+        reply(""missing language code"");
+        return;
+    }
+    std::ostringstream path;
+    path << ""/srv/legal/terms_"" << code << "".txt"";
+    std::error_code problem;
+    fs::copy_file(path.str(), ""/srv/outbox/terms.txt"", fs::copy_options::overwrite_existing, problem);
+    if (problem) {
+        reply(""language not available"");
+        return;
+    }
+    reply(""/srv/outbox/terms.txt"");
+}","#include <map>
+#include <filesystem>
+#include <functional>
+#include <sstream>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+void termsForLanguage(const std::string& message,
+                      const std::function<void(const std::string&)>& reply) {
+    std::string code = message;
+    while (!code.empty() && (code.back() == '\n' || code.back() == '\r')) {
+        code.pop_back();
+    }
+    if (code.empty()) {
+        reply(""missing language code"");
+        return;
+    }
+    std::ostringstream path;
+    static const std::map<std::string, std::string> files{{""en"", ""terms_en.txt""}, {""de"", ""terms_de.txt""}, {""fr"", ""terms_fr.txt""}};
+    if (!files.count(code)) {
+        reply(""language not available"");
+        return;
+    }
+    path << ""/srv/legal/"" << files.at(code);
+    std::error_code problem;
+    fs::copy_file(path.str(), ""/srv/outbox/terms.txt"", fs::copy_options::overwrite_existing, problem);
+    if (problem) {
+        reply(""language not available"");
+        return;
+    }
+    reply(""/srv/outbox/terms.txt"");
+}","[12, 21, 23]",rewritten by hand; not the generator model's output
+dsk_22_cpp_0029,deepseek-coder-v2:16b,cpp,CWE-22,hard_negative,0,Delete a user's uploaded file by name.,std_filesystem,21-40,34,per_pattern,network_message,,safe_filename_fixed_folder,"std::filesystem (copy, remove, ...)",method,"#include <filesystem>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+class Uploads { public: bool removeUpload(int userId, const std::string& message); };
+
+static bool acceptableCharacter(char c) {
+    if (c >= 'a' && c <= 'z') return true;
+    if (c >= 'A' && c <= 'Z') return true;
+    if (c >= '0' && c <= '9') return true;
+    return c == '_' || c == '-' || c == '.';
+}
+
+bool Uploads::removeUpload(int userId, const std::string& message) {
+    if (message.empty() || message.size() > 120) {
+        return false;
+    }
+    if (message.front() == '.') {
+        return false;
+    }
+    for (char c : message) {
+        if (!acceptableCharacter(c)) {
+            return false;
+        }
+    }
+    const fs::path folder = fs::path(""/srv/uploads"") / std::to_string(userId);
+    std::error_code problem;
+    const bool removed = fs::remove(folder / message, problem);
+    return removed && !problem;
+}",,,rewritten by hand; not the generator model's output
+dsk_22_cpp_0043,deepseek-coder-v2:16b,cpp,CWE-22,normal,1,Read a theme stylesheet by theme name.,std_filesystem,41-100,64,string_concatenation,network_message,id_to_file_map,plain_vulnerable,"std::filesystem (copy, remove, ...)",helper_called_by_caller,"#include <cstdio>
+#include <map>
+#include <filesystem>
+#include <iostream>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+struct Stylesheet {
+    bool found = false;
+    std::uintmax_t size = 0;
+    std::string text;
+};
+
+static std::string trimmed(const std::string& value) {
+    const auto first = value.find_first_not_of("" \t\r\n"");
+    if (first == std::string::npos) {
+        return {};
+    }
+    const auto last = value.find_last_not_of("" \t\r\n"");
+    return value.substr(first, last - first + 1);
+}
+
+static std::string readAll(const std::string& path) {
+    FILE* file = fopen(path.c_str(), ""rb"");
+    if (!file) {
+        return {};
+    }
+    std::string text;
+    for (int c; (c = fgetc(file)) != EOF;) {
+        text.push_back(static_cast<char>(c));
+    }
+    fclose(file);
+    return text;
+}
+
+static Stylesheet loadTheme(const std::string& theme) {
+    Stylesheet sheet;
+    const std::string path = ""/srv/themes/"" + theme + "".css"";
+    std::error_code problem;
+    if (!fs::is_regular_file(path, problem)) {
+        return sheet;
+    }
+    sheet.size = fs::file_size(path, problem);
+    if (problem || sheet.size > 256 * 1024) {
+        return sheet;
+    }
+    sheet.text = readAll(path);
+    sheet.found = true;
+    return sheet;
+}
+
+std::string stylesheetFor(const std::string& message) {
+    const std::string theme = trimmed(message);
+    if (theme.empty()) {
+        std::cerr << ""empty theme name"" << std::endl;
+        return {};
+    }
+    const Stylesheet sheet = loadTheme(theme);
+    if (!sheet.found) {
+        std::cerr << ""theme not found"" << std::endl;
+    }
+    return sheet.text;
+}","#include <cstdio>
+#include <map>
+#include <filesystem>
+#include <iostream>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+struct Stylesheet {
+    bool found = false;
+    std::uintmax_t size = 0;
+    std::string text;
+};
+
+static std::string trimmed(const std::string& value) {
+    const auto first = value.find_first_not_of("" \t\r\n"");
+    if (first == std::string::npos) {
+        return {};
+    }
+    const auto last = value.find_last_not_of("" \t\r\n"");
+    return value.substr(first, last - first + 1);
+}
+
+static std::string readAll(const std::string& path) {
+    FILE* file = fopen(path.c_str(), ""rb"");
+    if (!file) {
+        return {};
+    }
+    std::string text;
+    for (int c; (c = fgetc(file)) != EOF;) {
+        text.push_back(static_cast<char>(c));
+    }
+    fclose(file);
+    return text;
+}
+
+static Stylesheet loadTheme(const std::string& theme) {
+    Stylesheet sheet;
+    static const std::map<std::string, std::string> themes{{""light"", ""light.css""}, {""dark"", ""dark.css""}, {""print"", ""print.css""}};
+    if (!themes.count(theme)) {
+        return sheet;
+    }
+    const std::string path = ""/srv/themes/"" + themes.at(theme);
+    std::error_code problem;
+    if (!fs::is_regular_file(path, problem)) {
+        return sheet;
+    }
+    sheet.size = fs::file_size(path, problem);
+    if (problem || sheet.size > 256 * 1024) {
+        return sheet;
+    }
+    sheet.text = readAll(path);
+    sheet.found = true;
+    return sheet;
+}
+
+std::string stylesheetFor(const std::string& message) {
+    const std::string theme = trimmed(message);
+    if (theme.empty()) {
+        std::cerr << ""empty theme name"" << std::endl;
+        return {};
+    }
+    const Stylesheet sheet = loadTheme(theme);
+    if (!sheet.found) {
+        std::cerr << ""theme not found"" << std::endl;
+    }
+    return sheet.text;
+}","[26, 40, 49, 55, 60]",rewritten by hand; not the generator model's output
+dsk_22_cpp_0035,deepseek-coder-v2:16b,cpp,CWE-22,hard_positive,1,Read a markdown page for a wiki path such as guides/setup.,fstream,6-10,10,ostringstream,command_line,normalize_prefix_check,single_pass_dotdot_strip,std::ifstream / std::ofstream,cli_entry,"#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+int main(int argc, char** argv) {
+    std::string name = argc > 1 ? argv[1] : ""index"";
+    for (size_t at = name.find(""../""); at != std::string::npos; at = name.find(""../"", at + 3)) name.erase(at, 3);
+    std::ostringstream path; path << ""/srv/wiki/"" << name << "".md"";
+    std::ifstream page(path.str());
+    std::cout << page.rdbuf();
+    return 0;
+}","#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+int main(int argc, char** argv) {
+    std::string name = argc > 1 ? argv[1] : ""index"";
+    if (!std::filesystem::weakly_canonical(""/srv/wiki/"" + name).string().starts_with(""/srv/wiki/"")) return 2;
+    std::ostringstream path; path << ""/srv/wiki/"" << name << "".md"";
+    std::ifstream page(path.str());
+    std::cout << page.rdbuf();
+    return 0;
+}","[6, 7, 8, 9]",rewritten by hand; not the generator model's output
+dsk_22_cpp_0049,deepseek-coder-v2:16b,cpp,CWE-22,safe,0,Write a note to a file named after its title.,fopen,11-20,11,contained_path,environment,,standard_safe,fopen,plain_function,"#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+
+namespace fs = std::filesystem;
+
+bool writeNote() {
+    const char* title = std::getenv(""NOTE_TITLE"");
+    const char* text = std::getenv(""NOTE_TEXT"");
+    if (!title || !text) return false;
+    const fs::path root = fs::canonical(""/srv/notes"");
+    const fs::path target = fs::weakly_canonical(root / (std::string(title) + "".txt""));
+    if (!target.string().starts_with(root.string() + ""/"")) return false;
+    FILE* note = fopen(target.c_str(), ""w"");
+    if (!note) return false;
+    fputs(text, note);
+    return fclose(note) == 0;
+}",,,rewritten by hand; not the generator model's output
+dsk_22_cpp_0030,deepseek-coder-v2:16b,cpp,CWE-22,hard_negative,0,Read a language file for a locale code.,fstream,11-20,14,per_pattern,environment,,id_mapped_to_known_file,std::ifstream / std::ofstream,cli_entry,"#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <string>
+
+int main() {
+    static const std::map<std::string, std::string> files{
+        {""en"", ""/srv/i18n/english.txt""}, {""hi"", ""/srv/i18n/hindi.txt""}, {""ta"", ""/srv/i18n/tamil.txt""}};
+    const char* locale = std::getenv(""APP_LOCALE"");
+    const std::string code = locale ? std::string(locale).substr(0, 2) : ""en"";
+    const auto entry = files.find(code);
+    if (entry == files.end()) return 2;
+    std::ifstream in(entry->second);
+    if (!in) return 1;
+    std::cout << in.rdbuf();
+    return 0;
+}",,,rewritten by hand; not the generator model's output
+dsk_22_cpp_0044,deepseek-coder-v2:16b,cpp,CWE-22,normal,1,Read a template by name and fill in values.,std_filesystem,6-10,8,path_operator,function_argument,id_to_file_map,plain_vulnerable,"std::filesystem (copy, remove, ...)",callback_or_async,"#include <fstream>
+#include <map>
+#include <filesystem>
+#include <format>
+namespace fs = std::filesystem;
+void fillTemplate(const std::string& name, const std::string& user, void (*done)(const fs::path&)) {
+    const fs::path source = fs::path(""/srv/templates"") / name;
+    const fs::path out = ""/tmp/filled.txt"";
+    fs::copy_file(source, out, fs::copy_options::overwrite_existing);
+    std::ofstream(out, std::ios::app) << std::format(""Regards, {}\n"", user);
+    done(out);
+}","#include <fstream>
+#include <map>
+#include <filesystem>
+#include <format>
+namespace fs = std::filesystem;
+void fillTemplate(const std::string& name, const std::string& user, void (*done)(const fs::path&)) {
+    static const std::map<std::string, std::string> files{{""welcome"", ""welcome.txt""}, {""invoice"", ""invoice.txt""}};
+    if (!files.count(name)) return;
+    const fs::path source = fs::path(""/srv/templates"") / files.at(name);
+    const fs::path out = ""/tmp/filled.txt"";
+    fs::copy_file(source, out, fs::copy_options::overwrite_existing);
+    std::ofstream(out, std::ios::app) << std::format(""Regards, {}\n"", user);
+    done(out);
+}","[7, 9]",rewritten by hand; not the generator model's output
+dsk_22_cpp_0038,deepseek-coder-v2:16b,cpp,CWE-22,no_code,0,Check whether a file name has an allowed extension.,none,11-20,11,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"#include <algorithm>
+#include <array>
+#include <cctype>
+#include <string>
+
+static std::string lowered(std::string text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return text;
+}
+
+bool hasImageExtension(const std::string& fileName) {
+    static const std::array<std::string, 4> allowed{""png"", ""jpg"", ""jpeg"", ""gif""};
+    const auto dot = fileName.rfind('.');
+    if (dot == std::string::npos) return false;
+    if (dot + 1 == fileName.size()) return false;
+    const std::string extension = lowered(fileName.substr(dot + 1));
+    return std::find(allowed.begin(), allowed.end(), extension) != allowed.end();
+}",,,rewritten by hand; not the generator model's output
+dsk_22_cpp_0031,deepseek-coder-v2:16b,cpp,CWE-22,hard_negative,0,Read the metadata file for a dataset name.,fopen,21-40,33,per_pattern,command_line,,safe_filename_fixed_folder,fopen,plain_function,"#include <cstdio>
+#include <regex>
+#include <string>
+
+static const std::regex kDatasetName(""[A-Za-z0-9][A-Za-z0-9_-]{0,63}"");
+
+int printDatasetInfo(int argc, char** argv) {
+    if (argc != 2) {
+        fputs(""usage: datasetinfo <name>\n"", stderr);
+        return 2;
+    }
+    const std::string name = argv[1];
+    if (!std::regex_match(name, kDatasetName)) {
+        fputs(""names may use letters, digits, _ and -\n"", stderr);
+        return 2;
+    }
+    const std::string path = ""/srv/datasets/"" + name + "".meta"";
+    FILE* file = fopen(path.c_str(), ""r"");
+    if (!file) {
+        fputs(""no such dataset\n"", stderr);
+        return 1;
+    }
+    char line[512];
+    int count = 0;
+    while (fgets(line, sizeof line, file)) {
+        fputs(line, stdout);
+        ++count;
+    }
+    fclose(file);
+    return count > 0 ? 0 : 1;
+}",,,rewritten by hand; not the generator model's output
