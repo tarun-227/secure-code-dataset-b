@@ -1,0 +1,204 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_338_cpp_0145,deepseek-coder-v2:16b,cpp,CWE-338,normal,1,Generate a CSRF token.,token,21-40,30,cpp_std_random,not_applicable,csprng_library,plain_vulnerable,std::mt19937 / rand,callback_or_async,"#include <openssl/rand.h>
+#include <functional>
+#include <map>
+#include <random>
+#include <string>
+
+static const char* kHex = ""0123456789abcdef"";
+
+struct Session {
+    std::string id;
+    std::map<std::string, std::string> values;
+};
+
+void issueCsrfToken(Session& session,
+                    const std::function<void(const std::string&)>& done) {
+    const auto existing = session.values.find(""csrf"");
+    if (existing != session.values.end()) {
+        done(existing->second);
+        return;
+    }
+    std::mt19937 engine(std::random_device{}());
+    std::uniform_int_distribution<int> nibble(0, 15);
+    std::string token;
+    for (int i = 0; i < 40; ++i) {
+        token += kHex[nibble(engine)];
+    }
+    session.values[""csrf""] = token;
+    if (session.id.empty()) {
+        session.values.erase(""csrf"");
+        done("""");
+        return;
+    }
+    done(token);
+}","#include <openssl/rand.h>
+#include <functional>
+#include <map>
+#include <random>
+#include <string>
+
+static const char* kHex = ""0123456789abcdef"";
+
+struct Session {
+    std::string id;
+    std::map<std::string, std::string> values;
+};
+
+void issueCsrfToken(Session& session,
+                    const std::function<void(const std::string&)>& done) {
+    const auto existing = session.values.find(""csrf"");
+    if (existing != session.values.end()) {
+        done(existing->second);
+        return;
+    }
+    std::string token;
+    for (int i = 0; i < 40; ++i) {
+        unsigned char byte = 0;
+        if (RAND_bytes(&byte, 1) != 1) return done("""");
+        token += kHex[byte & 15];
+    }
+    session.values[""csrf""] = token;
+    if (session.id.empty()) {
+        session.values.erase(""csrf"");
+        done("""");
+        return;
+    }
+    done(token);
+}","[21, 22, 25, 27, 33]",rewritten by hand; not the generator model's output
+dsk_338_cpp_0135,deepseek-coder-v2:16b,cpp,CWE-338,hard_positive,1,Generate a temporary password for a new account.,password,11-20,19,cpp_std_random,not_applicable,dev_urandom,secure_seed_for_weak_generator,std::mt19937 / rand,callback_or_async,"#include <fstream>
+#include <functional>
+#include <random>
+#include <string>
+
+void temporaryPassword(const std::function<void(const std::string&)>& deliver) {
+    static const std::string alphabet = ""abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"";
+    std::random_device device;
+    std::mt19937 engine(device());
+    std::uniform_int_distribution<size_t> pick(0, alphabet.size() - 1);
+    std::string password;
+    for (int i = 0; i < 14; ++i) {
+        password += alphabet[pick(engine)];
+    }
+    deliver(password);
+}","#include <fstream>
+#include <functional>
+#include <random>
+#include <string>
+
+void temporaryPassword(const std::function<void(const std::string&)>& deliver) {
+    static const std::string alphabet = ""abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"";
+    std::ifstream source(""/dev/urandom"", std::ios::binary);
+    std::string password;
+    for (int i = 0; i < 14; ++i) {
+        const int byte = source.get();
+        if (byte < 0) return;
+        password += alphabet[byte % alphabet.size()];
+    }
+    deliver(password);
+}","[8, 9, 10, 13, 15]",rewritten by hand; not the generator model's output
+dsk_338_cpp_0150,deepseek-coder-v2:16b,cpp,CWE-338,safe,0,Create a nonce for a signed request.,key,11-20,16,csprng,not_applicable,,standard_safe,std::mt19937 / rand,callback_or_async,"#include <openssl/rand.h>
+#include <array>
+#include <functional>
+#include <string>
+
+void signedRequestNonce(const std::function<void(const std::string&)>& done) {
+    std::array<unsigned char, 16> raw{};
+    if (RAND_bytes(raw.data(), static_cast<int>(raw.size())) != 1) {
+        done("""");
+        return;
+    }
+    static const char* digits = ""0123456789abcdef"";
+    std::string nonce;
+    for (unsigned char byte : raw) {
+        nonce.push_back(digits[byte >> 4]);
+        nonce.push_back(digits[byte & 15]);
+    }
+    done(nonce);
+}",,,rewritten by hand; not the generator model's output
+dsk_338_cpp_0131,deepseek-coder-v2:16b,cpp,CWE-338,hard_negative,0,Run a Monte Carlo estimate of pi.,non_security,11-20,17,per_pattern,not_applicable,,non_security_simulation,std::mt19937 / rand,cli_entry,"#include <cstdlib>
+#include <iostream>
+#include <random>
+
+int main(int argc, char** argv) {
+    const long samples = argc > 1 ? std::atol(argv[1]) : 1000000;
+    if (samples <= 0) return 2;
+    std::mt19937 engine(12345);
+    std::uniform_real_distribution<double> unit(0.0, 1.0);
+    long inside = 0;
+    for (long i = 0; i < samples; ++i) {
+        const double x = unit(engine);
+        const double y = unit(engine);
+        if (x * x + y * y <= 1.0) ++inside;
+    }
+    std::cout << 4.0 * inside / samples << std::endl;
+    return 0;
+}",,,rewritten by hand; not the generator model's output
+dsk_338_cpp_0146,deepseek-coder-v2:16b,cpp,CWE-338,normal,1,Create a random PIN for a door lock.,password,21-40,28,libc_rand,not_applicable,dev_urandom,plain_vulnerable,std::mt19937 / rand,web_handler,"#include <fstream>
+#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QSqlQuery>
+#include <cstdlib>
+#include <ctime>
+#include <string>
+
+using Status = QHttpServerResponse::StatusCode;
+
+QHttpServerResponse createDoorPin(const QHttpServerRequest& request) {
+    bool ok = false;
+    const int doorId = request.query().queryItemValue(""door"").toInt(&ok);
+    if (!ok) {
+        return QHttpServerResponse(Status::BadRequest);
+    }
+    if (doorId <= 0) {
+        return QHttpServerResponse(Status::BadRequest);
+    }
+    std::srand(static_cast<unsigned>(std::time(nullptr)));
+    std::string pin;
+    for (int i = 0; i < 6; ++i) {
+        pin += static_cast<char>('0' + std::rand() % 10);
+    }
+    QSqlQuery query;
+    query.prepare(""UPDATE doors SET pin = ? WHERE id = ?"");
+    query.addBindValue(QString::fromStdString(pin));
+    query.addBindValue(doorId);
+    if (!query.exec()) {
+        return QHttpServerResponse(Status::InternalServerError);
+    }
+    return QHttpServerResponse(QString::fromStdString(pin));
+}","#include <fstream>
+#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QSqlQuery>
+#include <cstdlib>
+#include <ctime>
+#include <string>
+
+using Status = QHttpServerResponse::StatusCode;
+
+QHttpServerResponse createDoorPin(const QHttpServerRequest& request) {
+    bool ok = false;
+    const int doorId = request.query().queryItemValue(""door"").toInt(&ok);
+    if (!ok) {
+        return QHttpServerResponse(Status::BadRequest);
+    }
+    if (doorId <= 0) {
+        return QHttpServerResponse(Status::BadRequest);
+    }
+    std::ifstream source(""/dev/urandom"", std::ios::binary);
+    std::string pin;
+    for (int i = 0; i < 6; ++i) {
+        int byte = source.get();
+        while (byte >= 250) byte = source.get();
+        if (byte < 0) return QHttpServerResponse(Status::InternalServerError);
+        pin += static_cast<char>('0' + byte % 10);
+    }
+    QSqlQuery query;
+    query.prepare(""UPDATE doors SET pin = ? WHERE id = ?"");
+    query.addBindValue(QString::fromStdString(pin));
+    query.addBindValue(doorId);
+    if (!query.exec()) {
+        return QHttpServerResponse(Status::InternalServerError);
+    }
+    return QHttpServerResponse(QString::fromStdString(pin));
+}","[20, 23, 27, 32]",rewritten by hand; not the generator model's output
