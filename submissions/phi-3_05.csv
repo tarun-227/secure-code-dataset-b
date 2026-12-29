@@ -1,0 +1,152 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_78_cpp_1045,phi4:14b,cpp,CWE-78,normal,1,Run a traceroute to a target address.,system,6-10,10,string_concatenation,file_content,validate_format,plain_vulnerable,system,method,"#include <regex>
+#include <cstdlib>
+#include <fstream>
+int Diagnostics::trace() {
+    std::string target;
+    std::getline(std::ifstream(targetFile_) >> std::ws, target);
+    const std::string cmd = ""traceroute "" + target;
+    return std::system(cmd.c_str());
+}","#include <regex>
+#include <cstdlib>
+#include <fstream>
+int Diagnostics::trace() {
+    std::string target;
+    std::getline(std::ifstream(targetFile_) >> std::ws, target);
+    if (!std::regex_match(target, std::regex(""[A-Za-z0-9][A-Za-z0-9.-]*""))) return -1;
+    const std::string cmd = ""traceroute "" + target;
+    return std::system(cmd.c_str());
+}","[5, 6, 7, 8]",rewritten by hand; not the generator model's output
+phi_78_cpp_1036,phi4:14b,cpp,CWE-78,hard_positive,1,Count the lines in a file with a system tool.,qprocess,11-20,16,argv_list,web_request,validate_format,argument_injection_dash,"QProcess::start(program, arguments)",web_handler,"#include <regex>
+#include <QRegularExpression>
+#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QProcess>
+#include <QString>
+
+QHttpServerResponse countLines(const QHttpServerRequest& request) {
+    const QString name = request.query().queryItemValue(""file"");
+    if (name.isEmpty()) {
+        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+    }
+    QStringList arguments{""-l"", name};
+    QProcess wc;
+    wc.setWorkingDirectory(""/srv/data"");
+    wc.start(""wc"", arguments);
+    wc.waitForFinished();
+    return QHttpServerResponse(wc.readAllStandardOutput());
+}","#include <regex>
+#include <QRegularExpression>
+#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QProcess>
+#include <QString>
+
+QHttpServerResponse countLines(const QHttpServerRequest& request) {
+    const QString name = request.query().queryItemValue(""file"");
+    if (!std::regex_match(name.toStdString(), std::regex(""[A-Za-z0-9_][A-Za-z0-9_.-]*""))) {
+        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+    }
+    QStringList arguments{""-l"", name};
+    QProcess wc;
+    wc.setWorkingDirectory(""/srv/data"");
+    wc.start(""wc"", arguments);
+    wc.waitForFinished();
+    return QHttpServerResponse(wc.readAllStandardOutput());
+}","[9, 13, 16]",rewritten by hand; not the generator model's output
+phi_78_cpp_1050,phi4:14b,cpp,CWE-78,safe,0,Look up DNS records for a domain name.,boost_process,11-20,18,argv,network_message,,standard_safe,boost::process::system with a shell command line,plain_function,"#include <boost/process.hpp>
+#include <string>
+
+namespace bp = boost::process;
+
+std::string dnsRecords(const std::string& message) {
+    if (message.empty() || message.size() > 253) return {};
+    if (message.front() == '-' || message.front() == '+' || message.front() == '@') return {};
+    bp::ipstream out;
+    bp::child dig(bp::search_path(""dig""), ""+short"", ""-q"", message, bp::std_out > out);
+    std::string text;
+    std::string line;
+    while (std::getline(out, line)) {
+        text += line + ""\n"";
+    }
+    dig.wait();
+    return text;
+}",,,rewritten by hand; not the generator model's output
+phi_78_cpp_1032,phi4:14b,cpp,CWE-78,hard_negative,0,Ping a host given by the user and return the output.,boost_process,41-100,43,per_pattern,database_value,,end_of_options_marker,boost::process::system with a shell command line,cli_entry,"#include <boost/process.hpp>
+#include <iostream>
+#include <sqlite3.h>
+#include <string>
+
+namespace bp = boost::process;
+
+struct Result {
+    int status = -1;
+    std::string output;
+};
+
+static std::string storedHost(sqlite3* db, const std::string& label) {
+    sqlite3_stmt* stmt = nullptr;
+    const char* sql = ""SELECT address FROM hosts WHERE label = ?"";
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+        return {};
+    }
+    sqlite3_bind_text(stmt, 1, label.c_str(), -1, SQLITE_TRANSIENT);
+    std::string host;
+    if (sqlite3_step(stmt) == SQLITE_ROW) {
+        const unsigned char* text = sqlite3_column_text(stmt, 0);
+        if (text != nullptr) {
+            host = reinterpret_cast<const char*>(text);
+        }
+    }
+    sqlite3_finalize(stmt);
+    return host;
+}
+
+static Result ping(const std::string& host) {
+    Result result;
+    bp::ipstream out;
+    bp::child child(""/usr/bin/ping"", ""-c"", ""3"", ""--"", host, bp::std_out > out);
+    std::string line;
+    while (std::getline(out, line)) {
+        result.output += line;
+        result.output += '\n';
+    }
+    child.wait();
+    result.status = child.exit_code();
+    return result;
+}
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""usage: pinghost <label>"" << std::endl;
+        return 2;
+    }
+    sqlite3* db = nullptr;
+    if (sqlite3_open(""inventory.db"", &db) != SQLITE_OK) {
+        return 1;
+    }
+    const std::string host = storedHost(db, argv[1]);
+    sqlite3_close(db);
+    if (host.empty()) {
+        std::cerr << ""unknown label"" << std::endl;
+        return 1;
+    }
+    const Result result = ping(host);
+    std::cout << result.output;
+    return result.status;
+}",,,rewritten by hand; not the generator model's output
+phi_78_cpp_1046,phi4:14b,cpp,CWE-78,normal,1,Show the certificate of a remote HTTPS host with openssl.,boost_process,6-10,7,ostringstream,function_argument,argv_no_shell,plain_vulnerable,boost::process::system with a shell command line,callback_or_async,"#include <boost/process.hpp>
+#include <functional>
+#include <sstream>
+void showCertificate(const std::string& host, const std::function<void(int)>& done) {
+    std::ostringstream cmd;
+    cmd << ""openssl s_client -connect "" << host << "":443"";
+    const int status = boost::process::system(cmd.str(), boost::process::shell);
+    done(status);
+}","#include <boost/process.hpp>
+#include <functional>
+#include <sstream>
+void showCertificate(const std::string& host, const std::function<void(int)>& done) {
+    const int status = boost::process::system(""/usr/bin/openssl"", ""s_client"", ""-connect"", host + "":443"");
+    done(status);
+}","[6, 7]",rewritten by hand; not the generator model's output
