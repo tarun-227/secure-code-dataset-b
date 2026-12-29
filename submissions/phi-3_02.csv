@@ -1,0 +1,380 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_89_cpp_1148,phi4:14b,cpp,CWE-89,safe,0,List the students enrolled in a course code.,qt_qsqlquery,41-100,67,parameterised,environment,,standard_safe,QSqlQuery::exec,plain_function,"#include <QSqlDatabase>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QString>
+#include <QVariant>
+#include <cctype>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <vector>
+
+struct Student {
+    int id;
+    std::string name;
+    std::string email;
+};
+
+static std::string upperCased(std::string value) {
+    for (char& c : value) {
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    }
+    return value;
+}
+
+static std::string courseFromEnvironment() {
+    const char* raw = std::getenv(""COURSE_CODE"");
+    if (raw == nullptr) {
+        return {};
+    }
+    return upperCased(raw);
+}
+
+static Student fromRow(const QSqlQuery& query) {
+    Student student;
+    student.id = query.value(0).toInt();
+    student.name = query.value(1).toString().toStdString();
+    student.email = query.value(2).toString().toStdString();
+    return student;
+}
+
+std::vector<Student> enrolledStudents(const QSqlDatabase& db) {
+    std::vector<Student> students;
+    const std::string course = courseFromEnvironment();
+    if (course.empty()) {
+        std::cerr << ""COURSE_CODE is not set"" << std::endl;
+        return students;
+    }
+    QSqlQuery query(db);
+    query.prepare(
+        ""SELECT s.id, s.name, s.email FROM students s ""
+        ""JOIN enrolments e ON e.student_id = s.id ""
+        ""WHERE e.course_code = ? ORDER BY s.name"");
+    query.addBindValue(QString::fromStdString(course));
+    if (!query.exec()) {
+        std::cerr << query.lastError().text().toStdString() << std::endl;
+        return students;
+    }
+    while (query.next()) {
+        students.push_back(fromRow(query));
+    }
+    return students;
+}",,,rewritten by hand; not the generator model's output
+phi_89_cpp_1137,phi4:14b,cpp,CWE-89,no_code,0,Validate that an email address has a plausible format.,none,21-40,26,none,not_applicable,,no_dangerous_call,,method,"#include <cctype>
+#include <string>
+
+bool Registration::plausibleEmail(const std::string& email) const {
+    if (email.empty() || email.size() > 254) {
+        return false;
+    }
+    const auto at = email.find('@');
+    if (at == std::string::npos || at == 0) {
+        return false;
+    }
+    if (email.find('@', at + 1) != std::string::npos) {
+        return false;
+    }
+    const std::string domain = email.substr(at + 1);
+    if (domain.find('.') == std::string::npos) {
+        return false;
+    }
+    if (domain.front() == '.' || domain.back() == '.') {
+        return false;
+    }
+    for (unsigned char c : email) {
+        if (std::isspace(c) || std::iscntrl(c)) {
+            return false;
+        }
+    }
+    return true;
+}",,,rewritten by hand; not the generator model's output
+phi_89_cpp_1130,phi4:14b,cpp,CWE-89,hard_negative,0,Rename a project owned by a given user.,sqlite3_c,21-40,33,per_pattern,command_line,,fstring_placeholders_only,sqlite3_exec / sqlite3_prepare_v2,plain_function,"#include <sqlite3.h>
+#include <cstdlib>
+#include <format>
+#include <iostream>
+#include <string>
+
+static const char* kTable = ""projects"";
+
+int renameProject(sqlite3* db, int argc, char** argv) {
+    if (argc != 4) {
+        std::cerr << ""usage: rename <project id> <owner id> <new name>"" << std::endl;
+        return 2;
+    }
+    const int projectId = std::atoi(argv[1]);
+    const int ownerId = std::atoi(argv[2]);
+    const std::string name = argv[3];
+    if (name.empty() || name.size() > 80) {
+        std::cerr << ""name must be 1 to 80 characters"" << std::endl;
+        return 2;
+    }
+    const std::string sql = std::format(""UPDATE {} SET name = ? WHERE id = ? AND owner_id = ?"", kTable);
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) {
+        return 1;
+    }
+    sqlite3_bind_text(stmt, 1, name.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(stmt, 2, projectId);
+    sqlite3_bind_int(stmt, 3, ownerId);
+    const int rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    return rc == SQLITE_DONE && sqlite3_changes(db) == 1 ? 0 : 1;
+}",,,rewritten by hand; not the generator model's output
+phi_89_cpp_1144,phi4:14b,cpp,CWE-89,normal,1,Reset the failed-login counter for an account name.,sqlite3_c,11-20,17,ostringstream,environment,parameterised_query,plain_vulnerable,sqlite3_exec / sqlite3_prepare_v2,cli_entry,"#include <sqlite3.h>
+#include <cstdlib>
+#include <sstream>
+
+int main() {
+    const char* account = std::getenv(""ACCOUNT_NAME"");
+    if (account == nullptr) return 2;
+    sqlite3* db = nullptr;
+    if (sqlite3_open(""auth.db"", &db) != SQLITE_OK) return 1;
+    std::ostringstream sql;
+    sql << ""UPDATE accounts SET failed_logins = 0 WHERE name = '"" << account << ""'"";
+    const int rc = sqlite3_exec(db, sql.str().c_str(), nullptr, nullptr, nullptr);
+    sqlite3_close(db);
+    return rc == SQLITE_OK ? 0 : 1;
+}","#include <sqlite3.h>
+#include <cstdlib>
+#include <sstream>
+
+int main() {
+    const char* account = std::getenv(""ACCOUNT_NAME"");
+    if (account == nullptr) return 2;
+    sqlite3* db = nullptr;
+    if (sqlite3_open(""auth.db"", &db) != SQLITE_OK) return 1;
+    sqlite3_stmt* stmt = nullptr;
+    sqlite3_prepare_v2(db, ""UPDATE accounts SET failed_logins = 0 WHERE name = ?"", -1, &stmt, nullptr);
+    sqlite3_bind_text(stmt, 1, account, -1, SQLITE_TRANSIENT);
+    const int rc = sqlite3_step(stmt) == SQLITE_DONE ? SQLITE_OK : SQLITE_ERROR;
+    sqlite3_finalize(stmt);
+    sqlite3_close(db);
+    return rc == SQLITE_OK ? 0 : 1;
+}","[6, 11, 12]",rewritten by hand; not the generator model's output
+phi_89_cpp_1131,phi4:14b,cpp,CWE-89,hard_negative,0,Mark a list of messages as read.,mysql_connector_cpp,41-100,53,per_pattern,environment,,generated_placeholders,sql::Statement::executeQuery / execute,method,"#include <cppconn/connection.h>
+#include <cppconn/exception.h>
+#include <cppconn/prepared_statement.h>
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+class Inbox {
+public:
+    explicit Inbox(sql::Connection* connection) : connection_(connection) {}
+    int markRead();
+private:
+    sql::Connection* connection_;
+};
+
+static std::vector<int> parseIds(const std::string& text) {
+    std::vector<int> ids;
+    std::istringstream stream(text);
+    std::string part;
+    while (std::getline(stream, part, ',')) {
+        const int id = std::atoi(part.c_str());
+        if (id > 0) {
+            ids.push_back(id);
+        }
+    }
+    return ids;
+}
+
+static std::string placeholders(size_t count) {
+    std::string marks;
+    for (size_t i = 0; i < count; ++i) {
+        if (i > 0) {
+            marks += "","";
+        }
+        marks += ""?"";
+    }
+    return marks;
+}
+
+int Inbox::markRead() {
+    const char* raw = std::getenv(""MESSAGE_IDS"");
+    if (raw == nullptr) {
+        return 0;
+    }
+    const std::vector<int> ids = parseIds(raw);
+    if (ids.empty()) {
+        return 0;
+    }
+    try {
+        std::unique_ptr<sql::PreparedStatement> statement(connection_->prepareStatement(
+            ""UPDATE messages SET is_read = 1 WHERE id IN ("" + placeholders(ids.size()) + "")""));
+        unsigned int position = 1;
+        for (int id : ids) {
+            statement->setInt(position++, id);
+        }
+        return statement->executeUpdate();
+    } catch (const sql::SQLException& failure) {
+        std::cerr << failure.what() << std::endl;
+        return -1;
+    }
+}",,,rewritten by hand; not the generator model's output
+phi_89_cpp_1145,phi4:14b,cpp,CWE-89,normal,1,"Return one page of results, given a limit and an offset.",qt_qsqlquery,11-20,13,ostringstream,function_argument,type_conversion,plain_vulnerable,QSqlQuery::exec,callback_or_async,"#include <QSqlQuery>
+#include <QString>
+#include <functional>
+#include <sstream>
+#include <string>
+
+void resultsPage(QSqlQuery query, const std::string& limit, const std::string& offset,
+                 const std::function<void(QSqlQuery&)>& done) {
+    if (limit.empty() || offset.empty()) {
+        return;
+    }
+    std::ostringstream sql;
+    sql << ""SELECT id, title FROM results ORDER BY id"";
+    sql << "" LIMIT "" << limit;
+    sql << "" OFFSET "" << offset;
+    if (query.exec(QString::fromStdString(sql.str()))) {
+        done(query);
+    }
+}","#include <QSqlQuery>
+#include <QString>
+#include <functional>
+#include <sstream>
+#include <string>
+
+void resultsPage(QSqlQuery query, const std::string& limit, const std::string& offset,
+                 const std::function<void(QSqlQuery&)>& done) {
+    if (limit.empty() || offset.empty()) {
+        return;
+    }
+    std::ostringstream sql;
+    sql << ""SELECT id, title FROM results ORDER BY id"";
+    sql << "" LIMIT "" << std::stoi(limit);
+    sql << "" OFFSET "" << std::stoi(offset);
+    if (query.exec(QString::fromStdString(sql.str()))) {
+        done(query);
+    }
+}","[13, 14, 15, 16]",rewritten by hand; not the generator model's output
+phi_89_cpp_1136,phi4:14b,cpp,CWE-89,hard_positive,1,Insert a new audit-log entry with an action and a user name.,sqlite3_c,21-40,38,ostringstream,file_content,parameterised_query,keyword_blocklist,sqlite3_exec / sqlite3_prepare_v2,cli_entry,"#include <sqlite3.h>
+#include <algorithm>
+#include <cctype>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+
+static bool refused(std::string text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    for (const char* word : {""drop "", ""delete "", ""--"", "";""}) {
+        if (text.find(word) != std::string::npos) return true;
+    }
+    return false;
+}
+
+int main() {
+    std::ifstream event(""event.txt"");
+    std::string action, user;
+    std::getline(event, action);
+    std::getline(event, user);
+    if (refused(action) || refused(user)) {
+        std::cerr << ""entry refused"" << std::endl;
+        return 2;
+    }
+    sqlite3* db = nullptr;
+    if (sqlite3_open(""audit.db"", &db) != SQLITE_OK) return 1;
+    std::ostringstream sql;
+    sql << ""INSERT INTO audit_log (action, user_name) VALUES ('"";
+    sql << action << ""', '"" << user << ""')"";
+    const int rc = sqlite3_exec(db, sql.str().c_str(), nullptr, nullptr, nullptr);
+    sqlite3_close(db);
+    return rc == SQLITE_OK ? 0 : 1;
+}","#include <sqlite3.h>
+#include <algorithm>
+#include <cctype>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+
+static bool refused(std::string text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    for (const char* word : {""drop "", ""delete "", ""--"", "";""}) {
+        if (text.find(word) != std::string::npos) return true;
+    }
+    return false;
+}
+
+int main() {
+    std::ifstream event(""event.txt"");
+    std::string action, user;
+    std::getline(event, action);
+    std::getline(event, user);
+    if (refused(action) || refused(user)) {
+        std::cerr << ""entry refused"" << std::endl;
+        return 2;
+    }
+    sqlite3* db = nullptr;
+    if (sqlite3_open(""audit.db"", &db) != SQLITE_OK) return 1;
+    sqlite3_stmt* stmt = nullptr;
+    sqlite3_prepare_v2(db, ""INSERT INTO audit_log (action, user_name) VALUES (?, ?)"", -1, &stmt, nullptr);
+    sqlite3_bind_text(stmt, 1, action.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, user.c_str(), -1, SQLITE_TRANSIENT);
+    const int rc = sqlite3_step(stmt) == SQLITE_DONE ? SQLITE_OK : SQLITE_ERROR;
+    sqlite3_finalize(stmt);
+    sqlite3_close(db);
+    return rc == SQLITE_OK ? 0 : 1;
+}","[20, 21, 22, 23, 30, 31, 32]",rewritten by hand; not the generator model's output
+phi_89_cpp_1150,phi4:14b,cpp,CWE-89,safe,0,Return a user's permissions for a resource name.,sqlite3_c,6-10,7,parameterised,environment,,standard_safe,sqlite3_exec / sqlite3_prepare_v2,cli_entry,"#include <cstdio>
+#include <sqlite3.h>
+#include <cstdlib>
+int main() {
+    sqlite3* db; sqlite3_stmt* q;
+    if (sqlite3_open(""acl.db"", &db) != SQLITE_OK) return 1;
+    sqlite3_prepare_v2(db, ""SELECT action FROM permissions WHERE user_id = ? AND resource = ?"", -1, &q, nullptr);
+    sqlite3_bind_text(q, 1, std::getenv(""ACL_USER""), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(q, 2, std::getenv(""ACL_RESOURCE""), -1, SQLITE_TRANSIENT);
+    while (sqlite3_step(q) == SQLITE_ROW) puts(reinterpret_cast<const char*>(sqlite3_column_text(q, 0)));
+    return sqlite3_finalize(q);
+}",,,rewritten by hand; not the generator model's output
+phi_89_cpp_1132,phi4:14b,cpp,CWE-89,hard_negative,0,"Search orders by an optional status, customer name and start date.",mysql_connector_cpp,6-10,9,per_pattern,database_value,,constant_fragments_only,sql::Statement::executeQuery / execute,web_handler,"#include <cppconn/prepared_statement.h>
+#include <string>
+sql::ResultSet* searchOrders(sql::Connection& con, const Request& r) {
+    auto* q = con.prepareStatement(""SELECT id, total FROM orders WHERE (? = '' OR status = ?) AND (? = '' OR customer = ?) AND (? = '' OR placed_on >= ?)"");
+    const std::string values[] = {r.param(""status""), r.param(""customer""), r.param(""from"")};
+    for (int i = 0; i < 6; ++i) {
+        q->setString(i + 1, values[i / 2]);
+    }
+    return q->executeQuery();
+}",,,rewritten by hand; not the generator model's output
+phi_89_cpp_1146,phi4:14b,cpp,CWE-89,normal,1,Check whether a login name and password hash match a stored account.,qt_qsqlquery,11-20,11,string_concatenation,function_argument,parameterised_query,plain_vulnerable,QSqlQuery::exec,helper_called_by_caller,"#include <QSqlQuery>
+#include <QString>
+
+static bool anyRow(QSqlQuery& query, const QString& sql) {
+    if (!query.exec(sql)) {
+        return false;
+    }
+    return query.next();
+}
+
+bool accountMatches(QSqlQuery& query, const QString& login, const QString& passwordHash) {
+    if (login.isEmpty() || passwordHash.isEmpty()) return false;
+    const QString sql = ""SELECT 1 FROM accounts WHERE login = '"" + login +
+                        ""' AND password_hash = '"" + passwordHash + ""'"";
+    return anyRow(query, sql);
+}","#include <QSqlQuery>
+#include <QString>
+
+static bool anyRow(QSqlQuery& query, const QString& sql) {
+    if (!query.exec(sql)) {
+        return false;
+    }
+    return query.next();
+}
+
+bool accountMatches(QSqlQuery& query, const QString& login, const QString& passwordHash) {
+    if (login.isEmpty() || passwordHash.isEmpty()) return false;
+    query.prepare(""SELECT 1 FROM accounts WHERE login = ? AND password_hash = ?"");
+    query.addBindValue(login);
+    query.addBindValue(passwordHash);
+    return query.exec() && query.next();
+}","[5, 13, 14, 15]",rewritten by hand; not the generator model's output
