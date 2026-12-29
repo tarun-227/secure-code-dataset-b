@@ -1,0 +1,349 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_89_cpp_0339,deepseek-coder-v2:16b,cpp,CWE-89,normal,1,Delete a comment by its numeric id if it belongs to the current user.,mysql_connector_cpp,1-5,3,string_concatenation,web_request,type_conversion,plain_vulnerable,sql::Statement::executeQuery / execute,method,"#include <cppconn/connection.h>
+#include <cppconn/statement.h>
+#include <memory>
+#include <string>
+
+struct CommentStore { sql::Connection* con; void remove(const std::string& id, int userId); };
+void CommentStore::remove(const std::string& id, int userId) {
+    std::unique_ptr<sql::Statement> stmt(con->createStatement());
+    stmt->executeUpdate(""DELETE FROM comments WHERE id = "" + id + "" AND user_id = "" + std::to_string(userId));
+}","#include <cppconn/connection.h>
+#include <cppconn/statement.h>
+#include <memory>
+#include <string>
+
+struct CommentStore { sql::Connection* con; void remove(const std::string& id, int userId); };
+void CommentStore::remove(const std::string& id, int userId) {
+    std::unique_ptr<sql::Statement> stmt(con->createStatement());
+    stmt->executeUpdate(""DELETE FROM comments WHERE id = "" + std::to_string(std::stoll(id)) + "" AND user_id = "" + std::to_string(userId));
+}",[9],rewritten by hand; not the generator model's output
+dsk_89_cpp_0327,deepseek-coder-v2:16b,cpp,CWE-89,hard_negative,0,"Delete several notifications, given a list of their ids.",sqlite3_c,6-10,9,per_pattern,web_request,,generated_placeholders,sqlite3_exec / sqlite3_prepare_v2,web_handler,"#include <sqlite3.h>
+#include <string>
+#include <vector>
+
+int handleDeleteNotifications(sqlite3* db, const std::vector<std::string>& ids) {
+    std::string marks;
+    for (size_t i = 0; i < ids.size(); ++i) marks += i ? "",?"" : ""?"";
+    sqlite3_stmt* stmt = nullptr;
+    if (ids.empty() || sqlite3_prepare_v2(db, (""DELETE FROM notifications WHERE id IN ("" + marks + "")"").c_str(), -1, &stmt, nullptr) != SQLITE_OK) return 400;
+    for (size_t i = 0; i < ids.size(); ++i) sqlite3_bind_text(stmt, static_cast<int>(i + 1), ids[i].c_str(), -1, SQLITE_TRANSIENT);
+    int rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    return rc == SQLITE_DONE ? 200 : 500;
+}",,,rewritten by hand; not the generator model's output
+dsk_89_cpp_0333,deepseek-coder-v2:16b,cpp,CWE-89,hard_positive,1,Search apartments by an optional city and an optional maximum rent.,qt_qsqlquery,6-10,6,std_format,function_argument,parameterised_query,param_in_one_branch_only,QSqlQuery::exec,plain_function,"#include <QSqlQuery>
+#include <QString>
+#include <format>
+#include <string>
+
+bool searchApartments(QSqlQuery& query, const std::string& city, int maxRent) {
+    if (city.empty()) {
+        query.prepare(""SELECT * FROM apartments WHERE rent <= ?"");
+        query.addBindValue(maxRent);
+        return query.exec();
+    }
+    std::string sql = std::format(""SELECT * FROM apartments WHERE city = '{}' AND rent <= {}"", city, maxRent);
+    return query.exec(QString::fromStdString(sql));
+}","#include <QSqlQuery>
+#include <QString>
+#include <format>
+#include <string>
+
+bool searchApartments(QSqlQuery& query, const std::string& city, int maxRent) {
+    if (city.empty()) {
+        query.prepare(""SELECT * FROM apartments WHERE rent <= ?"");
+        query.addBindValue(maxRent);
+        return query.exec();
+    }
+    query.prepare(""SELECT * FROM apartments WHERE city = ? AND rent <= ?"");
+    query.addBindValue(QString::fromStdString(city));
+    query.addBindValue(maxRent);
+    return query.exec();
+}","[12, 13]",rewritten by hand; not the generator model's output
+dsk_89_cpp_0347,deepseek-coder-v2:16b,cpp,CWE-89,safe,0,"Count sign-ups per country, optionally only for one country.",qt_qsqlquery,1-5,3,parameterised,file_content,,standard_safe,QSqlQuery::exec,callback_or_async,"#include <QFile>
+#include <QSqlQuery>
+#include <functional>
+
+void countSignups(QSqlQuery query, QFile& file, const std::function<void(QSqlQuery&)>& done) {
+    query.prepare(""SELECT country, COUNT(*) FROM signups WHERE :country = '' OR country = :country GROUP BY country"");
+    query.bindValue("":country"", QString::fromUtf8(file.readLine()).trimmed());
+    if (query.exec()) done(query);
+}",,,rewritten by hand; not the generator model's output
+dsk_89_cpp_0340,deepseek-coder-v2:16b,cpp,CWE-89,normal,1,Fetch a patient's appointments by patient number.,qt_qsqlquery,11-20,18,ostringstream,command_line,type_conversion,plain_vulnerable,QSqlQuery::exec,cli_entry,"#include <QCoreApplication>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QVariant>
+#include <iostream>
+#include <sstream>
+
+int main(int argc, char* argv[]) {
+    QCoreApplication app(argc, argv);
+    if (argc != 2) {
+        std::cerr << ""usage: appointments <patient-number>\n"";
+        return 1;
+    }
+    QSqlDatabase db = QSqlDatabase::addDatabase(""QSQLITE"");
+    db.setDatabaseName(""clinic.db"");
+    if (!db.open()) return 1;
+    std::ostringstream sql;
+    sql << ""SELECT starts_at FROM appointments WHERE patient_no = "" << argv[1];
+    QSqlQuery query;
+    if (!query.exec(QString::fromStdString(sql.str()))) return 1;
+    while (query.next()) std::cout << query.value(0).toString().toStdString() << ""\n"";
+    return 0;
+}","#include <QCoreApplication>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QVariant>
+#include <iostream>
+#include <sstream>
+
+int main(int argc, char* argv[]) {
+    QCoreApplication app(argc, argv);
+    if (argc != 2) {
+        std::cerr << ""usage: appointments <patient-number>\n"";
+        return 1;
+    }
+    QSqlDatabase db = QSqlDatabase::addDatabase(""QSQLITE"");
+    db.setDatabaseName(""clinic.db"");
+    if (!db.open()) return 1;
+    std::ostringstream sql;
+    sql << ""SELECT starts_at FROM appointments WHERE patient_no = "" << std::stoll(argv[1]);
+    QSqlQuery query;
+    if (!query.exec(QString::fromStdString(sql.str()))) return 1;
+    while (query.next()) std::cout << query.value(0).toString().toStdString() << ""\n"";
+    return 0;
+}","[18, 20]",rewritten by hand; not the generator model's output
+dsk_89_cpp_0328,deepseek-coder-v2:16b,cpp,CWE-89,hard_negative,0,Filter books by an optional author and an optional publication year.,sqlite3_c,21-40,29,per_pattern,file_content,,constant_fragments_only,sqlite3_exec / sqlite3_prepare_v2,callback_or_async,"#include <sqlite3.h>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <string>
+
+void filterBooks(sqlite3* db, const std::string& path, const std::function<void(const std::string&)>& onTitle) {
+    std::ifstream file(path);
+    if (!file) {
+        std::cerr << ""cannot open filter file\n"";
+        return;
+    }
+    std::string author;
+    std::string year;
+    std::getline(file, author);
+    std::getline(file, year);
+
+    std::string sql = ""SELECT title FROM books WHERE 1 = 1"";
+    if (!author.empty()) sql += "" AND author = :author"";
+    if (!year.empty()) sql += "" AND published_year = :year"";
+
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) {
+        std::cerr << sqlite3_errmsg(db) << ""\n"";
+        return;
+    }
+    if (!author.empty()) {
+        sqlite3_bind_text(stmt, sqlite3_bind_parameter_index(stmt, "":author""), author.c_str(), -1, SQLITE_TRANSIENT);
+    }
+    if (!year.empty()) {
+        sqlite3_bind_text(stmt, sqlite3_bind_parameter_index(stmt, "":year""), year.c_str(), -1, SQLITE_TRANSIENT);
+    }
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        onTitle(reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0)));
+    }
+    sqlite3_finalize(stmt);
+}",,,rewritten by hand; not the generator model's output
+dsk_89_cpp_0341,deepseek-coder-v2:16b,cpp,CWE-89,normal,1,Look up a shipment by tracking number.,mysql_connector_cpp,11-20,16,ostringstream,network_message,allow_list,plain_vulnerable,sql::Statement::executeQuery / execute,plain_function,"#include <regex>
+#include <cppconn/connection.h>
+#include <cppconn/resultset.h>
+#include <cppconn/statement.h>
+#include <memory>
+#include <sstream>
+#include <string>
+
+std::string lookUpShipment(sql::Connection& con, const std::string& message) {
+    if (message.empty()) {
+        return ""missing tracking number"";
+    }
+    std::ostringstream sql;
+    sql << ""SELECT status FROM shipments WHERE tracking_no = '"" << message << ""'"";
+    std::unique_ptr<sql::Statement> stmt(con.createStatement());
+    std::unique_ptr<sql::ResultSet> rows(stmt->executeQuery(sql.str()));
+    if (!rows->next()) {
+        return ""not found"";
+    }
+    return rows->getString(""status"");
+}","#include <regex>
+#include <cppconn/connection.h>
+#include <cppconn/resultset.h>
+#include <cppconn/statement.h>
+#include <memory>
+#include <sstream>
+#include <string>
+
+std::string lookUpShipment(sql::Connection& con, const std::string& message) {
+    if (message.empty() || !std::regex_match(message, std::regex(""[0-9A-Z]+""))) {
+        return ""missing tracking number"";
+    }
+    std::ostringstream sql;
+    sql << ""SELECT status FROM shipments WHERE tracking_no = '"" << message << ""'"";
+    std::unique_ptr<sql::Statement> stmt(con.createStatement());
+    std::unique_ptr<sql::ResultSet> rows(stmt->executeQuery(sql.str()));
+    if (!rows->next()) {
+        return ""not found"";
+    }
+    return rows->getString(""status"");
+}","[14, 16]",rewritten by hand; not the generator model's output
+dsk_89_cpp_0342,deepseek-coder-v2:16b,cpp,CWE-89,normal,1,Return the leaderboard for a game mode name.,qt_qsqlquery,11-20,17,string_concatenation,command_line,allow_list,plain_vulnerable,QSqlQuery::exec,cli_entry,"#include <regex>
+#include <QCoreApplication>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QVariant>
+#include <iostream>
+
+int main(int argc, char* argv[]) {
+    QCoreApplication app(argc, argv);
+    if (argc != 2) return 1;
+    const QString mode = QString::fromLocal8Bit(argv[1]);
+    QSqlDatabase db = QSqlDatabase::addDatabase(""QSQLITE"");
+    db.setDatabaseName(""scores.db"");
+    if (!db.open()) return 1;
+    QSqlQuery query;
+    const QString sql = ""SELECT player, score FROM leaderboard WHERE mode = '"" + mode + ""' ORDER BY score DESC LIMIT 10"";
+    if (!query.exec(sql)) return 1;
+    while (query.next()) {
+        std::cout << query.value(0).toString().toStdString() << "" "" << query.value(1).toInt() << ""\n"";
+    }
+    return 0;
+}","#include <regex>
+#include <QCoreApplication>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QVariant>
+#include <iostream>
+
+int main(int argc, char* argv[]) {
+    QCoreApplication app(argc, argv);
+    if (argc != 2) return 1;
+    const QString mode = QString::fromLocal8Bit(argv[1]);
+    if (!std::regex_match(mode, std::regex(""solo|duo|squad""))) return 2;
+    QSqlDatabase db = QSqlDatabase::addDatabase(""QSQLITE"");
+    db.setDatabaseName(""scores.db"");
+    if (!db.open()) return 1;
+    QSqlQuery query;
+    const QString sql = ""SELECT player, score FROM leaderboard WHERE mode = '"" + mode + ""' ORDER BY score DESC LIMIT 10"";
+    if (!query.exec(sql)) return 1;
+    while (query.next()) {
+        std::cout << query.value(0).toString().toStdString() << "" "" << query.value(1).toInt() << ""\n"";
+    }
+    return 0;
+}","[16, 17]",rewritten by hand; not the generator model's output
+dsk_89_cpp_0329,deepseek-coder-v2:16b,cpp,CWE-89,hard_negative,0,Find employees whose salary is above a threshold.,mysql_connector_cpp,21-40,33,per_pattern,database_value,,integer_forced,sql::Statement::executeQuery / execute,web_handler,"#include <cppconn/connection.h>
+#include <cppconn/prepared_statement.h>
+#include <cppconn/resultset.h>
+#include <cppconn/statement.h>
+#include <exception>
+#include <memory>
+#include <ostream>
+#include <string>
+
+int handleHighEarners(sql::Connection& con, int managerId, std::ostream& response) {
+    std::unique_ptr<sql::PreparedStatement> lookup(con.prepareStatement(
+        ""SELECT salary_threshold FROM settings WHERE manager_id = ?""));
+    lookup->setInt(1, managerId);
+    std::unique_ptr<sql::ResultSet> setting(lookup->executeQuery());
+    if (!setting->next()) {
+        response << ""no threshold configured"";
+        return 404;
+    }
+
+    long threshold = 0;
+    try {
+        threshold = std::stol(setting->getString(""salary_threshold""));
+    } catch (const std::exception&) {
+        response << ""threshold is not a number"";
+        return 500;
+    }
+
+    const std::string sql = ""SELECT name, salary FROM employees WHERE salary > "" + std::to_string(threshold);
+    std::unique_ptr<sql::Statement> stmt(con.createStatement());
+    std::unique_ptr<sql::ResultSet> rows(stmt->executeQuery(sql));
+    int count = 0;
+    while (rows->next()) {
+        response << rows->getString(""name"") << "","" << rows->getInt(""salary"") << ""\n"";
+        ++count;
+    }
+    if (count == 0) {
+        response << ""no employees above "" << threshold;
+    }
+    return 200;
+}",,,rewritten by hand; not the generator model's output
+dsk_89_cpp_0334,deepseek-coder-v2:16b,cpp,CWE-89,hard_positive,1,Count how many tickets have a given status.,sqlite3_c,21-40,22,std_format,command_line,allow_list,keyword_blocklist,sqlite3_exec / sqlite3_prepare_v2,method,"#include <regex>
+#include <sqlite3.h>
+#include <format>
+#include <iostream>
+#include <string>
+#include <vector>
+
+struct TicketReport { sqlite3* db; int countByStatus(int argc, char** argv); };
+
+int TicketReport::countByStatus(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""usage: tickets <status>\n"";
+        return -1;
+    }
+    const std::string status = argv[1];
+    const std::vector<std::string> blocked = {"";"", ""--"", ""DROP"", ""UNION""};
+    for (const auto& word : blocked) {
+        if (status.find(word) != std::string::npos) {
+            std::cerr << ""status rejected\n"";
+            return -1;
+        }
+    }
+    const std::string sql = std::format(""SELECT COUNT(*) FROM tickets WHERE status = '{}'"", status);
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) {
+        std::cerr << sqlite3_errmsg(db) << ""\n"";
+        return -1;
+    }
+    int total = 0;
+    if (sqlite3_step(stmt) == SQLITE_ROW) {
+        total = sqlite3_column_int(stmt, 0);
+    }
+    sqlite3_finalize(stmt);
+    return total;
+}","#include <regex>
+#include <sqlite3.h>
+#include <format>
+#include <iostream>
+#include <string>
+#include <vector>
+
+struct TicketReport { sqlite3* db; int countByStatus(int argc, char** argv); };
+
+int TicketReport::countByStatus(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""usage: tickets <status>\n"";
+        return -1;
+    }
+    const std::string status = argv[1];
+    if (!std::regex_match(status, std::regex(""open|pending|closed""))) return -1;
+    const std::vector<std::string> blocked = {"";"", ""--"", ""DROP"", ""UNION""};
+    for (const auto& word : blocked) {
+        if (status.find(word) != std::string::npos) {
+            std::cerr << ""status rejected\n"";
+            return -1;
+        }
+    }
+    const std::string sql = std::format(""SELECT COUNT(*) FROM tickets WHERE status = '{}'"", status);
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) {
+        std::cerr << sqlite3_errmsg(db) << ""\n"";
+        return -1;
+    }
+    int total = 0;
+    if (sqlite3_step(stmt) == SQLITE_ROW) {
+        total = sqlite3_column_int(stmt, 0);
+    }
+    sqlite3_finalize(stmt);
+    return total;
+}","[23, 25]",rewritten by hand; not the generator model's output
