@@ -1,0 +1,378 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_338_go_0964,phi4:14b,go,CWE-338,normal,1,Create an anonymous visitor session id.,session,1-5,3,go_math_rand,not_applicable,crypto_rand_int,plain_vulnerable,math/rand,plain_function,"package web
+import (""math/rand""; ""strconv"")
+func visitorID() string {
+	return strconv.FormatUint(rand.Uint64(), 36)
+}","package web
+import (""crypto/rand""; ""math""; ""math/big"")
+func visitorID() string {
+	n, _ := rand.Int(rand.Reader, big.NewInt(math.MaxInt64))
+	return n.Text(36)
+}",[4],rewritten by hand; not the generator model's output
+phi_338_go_0951,phi4:14b,go,CWE-338,hard_negative,0,Create an unsubscribe link token.,token,41-100,64,per_pattern,not_applicable,,secure_secret_random_elsewhere,math/rand,callback_or_async,"package mailer
+
+import (
+	""crypto/rand""
+	""encoding/base64""
+	""errors""
+	""fmt""
+	jitter ""math/rand""
+	""strings""
+	""sync""
+	""time""
+)
+
+type Subscriber struct {
+	ID	int
+	Email string
+}
+
+type Mailer struct {
+	mu	 sync.Mutex
+	tokens map[string]int
+}
+
+func NewMailer() *Mailer {
+	return &Mailer{tokens: make(map[string]int)}
+}
+
+func newToken() (string, error) {
+	raw := make([]byte, 24)
+	if _, err := rand.Read(raw); err != nil {
+		return """", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+func validate(s Subscriber) error {
+	if s.ID <= 0 {
+		return errors.New(""missing subscriber"")
+	}
+	if !strings.Contains(s.Email, ""@"") {
+		return errors.New(""bad address"")
+	}
+	return nil
+}
+
+func (m *Mailer) Unsubscribe(s Subscriber, done func(string, error)) {
+	go func() {
+		if err := validate(s); err != nil {
+			done("""", err)
+			return
+		}
+		time.Sleep(time.Duration(jitter.Intn(500)) * time.Millisecond)
+		token, err := newToken()
+		if err != nil {
+			done("""", err)
+			return
+		}
+		m.mu.Lock()
+		m.tokens[token] = s.ID
+		m.mu.Unlock()
+		done(fmt.Sprintf(""https://mail.example.org/u?t=%s"", token), nil)
+	}()
+}",,,rewritten by hand; not the generator model's output
+phi_338_go_0958,phi4:14b,go,CWE-338,hard_positive,1,Generate a short code for an SMS verification.,otp,6-10,9,go_math_rand,not_applicable,crypto_rand_text,weak_generator_in_helper,math/rand,method,"package sms
+
+import (
+	""math/rand""
+	""strconv""
+)
+
+type Verifier struct{ sent map[string]string }
+
+func digit() string {
+	return strconv.Itoa(rand.Intn(10))
+}
+
+func (v *Verifier) Send(phone string) string {
+	code := digit() + digit() + digit() + digit() + digit()
+	v.sent[phone] = code
+	return code
+}","package sms
+
+import (
+	""crypto/rand""
+)
+
+type Verifier struct{ sent map[string]string }
+
+func (v *Verifier) Send(phone string) string {
+	code := rand.Text()[:6]
+	v.sent[phone] = code
+	return code
+}","[11, 15, 16, 17]",rewritten by hand; not the generator model's output
+phi_338_go_0972,phi4:14b,go,CWE-338,safe,0,Generate a password for a new Wi-Fi guest network.,password,6-10,6,csprng,not_applicable,,standard_safe,math/rand,plain_function,"package guest
+
+import (
+	""crypto/rand""
+	""encoding/base64""
+)
+
+func NetworkPassword() (string, error) {
+	raw := make([]byte, 12)
+	if _, err := rand.Read(raw); err != nil {
+		return """", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}",,,rewritten by hand; not the generator model's output
+phi_338_go_0965,phi4:14b,go,CWE-338,normal,1,Generate a bearer token for an internal service.,token,21-40,38,go_math_rand,not_applicable,crypto_rand_text,plain_vulnerable,math/rand,helper_called_by_caller,"package tokens
+
+import (
+	""errors""
+	""math/rand""
+	""strings""
+	""time""
+)
+
+const charset = ""abcdefghijklmnopqrstuvwxyz0123456789""
+
+type Token struct {
+	Service string
+	Value   string
+	Expires time.Time
+}
+
+func randomString(length int) string {
+	var b strings.Builder
+	for i := 0; i < length; i++ {
+		b.WriteByte(charset[rand.Intn(len(charset))])
+	}
+	return b.String()
+}
+
+func Issue(service string) (Token, error) {
+	if service == """" {
+		return Token{}, errors.New(""service is required"")
+	}
+	value := randomString(26)
+	return Token{
+		Service: service,
+		Value:   ""svc_"" + value,
+		Expires: time.Now().Add(12 * time.Hour),
+	}, nil
+}","package tokens
+
+import (
+	""errors""
+	""crypto/rand""
+	""strings""
+	""time""
+)
+
+type Token struct {
+	Service string
+	Value   string
+	Expires time.Time
+}
+
+func randomString(length int) string {
+	return strings.ToLower(rand.Text())[:length]
+}
+
+func Issue(service string) (Token, error) {
+	if service == """" {
+		return Token{}, errors.New(""service is required"")
+	}
+	value := randomString(26)
+	return Token{
+		Service: service,
+		Value:   ""svc_"" + value,
+		Expires: time.Now().Add(12 * time.Hour),
+	}, nil
+}","[21, 23, 30, 33]",rewritten by hand; not the generator model's output
+phi_338_go_0952,phi4:14b,go,CWE-338,hard_negative,0,Sample rows for a quick data preview.,non_security,11-20,13,per_pattern,not_applicable,,non_security_shuffle_or_sample,math/rand,web_handler,"package preview
+
+import (
+	""encoding/json""
+	""math/rand""
+	""net/http""
+)
+
+var rows = []string{""alpha"", ""bravo"", ""charlie"", ""delta"", ""echo"", ""foxtrot""}
+
+func SampleHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, ""use GET"", http.StatusMethodNotAllowed)
+		return
+	}
+	sample := make([]string, 0, 3)
+	for _, i := range rand.Perm(len(rows))[:3] {
+		sample = append(sample, rows[i])
+	}
+	w.Header().Set(""Content-Type"", ""application/json"")
+	json.NewEncoder(w).Encode(sample)
+}",,,rewritten by hand; not the generator model's output
+phi_338_go_0962,phi4:14b,go,CWE-338,no_code,0,Format a one-time code with a dash in the middle.,none,1-5,5,none,not_applicable,,no_dangerous_call,,method,"package codes
+
+func (c Code) Dashed() string {
+	h := len(c) / 2
+	return string(c[:h]) + ""-"" + string(c[h:])
+}
+
+type Code string",,,rewritten by hand; not the generator model's output
+phi_338_go_0966,phi4:14b,go,CWE-338,normal,1,Generate a share-link token for a private file.,token,21-40,36,go_math_rand,not_applicable,crypto_rand_int,plain_vulnerable,math/rand,plain_function,"package share
+
+import (
+	""errors""
+	""fmt""
+	""math/rand""
+	""net/url""
+	""time""
+)
+
+const symbols = ""ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789""
+
+type Link struct {
+	URL	 string
+	Expires time.Time
+}
+
+func ShareLink(file string, lifetime time.Duration) (Link, error) {
+	if file == """" {
+		return Link{}, errors.New(""file is required"")
+	}
+	if lifetime <= 0 {
+		lifetime = 24 * time.Hour
+	}
+	if lifetime > 30*24*time.Hour {
+		lifetime = 30 * 24 * time.Hour
+	}
+	token := make([]byte, 32)
+	for i := range token {
+		token[i] = symbols[rand.Intn(len(symbols))]
+	}
+	address := fmt.Sprintf(""https://files.example.org/s/%s?k=%s"", url.PathEscape(file), token)
+	return Link{URL: address, Expires: time.Now().Add(lifetime)}, nil
+}","package share
+
+import (
+	""errors""
+	""fmt""
+	""crypto/rand""
+	""math/big""
+	""net/url""
+	""time""
+)
+
+const symbols = ""ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789""
+
+type Link struct {
+	URL	 string
+	Expires time.Time
+}
+
+func ShareLink(file string, lifetime time.Duration) (Link, error) {
+	if file == """" {
+		return Link{}, errors.New(""file is required"")
+	}
+	if lifetime <= 0 {
+		lifetime = 24 * time.Hour
+	}
+	if lifetime > 30*24*time.Hour {
+		lifetime = 30 * 24 * time.Hour
+	}
+	token := make([]byte, 32)
+	for i := range token {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(symbols))))
+		if err != nil {
+			return Link{}, err
+		}
+		token[i] = symbols[n.Int64()]
+	}
+	address := fmt.Sprintf(""https://files.example.org/s/%s?k=%s"", url.PathEscape(file), token)
+	return Link{URL: address, Expires: time.Now().Add(lifetime)}, nil
+}","[30, 32, 33]",rewritten by hand; not the generator model's output
+phi_338_go_0953,phi4:14b,go,CWE-338,hard_negative,0,Pick a random greeting message.,non_security,11-20,14,per_pattern,not_applicable,,game_or_ui_randomness,math/rand,cli_entry,"package main
+
+import (
+	""fmt""
+	""math/rand""
+	""os""
+)
+
+func main() {
+	greetings := []string{""Hello"", ""Welcome back"", ""Good to see you"", ""Hi""}
+	name := ""friend""
+	if len(os.Args) > 1 {
+		name = os.Args[1]
+	}
+	if len(os.Args) > 2 {
+		greetings = append(greetings, os.Args[2])
+	}
+	pick := rand.Intn(len(greetings))
+	fmt.Printf(""%s, %s!\n"", greetings[pick], name)
+}",,,rewritten by hand; not the generator model's output
+phi_338_go_0959,phi4:14b,go,CWE-338,hard_positive,1,Create a random PIN for a door lock.,password,21-40,27,go_math_rand,not_applicable,crypto_rand_int,weak_value_hashed,math/rand,plain_function,"package door
+
+import (
+	""crypto/sha256""
+	""encoding/hex""
+	""errors""
+	""fmt""
+	""math/rand""
+	""time""
+)
+
+type Lock struct {
+	ID	  string
+	PinHash string
+	Updated time.Time
+}
+
+func digest(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(sum[:])
+}
+
+func SetNewPin(lock *Lock) (string, error) {
+	if lock == nil {
+		return """", errors.New(""no lock"")
+	}
+	if lock.ID == """" {
+		return """", errors.New(""lock has no id"")
+	}
+	number := rand.Intn(1000000)
+	pin := fmt.Sprintf(""%06d"", number)
+	lock.PinHash = digest(lock.ID + pin)
+	lock.Updated = time.Now()
+	return pin, nil
+}","package door
+
+import (
+	""crypto/sha256""
+	""encoding/hex""
+	""errors""
+	""fmt""
+	""crypto/rand""
+	""math/big""
+	""time""
+)
+
+type Lock struct {
+	ID	  string
+	PinHash string
+	Updated time.Time
+}
+
+func digest(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(sum[:])
+}
+
+func SetNewPin(lock *Lock) (string, error) {
+	if lock == nil {
+		return """", errors.New(""no lock"")
+	}
+	if lock.ID == """" {
+		return """", errors.New(""lock has no id"")
+	}
+	number, err := rand.Int(rand.Reader, big.NewInt(1000000))
+	if err != nil {
+		return """", err
+	}
+	pin := fmt.Sprintf(""%06d"", number.Int64())
+	lock.PinHash = digest(lock.ID + pin)
+	lock.Updated = time.Now()
+	return pin, nil
+}","[20, 30, 31, 32, 34]",rewritten by hand; not the generator model's output
