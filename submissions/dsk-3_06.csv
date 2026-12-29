@@ -1,0 +1,342 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_22_cpp_0039,deepseek-coder-v2:16b,cpp,CWE-22,normal,1,Move an uploaded document into a project sub-folder.,std_filesystem,1-5,4,ostringstream,file_content,normalize_prefix_check,plain_vulnerable,"std::filesystem (copy, remove, ...)",callback_or_async,"#include <sstream>
+#include <filesystem>
+#include <fstream>
+namespace fs = std::filesystem;
+void moveDocument(std::ifstream& job, void (*done)()) {
+    std::string name, folder; job >> name >> folder;
+    fs::rename(fs::path(""/srv/inbox/doc.pdf""), (std::ostringstream() << ""/srv/projects/"" << folder << ""/"" << name).str()); done();
+}","#include <sstream>
+#include <filesystem>
+#include <fstream>
+namespace fs = std::filesystem;
+void moveDocument(std::ifstream& job, void (*done)()) {
+    std::string name, folder; job >> name >> folder;
+    auto to = fs::weakly_canonical((std::ostringstream() << ""/srv/projects/"" << folder << ""/"" << name).str());
+    if (to.string().starts_with(""/srv/projects/"")) fs::rename(""/srv/inbox/doc.pdf"", to), done();
+}","[6, 7]",rewritten by hand; not the generator model's output
+dsk_22_cpp_0026,deepseek-coder-v2:16b,cpp,CWE-22,hard_negative,0,Open an attachment by message id and file name.,fstream,6-10,6,per_pattern,function_argument,,basename_only,std::ifstream / std::ofstream,method,"#include <filesystem>
+#include <fstream>
+#include <string>
+
+bool Mailbox::openAttachment(int messageId, const std::string& fileName, std::ifstream& in) {
+    const auto base = std::filesystem::path(fileName).filename();
+    if (base.empty() || base == ""."" || base == "".."") return false;
+    const auto full = std::filesystem::path(""/var/mail/attachments"") / std::to_string(messageId) / base;
+    in.open(full, std::ios::binary);
+    return in.is_open();
+}",,,rewritten by hand; not the generator model's output
+dsk_22_cpp_0033,deepseek-coder-v2:16b,cpp,CWE-22,hard_positive,1,Serve a video file by its relative path.,fopen,11-20,18,string_concatenation,command_line,normalize_prefix_check,single_pass_dotdot_strip,fopen,cli_entry,"#include <cstdio>
+#include <filesystem>
+#include <string>
+
+int main(int argc, char** argv) {
+    if (argc != 2) return 2;
+    std::string name = argv[1];
+    for (size_t at = 0; (at = name.find(""../"", at)) != std::string::npos;) name.erase(at, 3);
+    const std::string path = ""/srv/videos/"" + name;
+    FILE* video = fopen(path.c_str(), ""rb"");
+    if (!video) return 1;
+    for (int c; (c = fgetc(video)) != EOF;) putchar(c);
+    fclose(video);
+    return 0;
+}","#include <cstdio>
+#include <filesystem>
+#include <string>
+
+int main(int argc, char** argv) {
+    if (argc != 2) return 2;
+    std::string name = argv[1];
+    if (!std::filesystem::weakly_canonical(""/srv/videos/"" + name).string().starts_with(""/srv/videos/"")) return 2;
+    const std::string path = ""/srv/videos/"" + name;
+    FILE* video = fopen(path.c_str(), ""rb"");
+    if (!video) return 1;
+    for (int c; (c = fgetc(video)) != EOF;) putchar(c);
+    fclose(video);
+    return 0;
+}","[7, 8, 9, 10]",rewritten by hand; not the generator model's output
+dsk_22_cpp_0047,deepseek-coder-v2:16b,cpp,CWE-22,safe,0,Read a recipe file from a collection folder.,fopen,1-5,4,contained_path,network_message,,standard_safe,fopen,method,"#include <cstdio>
+#include <filesystem>
+FILE* Recipes::openRecipe(const std::string& message) {
+    auto full = std::filesystem::weakly_canonical(""/srv/recipes/"" + message);
+    if (!full.string().starts_with(""/srv/recipes/"")) return nullptr;
+    return fopen(full.c_str(), ""r"");
+}",,,rewritten by hand; not the generator model's output
+dsk_22_cpp_0040,deepseek-coder-v2:16b,cpp,CWE-22,normal,1,Return a thumbnail image by its path.,fstream,41-100,56,ostringstream,function_argument,normalize_prefix_check,plain_vulnerable,std::ifstream / std::ofstream,callback_or_async,"#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+struct Thumbnail {
+    std::vector<char> bytes;
+    std::string mime;
+};
+
+static std::string mimeFor(const std::string& name) {
+    if (name.ends_with("".png"")) {
+        return ""image/png"";
+    }
+    if (name.ends_with("".webp"")) {
+        return ""image/webp"";
+    }
+    if (name.ends_with("".gif"")) {
+        return ""image/gif"";
+    }
+    return ""image/jpeg"";
+}
+
+static bool tooLarge(const std::string& path) {
+    std::error_code problem;
+    const auto size = fs::file_size(path, problem);
+    if (problem) {
+        return true;
+    }
+    return size > 2 * 1024 * 1024;
+}
+
+void sendThumbnail(const std::string& relative,
+                   const std::function<void(const Thumbnail&)>& reply,
+                   const std::function<void(int)>& fail) {
+    if (relative.empty()) {
+        fail(400);
+        return;
+    }
+    std::ostringstream path;
+    path << ""/var/cache/thumbs/"" << relative;
+    const std::string full = path.str();
+    if (!fs::is_regular_file(full)) {
+        fail(404);
+        return;
+    }
+    if (tooLarge(full)) {
+        fail(413);
+        return;
+    }
+    std::ifstream in(full, std::ios::binary);
+    if (!in) {
+        std::cerr << ""could not open thumbnail"" << std::endl;
+        fail(500);
+        return;
+    }
+    Thumbnail thumb;
+    thumb.mime = mimeFor(relative);
+    thumb.bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    reply(thumb);
+}","#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+struct Thumbnail {
+    std::vector<char> bytes;
+    std::string mime;
+};
+
+static std::string mimeFor(const std::string& name) {
+    if (name.ends_with("".png"")) {
+        return ""image/png"";
+    }
+    if (name.ends_with("".webp"")) {
+        return ""image/webp"";
+    }
+    if (name.ends_with("".gif"")) {
+        return ""image/gif"";
+    }
+    return ""image/jpeg"";
+}
+
+static bool tooLarge(const std::string& path) {
+    std::error_code problem;
+    const auto size = fs::file_size(path, problem);
+    if (problem) {
+        return true;
+    }
+    return size > 2 * 1024 * 1024;
+}
+
+void sendThumbnail(const std::string& relative,
+                   const std::function<void(const Thumbnail&)>& reply,
+                   const std::function<void(int)>& fail) {
+    if (relative.empty()) {
+        fail(400);
+        return;
+    }
+    std::ostringstream path;
+    path << ""/var/cache/thumbs/"" << relative;
+    const std::string full = fs::weakly_canonical(path.str()).string();
+    if (!full.starts_with(""/var/cache/thumbs/"")) {
+        fail(403);
+        return;
+    }
+    if (!fs::is_regular_file(full)) {
+        fail(404);
+        return;
+    }
+    if (tooLarge(full)) {
+        fail(413);
+        return;
+    }
+    std::ifstream in(full, std::ios::binary);
+    if (!in) {
+        std::cerr << ""could not open thumbnail"" << std::endl;
+        fail(500);
+        return;
+    }
+    Thumbnail thumb;
+    thumb.mime = mimeFor(relative);
+    thumb.bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    reply(thumb);
+}","[47, 48, 57]",rewritten by hand; not the generator model's output
+dsk_22_cpp_0027,deepseek-coder-v2:16b,cpp,CWE-22,hard_negative,0,Write a JSON export under a given name.,fstream,11-20,14,per_pattern,file_content,,resolve_then_contain_with_separator,std::ifstream / std::ofstream,method,"#include <filesystem>
+#include <fstream>
+#include <string>
+
+namespace fs = std::filesystem;
+
+bool Exporter::writeExport(std::ifstream& request, const std::string& json) {
+    std::string name;
+    if (!std::getline(request, name)) return false;
+    const fs::path root = fs::canonical(""/srv/exports"");
+    const fs::path target = fs::weakly_canonical(root / name);
+    const std::string prefix = root.string() + ""/"";
+    if (!target.string().starts_with(prefix)) return false;
+    std::ofstream out(target);
+    if (!out) return false;
+    out << json;
+    return out.good();
+}",,,rewritten by hand; not the generator model's output
+dsk_22_cpp_0037,deepseek-coder-v2:16b,cpp,CWE-22,no_code,0,Build a breadcrumb list from a path string.,none,6-10,6,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"#include <string>
+#include <vector>
+
+static void push(std::vector<std::string>& crumbs, std::string& part) {
+    if (!part.empty()) crumbs.push_back(part);  part.clear();
+}
+
+std::vector<std::string> breadcrumbs(const std::string& path) {
+    std::vector<std::string> crumbs;
+    std::string part;
+    for (char c : path) c == '/' ? push(crumbs, part) : part.push_back(c);
+    push(crumbs, part);
+    return crumbs;
+}",,,rewritten by hand; not the generator model's output
+dsk_22_cpp_0041,deepseek-coder-v2:16b,cpp,CWE-22,normal,1,Send a printable label file by order number.,fstream,6-10,7,string_concatenation,database_value,basename_only,plain_vulnerable,std::ifstream / std::ofstream,method,"#include <filesystem>
+#include <sqlite3.h>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+std::string LabelPrinter::labelFor(sqlite3_stmt* order) {
+    const std::string name = reinterpret_cast<const char*>(sqlite3_column_text(order, 0));
+    const std::string path = ""/srv/labels/"" + name;
+    std::ifstream in(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}","#include <filesystem>
+#include <sqlite3.h>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+std::string LabelPrinter::labelFor(sqlite3_stmt* order) {
+    const std::string name = reinterpret_cast<const char*>(sqlite3_column_text(order, 0));
+    const std::string path = ""/srv/labels/"" + std::filesystem::path(name).filename().string();
+    std::ifstream in(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}","[8, 9, 10]",rewritten by hand; not the generator model's output
+dsk_22_cpp_0028,deepseek-coder-v2:16b,cpp,CWE-22,hard_negative,0,Load a game save file for a player name.,fopen,11-20,13,per_pattern,database_value,,resolve_then_contain_with_separator,fopen,web_handler,"#include <cstdio>
+#include <filesystem>
+#include <sqlite3.h>
+#include <string>
+
+namespace fs = std::filesystem;
+
+void loadGameSave(sqlite3_stmt* row, std::string& body) {
+    const unsigned char* text = sqlite3_column_text(row, 0);
+    if (!text) return;
+    const std::string player = reinterpret_cast<const char*>(text);
+    const fs::path root = fs::canonical(""/srv/saves"");
+    const fs::path target = fs::weakly_canonical(root / (player + "".sav""));
+    if (!target.string().starts_with(root.string() + ""/"")) return;
+    FILE* file = fopen(target.c_str(), ""rb"");
+    if (!file) return;
+    for (int c; (c = fgetc(file)) != EOF;) body.push_back(static_cast<char>(c));
+    fclose(file);
+}",,,rewritten by hand; not the generator model's output
+dsk_22_cpp_0034,deepseek-coder-v2:16b,cpp,CWE-22,hard_positive,1,Read a certificate file for a host name.,fstream,21-40,31,ostringstream,command_line,basename_only,extension_check_only,std::ifstream / std::ofstream,plain_function,"#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <sstream>
+#include <string>
+
+static const char* kCertificates = ""/etc/pki/hosts/"";
+
+bool printCertificate(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""usage: showcert <file>"" << std::endl;
+        return false;
+    }
+    const std::string name = argv[1];
+    if (!name.ends_with("".crt"") && !name.ends_with("".pem"")) {
+        std::cerr << ""not a certificate file"" << std::endl;
+        return false;
+    }
+    std::ostringstream path;
+    path << kCertificates << name;
+    std::ifstream in(path.str());
+    if (!in) {
+        std::cerr << ""cannot open certificate"" << std::endl;
+        return false;
+    }
+    std::string body{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (body.empty()) {
+        std::cerr << ""certificate is empty"" << std::endl;
+        return false;
+    }
+    std::cout << body;
+    return true;
+}","#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <sstream>
+#include <string>
+
+static const char* kCertificates = ""/etc/pki/hosts/"";
+
+bool printCertificate(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""usage: showcert <file>"" << std::endl;
+        return false;
+    }
+    const std::string name = argv[1];
+    if (!name.ends_with("".crt"") && !name.ends_with("".pem"")) {
+        std::cerr << ""not a certificate file"" << std::endl;
+        return false;
+    }
+    std::ostringstream path;
+    path << kCertificates << std::filesystem::path(name).filename().string();
+    std::ifstream in(path.str());
+    if (!in) {
+        std::cerr << ""cannot open certificate"" << std::endl;
+        return false;
+    }
+    std::string body{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (body.empty()) {
+        std::cerr << ""certificate is empty"" << std::endl;
+        return false;
+    }
+    std::cout << body;
+    return true;
+}","[15, 16, 21, 22]",rewritten by hand; not the generator model's output
