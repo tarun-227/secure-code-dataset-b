@@ -1,0 +1,383 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_338_go_0173,deepseek-coder-v2:16b,go,CWE-338,safe,0,Create a salt for password hashing.,salt,11-20,19,csprng,not_applicable,,standard_safe,math/rand,method,"package passwords
+
+import (
+	""crypto/rand""
+	""fmt""
+)
+
+type Hasher struct {
+	saltSize int
+}
+
+func (h *Hasher) NewSalt() ([]byte, error) {
+	size := h.saltSize
+	if size < 16 {
+		size = 16
+	}
+	salt := make([]byte, size)
+	if _, err := rand.Read(salt); err != nil {
+		return nil, fmt.Errorf(""salt: %w"", err)
+	}
+	return salt, nil
+}",,,rewritten by hand; not the generator model's output
+dsk_338_go_0167,deepseek-coder-v2:16b,go,CWE-338,normal,1,Generate a session key for a shopping cart.,session,11-20,14,go_math_rand,not_applicable,crypto_rand_read,plain_vulnerable,math/rand,helper_called_by_caller,"package cart
+
+import (
+	""encoding/hex""
+	""math/rand""
+)
+
+type Cart struct {
+	SessionKey string
+	Items	  []string
+}
+
+func randomBytes(n int) []byte {
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = byte(rand.Intn(256))
+	}
+	return b
+}
+
+func Open(c *Cart) {
+	if c.SessionKey != """" {
+		return
+	}
+	c.SessionKey = hex.EncodeToString(randomBytes(32))
+}","package cart
+
+import (
+	""encoding/hex""
+	""crypto/rand""
+)
+
+type Cart struct {
+	SessionKey string
+	Items	  []string
+}
+
+func randomBytes(n int) []byte {
+	b := make([]byte, n)
+	rand.Read(b)
+	return b
+}
+
+func Open(c *Cart) {
+	if c.SessionKey != """" {
+		return
+	}
+	c.SessionKey = hex.EncodeToString(randomBytes(32))
+}","[16, 18, 25]",rewritten by hand; not the generator model's output
+dsk_338_go_0154,deepseek-coder-v2:16b,go,CWE-338,hard_negative,0,Create a six-digit one-time login code.,otp,6-10,8,per_pattern,not_applicable,,secure_secret_random_elsewhere,math/rand,callback_or_async,"package login
+
+import (
+	""crypto/rand""
+	""fmt""
+	""math/big""
+	pause ""math/rand""
+	""time""
+)
+
+func SendCode(send func(string)) {
+	go func() {
+		n, err := rand.Int(rand.Reader, big.NewInt(1000000))
+		if err != nil { return }
+		time.Sleep(time.Duration(pause.Intn(100)) * time.Millisecond)
+		send(fmt.Sprintf(""%06d"", n.Int64()))
+	}()
+}",,,rewritten by hand; not the generator model's output
+dsk_338_go_0168,deepseek-coder-v2:16b,go,CWE-338,normal,1,Generate a random state value for an OAuth flow.,token,6-10,7,go_math_rand,not_applicable,crypto_rand_int,plain_vulnerable,math/rand,method,"package oauth
+
+import (
+	""math/rand""
+	""strconv""
+)
+
+type Flow struct{ state string }
+
+func (f *Flow) NewState() string {
+	n := rand.Int63()
+	f.state = strconv.FormatInt(n, 36)
+	return f.state
+}","package oauth
+
+import (
+	""crypto/rand""
+	""math""
+	""math/big""
+)
+
+type Flow struct{ state string }
+
+func (f *Flow) NewState() string {
+	n, err := rand.Int(rand.Reader, big.NewInt(math.MaxInt64))
+	if err != nil {
+		return """"
+	}
+	f.state = n.Text(36)
+	return f.state
+}","[11, 12, 13]",rewritten by hand; not the generator model's output
+dsk_338_go_0160,deepseek-coder-v2:16b,go,CWE-338,hard_positive,1,Generate a one-time password for a bank transfer.,otp,21-40,34,go_math_rand,not_applicable,crypto_rand_read,weak_generator_in_helper,math/rand,plain_function,"package bank
+
+import (
+	""errors""
+	""fmt""
+	""math/rand""
+	""time""
+)
+
+type Transfer struct {
+	From	string
+	To	  string
+	Amount  int64
+	OTP	 string
+	Expires time.Time
+}
+
+func digits(n int) string {
+	out := make([]byte, n)
+	for i := range out {
+		out[i] = byte('0' + rand.Intn(10))
+	}
+	return string(out)
+}
+
+func IssueOTP(t *Transfer) (string, error) {
+	if t == nil {
+		return """", errors.New(""no transfer"")
+	}
+	if t.Amount <= 0 {
+		return """", fmt.Errorf(""bad amount %d"", t.Amount)
+	}
+	if t.From == t.To {
+		return """", errors.New(""accounts must differ"")
+	}
+	t.OTP = digits(6)
+	t.Expires = time.Now().Add(3 * time.Minute)
+	return t.OTP, nil
+}","package bank
+
+import (
+	""errors""
+	""fmt""
+	""crypto/rand""
+	""time""
+)
+
+type Transfer struct {
+	From	string
+	To	  string
+	Amount  int64
+	OTP	 string
+	Expires time.Time
+}
+
+func digits(n int) string {
+	out := make([]byte, n)
+	for i := range out {
+		b := []byte{255}
+		for b[0] >= 250 {
+			rand.Read(b)
+		}
+		out[i] = '0' + b[0]%10
+	}
+	return string(out)
+}
+
+func IssueOTP(t *Transfer) (string, error) {
+	if t == nil {
+		return """", errors.New(""no transfer"")
+	}
+	if t.Amount <= 0 {
+		return """", fmt.Errorf(""bad amount %d"", t.Amount)
+	}
+	if t.From == t.To {
+		return """", errors.New(""accounts must differ"")
+	}
+	t.OTP = digits(6)
+	t.Expires = time.Now().Add(3 * time.Minute)
+	return t.OTP, nil
+}","[21, 23, 36, 38]",rewritten by hand; not the generator model's output
+dsk_338_go_0174,deepseek-coder-v2:16b,go,CWE-338,safe,0,Generate an initialisation vector for encryption.,key,21-40,35,csprng,not_applicable,,standard_safe,math/rand,web_handler,"package crypt
+
+import (
+	""crypto/aes""
+	""crypto/rand""
+	""encoding/base64""
+	""io""
+	""net/http""
+)
+
+func IVHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set(""Allow"", http.MethodGet)
+		http.Error(w, ""method not allowed"", http.StatusMethodNotAllowed)
+		return
+	}
+	iv := make([]byte, aes.BlockSize)
+	if _, err := io.ReadFull(rand.Reader, iv); err != nil {
+		http.Error(w, ""unavailable"", http.StatusInternalServerError)
+		return
+	}
+	encoded := base64.StdEncoding.EncodeToString(iv)
+	if r.Header.Get(""Accept"") == ""application/json"" {
+		w.Header().Set(""Content-Type"", ""application/json"")
+		io.WriteString(w, `{""iv"":""`+encoded+`""}`)
+		return
+	}
+	w.Header().Set(""Content-Type"", ""text/plain; charset=utf-8"")
+	w.Header().Set(""Cache-Control"", ""no-store"")
+	if _, err := io.WriteString(w, encoded); err != nil {
+		return
+	}
+}",,,rewritten by hand; not the generator model's output
+dsk_338_go_0155,deepseek-coder-v2:16b,go,CWE-338,hard_negative,0,Add random jitter to a retry delay.,non_security,11-20,11,per_pattern,not_applicable,,retry_jitter,math/rand,cli_entry,"package main
+
+import (
+	""fmt""
+	""math/rand""
+	""net/http""
+	""os""
+	""time""
+)
+
+func main() {
+	if len(os.Args) != 2 {
+		os.Exit(2)
+	}
+	delay := 200 * time.Millisecond
+	for attempt := 1; attempt <= 5; attempt++ {
+		resp, err := http.Get(os.Args[1])
+		if err == nil {
+			resp.Body.Close()
+			fmt.Println(resp.Status)
+			return
+		}
+		time.Sleep(delay + time.Duration(rand.Int63n(int64(delay/2))))
+		delay *= 2
+	}
+	os.Exit(1)
+}",,,rewritten by hand; not the generator model's output
+dsk_338_go_0169,deepseek-coder-v2:16b,go,CWE-338,normal,1,Generate a password-reset token.,token,11-20,14,go_math_rand,not_applicable,crypto_rand_read,plain_vulnerable,math/rand,plain_function,"package reset
+
+import (
+	""fmt""
+	""math/rand""
+	""time""
+)
+
+type Request struct {
+	Email   string
+	Token   string
+	Expires time.Time
+}
+
+func NewRequest(email string) Request {
+	raw := make([]byte, 20)
+	for i := range raw {
+		raw[i] = byte(rand.Intn(256))
+	}
+	token := fmt.Sprintf(""%x"", raw)
+	return Request{
+		Email:   email,
+		Token:   token,
+		Expires: time.Now().Add(time.Hour),
+	}
+}","package reset
+
+import (
+	""fmt""
+	""crypto/rand""
+	""time""
+)
+
+type Request struct {
+	Email   string
+	Token   string
+	Expires time.Time
+}
+
+func NewRequest(email string) Request {
+	raw := make([]byte, 20)
+	rand.Read(raw)
+	token := fmt.Sprintf(""%x"", raw)
+	return Request{
+		Email:   email,
+		Token:   token,
+		Expires: time.Now().Add(time.Hour),
+	}
+}","[18, 20, 23]",rewritten by hand; not the generator model's output
+dsk_338_go_0163,deepseek-coder-v2:16b,go,CWE-338,no_code,0,Validate the format of a coupon code.,none,21-40,21,none,not_applicable,,no_dangerous_call,,method,"package coupons
+
+import (
+	""errors""
+	""strings""
+)
+
+type Validator struct {
+	Prefix string
+}
+
+func (v Validator) Check(code string) error {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	if !strings.HasPrefix(code, v.Prefix) {
+		return errors.New(""unknown campaign"")
+	}
+	body := strings.TrimPrefix(code, v.Prefix)
+	if len(body) != 8 {
+		return errors.New(""wrong length"")
+	}
+	sum := 0
+	for i, c := range body {
+		switch {
+		case c >= '0' && c <= '9':
+			sum += int(c-'0') * (i + 1)
+		case c >= 'A' && c <= 'Z':
+			sum += int(c-'A') * (i + 1)
+		default:
+			return errors.New(""letters and digits only"")
+		}
+	}
+	if sum%7 != 0 {
+		return errors.New(""check digit mismatch"")
+	}
+	return nil
+}",,,rewritten by hand; not the generator model's output
+dsk_338_go_0156,deepseek-coder-v2:16b,go,CWE-338,hard_negative,0,Spread out scheduled jobs with a random start delay.,non_security,21-40,38,per_pattern,not_applicable,,retry_jitter,math/rand,web_handler,"package jobs
+
+import (
+	""fmt""
+	""math/rand""
+	""net/http""
+	""strconv""
+	""time""
+)
+
+const spread = 10 * time.Minute
+
+func runReport(id int) {
+	fmt.Println(""running report"", id)
+}
+
+func ScheduleHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""use POST"", http.StatusMethodNotAllowed)
+		return
+	}
+	count, err := strconv.Atoi(r.FormValue(""count""))
+	if err != nil || count < 1 || count > 100 {
+		http.Error(w, ""count must be 1 to 100"", http.StatusBadRequest)
+		return
+	}
+	for i := 0; i < count; i++ {
+		offset := time.Duration(rand.Int63n(int64(spread)))
+		id := i
+		time.AfterFunc(offset, func() {
+			runReport(id)
+		})
+	}
+	w.WriteHeader(http.StatusAccepted)
+	fmt.Fprintf(w, ""scheduled %d jobs"", count)
+}",,,rewritten by hand; not the generator model's output
