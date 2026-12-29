@@ -1,0 +1,428 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_89_cpp_0349,deepseek-coder-v2:16b,cpp,CWE-89,safe,0,Find customers whose phone number starts with a prefix.,qt_qsqlquery,21-40,34,parameterised,network_message,,standard_safe,QSqlQuery::exec,helper_called_by_caller,"#include <QDebug>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QString>
+#include <QStringList>
+#include <QVariant>
+
+QStringList customersWithPrefix(QSqlDatabase& db, const QString& prefix) {
+    QStringList names;
+    QSqlQuery query(db);
+    if (!query.prepare(""SELECT name FROM customers WHERE phone LIKE ? ORDER BY name"")) {
+        qWarning() << ""prepare failed:"" << query.lastError().text();
+        return names;
+    }
+    query.addBindValue(prefix + ""%"");
+    if (!query.exec()) {
+        qWarning() << ""query failed:"" << query.lastError().text();
+        return names;
+    }
+    while (query.next()) {
+        names << query.value(0).toString();
+    }
+    return names;
+}
+
+QStringList handlePrefixMessage(QSqlDatabase& db, const QByteArray& message) {
+    const QString prefix = QString::fromUtf8(message).trimmed();
+    if (prefix.isEmpty() || prefix.size() > 20) {
+        qWarning() << ""ignoring prefix of length"" << prefix.size();
+        return {};
+    }
+    return customersWithPrefix(db, prefix);
+}",,,rewritten by hand; not the generator model's output
+dsk_89_cpp_0336,deepseek-coder-v2:16b,cpp,CWE-89,no_code,0,Truncate a long description to a maximum length.,none,6-10,9,none,not_applicable,,no_dangerous_call,,plain_function,"#include <cstddef>
+#include <string>
+
+std::string truncateDescription(const std::string& text, std::size_t limit) {
+    if (text.size() <= limit) {
+        return text;
+    }
+    if (limit <= 3) {
+        return text.substr(0, limit);
+    }
+    return text.substr(0, limit - 3) + ""..."";
+}",,,rewritten by hand; not the generator model's output
+dsk_89_cpp_0343,deepseek-coder-v2:16b,cpp,CWE-89,normal,1,Archive messages older than a given number of days.,sqlite3_c,6-10,8,ostringstream,network_message,type_conversion,plain_vulnerable,sqlite3_exec / sqlite3_prepare_v2,callback_or_async,"#include <sqlite3.h>
+#include <functional>
+#include <sstream>
+#include <string>
+
+void archiveOldMessages(sqlite3* db, const std::string& message, const std::function<void(int)>& done) {
+    std::ostringstream sql;
+    sql << ""UPDATE messages SET archived = 1 WHERE sent_at < datetime('now', '-"" << message << "" days')"";
+    const int status = sqlite3_exec(db, sql.str().c_str(), nullptr, nullptr, nullptr);
+    done(status);
+}","#include <sqlite3.h>
+#include <functional>
+#include <sstream>
+#include <string>
+
+void archiveOldMessages(sqlite3* db, const std::string& message, const std::function<void(int)>& done) {
+    std::ostringstream sql;
+    sql << ""UPDATE messages SET archived = 1 WHERE sent_at < datetime('now', '-"" << std::stoi(message) << "" days')"";
+    const int status = sqlite3_exec(db, sql.str().c_str(), nullptr, nullptr, nullptr);
+    done(status);
+}","[8, 9]",rewritten by hand; not the generator model's output
+dsk_89_cpp_0344,deepseek-coder-v2:16b,cpp,CWE-89,normal,1,Look up a session record by session token.,sqlite3_c,21-40,36,string_concatenation,file_content,allow_list,plain_vulnerable,sqlite3_exec / sqlite3_prepare_v2,cli_entry,"#include <regex>
+#include <sqlite3.h>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+int main() {
+    std::ifstream file(""session.token"");
+    std::string token;
+    if (!file || !std::getline(file, token)) {
+        std::cerr << ""no token found\n"";
+        return 1;
+    }
+    if (token.empty()) {
+        std::cerr << ""token is empty\n"";
+        return 1;
+    }
+
+    sqlite3* db = nullptr;
+    if (sqlite3_open(""sessions.db"", &db) != SQLITE_OK) {
+        std::cerr << ""cannot open database\n"";
+        sqlite3_close(db);
+        return 1;
+    }
+
+    std::string sql = ""SELECT user_name, expires_at FROM sessions WHERE token = '"" + token + ""'"";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) {
+        std::cerr << sqlite3_errmsg(db) << ""\n"";
+        sqlite3_close(db);
+        return 1;
+    }
+    const bool found = sqlite3_step(stmt) == SQLITE_ROW;
+    if (found) {
+        std::cout << sqlite3_column_text(stmt, 0) << "" until "" << sqlite3_column_text(stmt, 1) << ""\n"";
+    }
+    sqlite3_finalize(stmt);
+    sqlite3_close(db);
+    return found ? 0 : 2;
+}","#include <regex>
+#include <sqlite3.h>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+int main() {
+    std::ifstream file(""session.token"");
+    std::string token;
+    if (!file || !std::getline(file, token)) {
+        std::cerr << ""no token found\n"";
+        return 1;
+    }
+    if (token.empty() || !std::regex_match(token, std::regex(""[0-9a-f]+""))) {
+        std::cerr << ""token is empty\n"";
+        return 1;
+    }
+
+    sqlite3* db = nullptr;
+    if (sqlite3_open(""sessions.db"", &db) != SQLITE_OK) {
+        std::cerr << ""cannot open database\n"";
+        sqlite3_close(db);
+        return 1;
+    }
+
+    std::string sql = ""SELECT user_name, expires_at FROM sessions WHERE token = '"" + token + ""'"";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) {
+        std::cerr << sqlite3_errmsg(db) << ""\n"";
+        sqlite3_close(db);
+        return 1;
+    }
+    const bool found = sqlite3_step(stmt) == SQLITE_ROW;
+    if (found) {
+        std::cout << sqlite3_column_text(stmt, 0) << "" until "" << sqlite3_column_text(stmt, 1) << ""\n"";
+    }
+    sqlite3_finalize(stmt);
+    sqlite3_close(db);
+    return found ? 0 : 2;
+}","[26, 28]",rewritten by hand; not the generator model's output
+dsk_89_cpp_0330,deepseek-coder-v2:16b,cpp,CWE-89,hard_negative,0,"Return the average rating of a product, given its numeric id.",mysql_connector_cpp,21-40,24,per_pattern,function_argument,,integer_forced,sql::Statement::executeQuery / execute,helper_called_by_caller,"#include <cppconn/connection.h>
+#include <cppconn/exception.h>
+#include <cppconn/resultset.h>
+#include <cppconn/statement.h>
+#include <iostream>
+#include <memory>
+#include <string>
+
+double queryAverage(sql::Connection& con, int productId) {
+    std::unique_ptr<sql::Statement> stmt(con.createStatement());
+    std::unique_ptr<sql::ResultSet> rows(stmt->executeQuery(
+        ""SELECT AVG(rating) AS mean FROM reviews WHERE product_id = "" + std::to_string(productId)));
+    if (rows->next()) {
+        return static_cast<double>(rows->getDouble(""mean""));
+    }
+    return 0.0;
+}
+
+double averageRating(sql::Connection& con, const std::string& idText) {
+    int productId = 0;
+    try {
+        productId = std::stoi(idText);
+    } catch (const std::exception&) {
+        std::cerr << ""product id must be a number\n"";
+        return 0.0;
+    }
+    if (productId <= 0) {
+        std::cerr << ""product id must be positive\n"";
+        return 0.0;
+    }
+    try {
+        return queryAverage(con, productId);
+    } catch (const sql::SQLException& error) {
+        std::cerr << error.what() << ""\n"";
+        return 0.0;
+    }
+}",,,rewritten by hand; not the generator model's output
+dsk_89_cpp_0345,deepseek-coder-v2:16b,cpp,CWE-89,normal,1,Fetch a configuration value by key for a tenant name.,mysql_connector_cpp,6-10,8,std_format,file_content,parameterised_query,plain_vulnerable,sql::Statement::executeQuery / execute,cli_entry,"#include <cppconn/prepared_statement.h>
+#include <cppconn/resultset.h>
+#include <cppconn/statement.h>
+#include <mysql_driver.h>
+#include <cstdlib>
+#include <format>
+#include <fstream>
+#include <memory>
+#include <string>
+
+int main() {
+    std::string tenant;
+    std::getline(std::ifstream(""tenant.txt"") >> std::ws, tenant);
+    std::unique_ptr<sql::Connection> con(get_driver_instance()->connect(""tcp://127.0.0.1:3306"", ""app"", std::getenv(""DB_PASS"")));
+    std::unique_ptr<sql::Statement> stmt(con->createStatement());
+    std::string sql = std::format(""SELECT value FROM app.config WHERE tenant = '{}' AND name = 'theme'"", tenant);
+    std::unique_ptr<sql::ResultSet> rows(stmt->executeQuery(sql));
+    return rows->next() ? 0 : 1;
+}","#include <cppconn/prepared_statement.h>
+#include <cppconn/resultset.h>
+#include <cppconn/statement.h>
+#include <mysql_driver.h>
+#include <cstdlib>
+#include <format>
+#include <fstream>
+#include <memory>
+#include <string>
+
+int main() {
+    std::string tenant;
+    std::getline(std::ifstream(""tenant.txt"") >> std::ws, tenant);
+    std::unique_ptr<sql::Connection> con(get_driver_instance()->connect(""tcp://127.0.0.1:3306"", ""app"", std::getenv(""DB_PASS"")));
+    std::unique_ptr<sql::Statement> stmt(con->createStatement());
+    std::unique_ptr<sql::PreparedStatement> query(con->prepareStatement(""SELECT value FROM app.config WHERE tenant = ? AND name = 'theme'""));
+    query->setString(1, tenant);
+    std::unique_ptr<sql::ResultSet> rows(query->executeQuery());
+    return rows->next() ? 0 : 1;
+}","[16, 17]",rewritten by hand; not the generator model's output
+dsk_89_cpp_0335,deepseek-coder-v2:16b,cpp,CWE-89,hard_positive,1,Return a user's permissions for a resource name.,qt_qsqlquery,41-100,57,string_concatenation,database_value,parameterised_query,hand_written_escaping,QSqlQuery::exec,web_handler,"#include <QByteArray>
+#include <QDebug>
+#include <QSqlDatabase>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QString>
+#include <QStringList>
+#include <QVariant>
+
+struct Reply {
+    int status;
+    QByteArray body;
+};
+
+static QString escapeValue(QString value) {
+    return value.replace(""'"", ""\\'"");
+}
+
+static bool openDatabase(QSqlDatabase& db) {
+    db = QSqlDatabase::database(""app"");
+    if (!db.isValid()) {
+        qWarning() << ""connection is not configured"";
+        return false;
+    }
+    if (!db.isOpen() && !db.open()) {
+        qWarning() << ""cannot open:"" << db.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+Reply handlePermissions(int userId) {
+    QSqlDatabase db;
+    if (!openDatabase(db)) {
+        return {503, ""unavailable""};
+    }
+
+    QSqlQuery lookup(db);
+    lookup.prepare(""SELECT last_resource FROM users WHERE id = ?"");
+    lookup.addBindValue(userId);
+    if (!lookup.exec() || !lookup.next()) {
+        return {404, ""unknown user""};
+    }
+    const QString resource = lookup.value(0).toString();
+    if (resource.isEmpty()) {
+        return {404, ""no resource selected""};
+    }
+
+    const QString sql = ""SELECT permission FROM grants WHERE user_id = "" + QString::number(userId) + "" AND resource = '"" + escapeValue(resource) + ""'"";
+    QSqlQuery query(db);
+    if (!query.exec(sql)) {
+        qWarning() << ""query failed:"" << query.lastError().text();
+        return {500, ""query failed""};
+    }
+
+    QStringList permissions;
+    while (query.next()) {
+        permissions << query.value(0).toString();
+    }
+    if (permissions.isEmpty()) {
+        return {403, ""no permissions""};
+    }
+    return {200, permissions.join("","").toUtf8()};
+}","#include <QByteArray>
+#include <QDebug>
+#include <QSqlDatabase>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QString>
+#include <QStringList>
+#include <QVariant>
+
+struct Reply {
+    int status;
+    QByteArray body;
+};
+
+static QString escapeValue(QString value) {
+    return value.replace(""'"", ""\\'"");
+}
+
+static bool openDatabase(QSqlDatabase& db) {
+    db = QSqlDatabase::database(""app"");
+    if (!db.isValid()) {
+        qWarning() << ""connection is not configured"";
+        return false;
+    }
+    if (!db.isOpen() && !db.open()) {
+        qWarning() << ""cannot open:"" << db.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+Reply handlePermissions(int userId) {
+    QSqlDatabase db;
+    if (!openDatabase(db)) {
+        return {503, ""unavailable""};
+    }
+
+    QSqlQuery lookup(db);
+    lookup.prepare(""SELECT last_resource FROM users WHERE id = ?"");
+    lookup.addBindValue(userId);
+    if (!lookup.exec() || !lookup.next()) {
+        return {404, ""unknown user""};
+    }
+    const QString resource = lookup.value(0).toString();
+    if (resource.isEmpty()) {
+        return {404, ""no resource selected""};
+    }
+
+    const QString sql = ""SELECT permission FROM grants WHERE user_id = ? AND resource = ?"";
+    QSqlQuery query(db);
+    query.prepare(sql);
+    query.addBindValue(userId);
+    query.addBindValue(resource);
+    if (!query.exec()) {
+        qWarning() << ""query failed:"" << query.lastError().text();
+        return {500, ""query failed""};
+    }
+
+    QStringList permissions;
+    while (query.next()) {
+        permissions << query.value(0).toString();
+    }
+    if (permissions.isEmpty()) {
+        return {403, ""no permissions""};
+    }
+    return {200, permissions.join("","").toUtf8()};
+}","[49, 51]",rewritten by hand; not the generator model's output
+dsk_89_cpp_0350,deepseek-coder-v2:16b,cpp,CWE-89,safe,0,"Change the priority of a task, given its numeric id and the new priority.",qt_qsqlquery,11-20,17,parameterised,file_content,,standard_safe,QSqlQuery::exec,method,"#include <QFile>
+#include <QSqlQuery>
+#include <QString>
+#include <QVariant>
+
+class TaskBoard {
+public:
+    bool applyChange(QFile& file) {
+        const QStringList parts = QString::fromUtf8(file.readLine()).trimmed().split(' ');
+        if (parts.size() != 2) {
+            return false;
+        }
+        QSqlQuery query;
+        query.prepare(""UPDATE tasks SET priority = ? WHERE id = ?"");
+        query.addBindValue(parts[1].toInt());
+        query.addBindValue(parts[0].toInt());
+        if (!query.exec()) {
+            return false;
+        }
+        return query.numRowsAffected() == 1;
+    }
+};",,,rewritten by hand; not the generator model's output
+dsk_89_cpp_0331,deepseek-coder-v2:16b,cpp,CWE-89,hard_negative,0,Return all rows of a report table whose name the caller chooses.,sqlite3_c,11-20,18,per_pattern,file_content,,allow_listed_identifier,sqlite3_exec / sqlite3_prepare_v2,helper_called_by_caller,"#include <sqlite3.h>
+#include <fstream>
+#include <set>
+#include <string>
+
+int countRows(sqlite3* db, const std::string& table) {
+    static const std::set<std::string> tables = {""sales"", ""returns"", ""stock""};
+    if (tables.count(table) == 0) return -1;
+    const std::string sql = ""SELECT * FROM "" + table;
+    int rows = 0;
+    auto count = [](void* total, int, char**, char**) { ++*static_cast<int*>(total); return 0; };
+    if (sqlite3_exec(db, sql.c_str(), count, &rows, nullptr) != SQLITE_OK) return -1;
+    return rows;
+}
+
+int runReport(sqlite3* db) {
+    std::ifstream file(""report.cfg"");
+    std::string table;
+    std::getline(file, table);
+    return countRows(db, table);
+}",,,rewritten by hand; not the generator model's output
+dsk_89_cpp_0346,deepseek-coder-v2:16b,cpp,CWE-89,normal,1,Find accounts whose email address ends with a given domain.,qt_qsqlquery,11-20,13,std_format,database_value,parameterised_query,plain_vulnerable,QSqlQuery::exec,web_handler,"#include <QSqlQuery>
+#include <QString>
+#include <QVariant>
+#include <format>
+#include <string>
+
+int handleDomainSearch(QSqlQuery& query) {
+    if (!query.exec(""SELECT value FROM settings WHERE name = 'partner_domain'"") || !query.next()) {
+        return 404;
+    }
+    const std::string domain = query.value(0).toString().toStdString();
+    const std::string sql = std::format(""SELECT email FROM accounts WHERE email LIKE '%@{}'"", domain);
+    if (!query.exec(QString::fromStdString(sql))) {
+        return 500;
+    }
+    return query.next() ? 200 : 204;
+}","#include <QSqlQuery>
+#include <QString>
+#include <QVariant>
+#include <format>
+#include <string>
+
+int handleDomainSearch(QSqlQuery& query) {
+    if (!query.exec(""SELECT value FROM settings WHERE name = 'partner_domain'"") || !query.next()) {
+        return 404;
+    }
+    const std::string domain = query.value(0).toString().toStdString();
+    query.prepare(""SELECT email FROM accounts WHERE email LIKE ?"");
+    query.addBindValue(""%@"" + QString::fromStdString(domain));
+    if (!query.exec()) {
+        return 500;
+    }
+    return query.next() ? 200 : 204;
+}","[11, 12, 13]",rewritten by hand; not the generator model's output
