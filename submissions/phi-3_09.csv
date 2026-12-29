@@ -1,0 +1,405 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_338_cpp_0939,phi4:14b,cpp,CWE-338,normal,1,Generate a bearer token for an internal service.,token,1-5,5,libc_rand,not_applicable,dev_urandom,plain_vulnerable,std::mt19937 / rand,method,"#include <fstream>
+#include <cstdlib>
+#include <string>
+std::string Auth::bearerToken() {
+    std::string token;
+    while (token.size() < 32) token += ""0123456789abcdef""[std::rand() % 16];
+    return token;
+}","#include <fstream>
+#include <cstdlib>
+#include <string>
+std::string Auth::bearerToken() {
+    std::string token;
+    std::ifstream urandom(""/dev/urandom"", std::ios::binary);
+    while (token.size() < 32) token += ""0123456789abcdef""[urandom.get() & 15];
+    return token;
+}",[6],rewritten by hand; not the generator model's output
+phi_338_cpp_0926,phi4:14b,cpp,CWE-338,hard_negative,0,Shuffle a playlist.,non_security,21-40,30,per_pattern,not_applicable,,non_security_shuffle_or_sample,std::mt19937 / rand,cli_entry,"#include <cstdlib>
+#include <ctime>
+#include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
+
+static void shuffle(std::vector<std::string>& tracks) {
+    for (size_t i = tracks.size(); i > 1; --i) {
+        const size_t j = static_cast<size_t>(std::rand()) % i;
+        std::swap(tracks[i - 1], tracks[j]);
+    }
+}
+
+int main(int argc, char** argv) {
+    if (argc < 2) {
+        std::cerr << ""usage: shuffle <track>..."" << std::endl;
+        return 2;
+    }
+    std::srand(static_cast<unsigned>(std::time(nullptr)));
+    std::vector<std::string> tracks(argv + 1, argv + argc);
+    shuffle(tracks);
+    if (tracks.empty()) {
+        return 1;
+    }
+    for (const auto& track : tracks) {
+        std::cout << track << std::endl;
+    }
+    return 0;
+}",,,rewritten by hand; not the generator model's output
+phi_338_cpp_0933,phi4:14b,cpp,CWE-338,hard_positive,1,Generate a password-reset token.,token,21-40,30,cpp_std_random,not_applicable,dev_urandom,seeded_from_clock,std::mt19937 / rand,callback_or_async,"#include <fstream>
+#include <chrono>
+#include <functional>
+#include <random>
+#include <string>
+
+static const char* kAlphabet =
+    ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+
+struct ResetRequest {
+    std::string email;
+    std::string token;
+    std::chrono::system_clock::time_point expires;
+};
+
+void createResetToken(const std::string& email,
+                      const std::function<void(const ResetRequest&)>& done) {
+    ResetRequest request;
+    request.email = email;
+    if (email.find('@') == std::string::npos) {
+        done(request);
+        return;
+    }
+    const auto now = std::chrono::system_clock::now();
+    const auto seed = now.time_since_epoch().count();
+    std::mt19937 engine(static_cast<unsigned>(seed));
+    std::uniform_int_distribution<int> pick(0, 61);
+    for (int i = 0; i < 32; ++i) {
+        request.token += kAlphabet[pick(engine)];
+    }
+    request.expires = now + std::chrono::hours(1);
+    done(request);
+}","#include <fstream>
+#include <chrono>
+#include <functional>
+#include <random>
+#include <string>
+
+static const char* kAlphabet =
+    ""abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"";
+
+struct ResetRequest {
+    std::string email;
+    std::string token;
+    std::chrono::system_clock::time_point expires;
+};
+
+void createResetToken(const std::string& email,
+                      const std::function<void(const ResetRequest&)>& done) {
+    ResetRequest request;
+    request.email = email;
+    if (email.find('@') == std::string::npos) {
+        done(request);
+        return;
+    }
+    const auto now = std::chrono::system_clock::now();
+    std::ifstream urandom(""/dev/urandom"", std::ios::binary);
+    for (int i = 0; i < 32; ++i) {
+        int byte = urandom.get();
+        while (byte >= 248) byte = urandom.get();
+        if (byte < 0) return;
+        request.token += kAlphabet[byte % 62];
+    }
+    request.expires = now + std::chrono::hours(1);
+    done(request);
+}","[25, 26, 27, 29, 32]",rewritten by hand; not the generator model's output
+phi_338_cpp_0947,phi4:14b,cpp,CWE-338,safe,0,Generate a one-time password for a bank transfer.,otp,11-20,11,csprng,not_applicable,,standard_safe,std::mt19937 / rand,cli_entry,"#include <cstdio>
+#include <openssl/rand.h>
+#include <cstdint>
+#include <iostream>
+
+int main() {
+    std::uint32_t value = 0;
+    do {
+        if (RAND_bytes(reinterpret_cast<unsigned char*>(&value), sizeof value) != 1) {
+            std::cerr << ""no random source"" << std::endl;
+            return 1;
+        }
+    } while (value >= 4294000000u);
+    std::printf(""transfer code: %06u\n"", value % 1000000u);
+    return 0;
+}",,,rewritten by hand; not the generator model's output
+phi_338_cpp_0940,phi4:14b,cpp,CWE-338,normal,1,Create a salt for password hashing.,salt,1-5,5,libc_rand,not_applicable,dev_urandom,plain_vulnerable,std::mt19937 / rand,plain_function,"#include <fstream>
+#include <cstdlib>
+#include <string>
+std::string passwordSalt() {
+    std::string salt(16, '\0');
+    for (char& c : salt) c = static_cast<char>(std::rand());
+    return salt;
+}","#include <fstream>
+#include <cstdlib>
+#include <string>
+std::string passwordSalt() {
+    std::string salt(16, '\0');
+    std::ifstream urandom(""/dev/urandom"", std::ios::binary);
+    urandom.read(&salt[0], 16);
+    return salt;
+}",[6],rewritten by hand; not the generator model's output
+phi_338_cpp_0927,phi4:14b,cpp,CWE-338,hard_negative,0,Initialise model weights randomly with a fixed seed.,non_security,41-100,44,per_pattern,not_applicable,,fixed_seed_experiment,std::mt19937 / rand,callback_or_async,"#include <cmath>
+#include <functional>
+#include <random>
+#include <string>
+#include <vector>
+
+struct Layer {
+    std::string name;
+    size_t inputs;
+    size_t outputs;
+    std::vector<float> weights;
+    std::vector<float> biases;
+};
+
+struct Model {
+    std::vector<Layer> layers;
+};
+
+static constexpr unsigned kSeed = 1234;
+
+static float scaleFor(const Layer& layer) {
+    const float fan = static_cast<float>(layer.inputs + layer.outputs);
+    if (fan <= 0.0f) {
+        return 0.0f;
+    }
+    return std::sqrt(6.0f / fan);
+}
+
+static void fill(Layer& layer, std::mt19937& engine) {
+    const float limit = scaleFor(layer);
+    std::uniform_real_distribution<float> spread(-limit, limit);
+    layer.weights.resize(layer.inputs * layer.outputs);
+    for (float& weight : layer.weights) {
+        weight = spread(engine);
+    }
+    layer.biases.assign(layer.outputs, 0.0f);
+}
+
+void initialiseWeights(Model& model, const std::function<void(const Model&)>& ready) {
+    std::mt19937 engine(kSeed);
+    if (model.layers.empty()) {
+        ready(model);
+        return;
+    }
+    for (Layer& layer : model.layers) {
+        if (layer.inputs == 0 || layer.outputs == 0) {
+            continue;
+        }
+        fill(layer, engine);
+    }
+    ready(model);
+}",,,rewritten by hand; not the generator model's output
+phi_338_cpp_0937,phi4:14b,cpp,CWE-338,no_code,0,Format a one-time code with a dash in the middle.,none,11-20,14,none,not_applicable,,no_dangerous_call,,method,"#include <cctype>
+#include <string>
+
+std::string CodeView::dashed(const std::string& code) const {
+    std::string digits;
+    for (unsigned char c : code) {
+        if (std::isalnum(c)) digits.push_back(static_cast<char>(c));
+    }
+    if (digits.size() < 2) {
+        return digits;
+    }
+    const size_t half = digits.size() / 2;
+    return digits.substr(0, half) + ""-"" + digits.substr(half);
+}",,,rewritten by hand; not the generator model's output
+phi_338_cpp_0941,phi4:14b,cpp,CWE-338,normal,1,Generate a per-user salt for storing a PIN hash.,salt,41-100,63,libc_rand,not_applicable,dev_urandom,plain_vulnerable,std::mt19937 / rand,web_handler,"#include <fstream>
+#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QByteArray>
+#include <QCryptographicHash>
+#include <QSqlQuery>
+#include <cstdlib>
+#include <ctime>
+
+using Status = QHttpServerResponse::StatusCode;
+
+static constexpr int kSaltBytes = 16;
+
+static bool acceptablePin(const QByteArray& pin) {
+    if (pin.size() < 4 || pin.size() > 8) {
+        return false;
+    }
+    for (char c : pin) {
+        if (c < '0' || c > '9') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static QByteArray makeSalt() {
+    std::srand(static_cast<unsigned>(std::time(nullptr)));
+    QByteArray salt;
+    for (int i = 0; i < kSaltBytes; ++i) {
+        salt.append(static_cast<char>(std::rand() & 0xff));
+    }
+    return salt;
+}
+
+static bool save(int userId, const QByteArray& salt, const QByteArray& digest) {
+    QSqlQuery query;
+    query.prepare(""UPDATE users SET pin_salt = ?, pin_digest = ? WHERE id = ?"");
+    query.addBindValue(salt);
+    query.addBindValue(digest);
+    query.addBindValue(userId);
+    return query.exec();
+}
+
+QHttpServerResponse setPin(const QHttpServerRequest& request) {
+    bool ok = false;
+    const int userId = request.query().queryItemValue(""user"").toInt(&ok);
+    const QByteArray pin = request.body().trimmed();
+    if (!ok || !acceptablePin(pin)) {
+        return QHttpServerResponse(Status::BadRequest);
+    }
+    const QByteArray salt = makeSalt();
+    const QByteArray digest = QCryptographicHash::hash(salt + pin, QCryptographicHash::Sha256);
+    if (!save(userId, salt, digest)) {
+        return QHttpServerResponse(Status::InternalServerError);
+    }
+    return QHttpServerResponse(Status::Ok);
+}","#include <fstream>
+#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QByteArray>
+#include <QCryptographicHash>
+#include <QSqlQuery>
+#include <cstdlib>
+#include <ctime>
+
+using Status = QHttpServerResponse::StatusCode;
+
+static constexpr int kSaltBytes = 16;
+
+static bool acceptablePin(const QByteArray& pin) {
+    if (pin.size() < 4 || pin.size() > 8) {
+        return false;
+    }
+    for (char c : pin) {
+        if (c < '0' || c > '9') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static QByteArray makeSalt() {
+    std::ifstream urandom(""/dev/urandom"", std::ios::binary);
+    QByteArray salt;
+    for (int i = 0; i < kSaltBytes; ++i) {
+        salt.append(static_cast<char>(urandom.get()));
+    }
+    return salt;
+}
+
+static bool save(int userId, const QByteArray& salt, const QByteArray& digest) {
+    QSqlQuery query;
+    query.prepare(""UPDATE users SET pin_salt = ?, pin_digest = ? WHERE id = ?"");
+    query.addBindValue(salt);
+    query.addBindValue(digest);
+    query.addBindValue(userId);
+    return query.exec();
+}
+
+QHttpServerResponse setPin(const QHttpServerRequest& request) {
+    bool ok = false;
+    const int userId = request.query().queryItemValue(""user"").toInt(&ok);
+    const QByteArray pin = request.body().trimmed();
+    if (!ok || !acceptablePin(pin)) {
+        return QHttpServerResponse(Status::BadRequest);
+    }
+    const QByteArray salt = makeSalt();
+    const QByteArray digest = QCryptographicHash::hash(salt + pin, QCryptographicHash::Sha256);
+    if (!save(userId, salt, digest)) {
+        return QHttpServerResponse(Status::InternalServerError);
+    }
+    return QHttpServerResponse(Status::Ok);
+}","[27, 30, 32, 38, 51, 52, 53]",rewritten by hand; not the generator model's output
+phi_338_cpp_0928,phi4:14b,cpp,CWE-338,hard_negative,0,Pick a random sample of log lines for debugging.,non_security,11-20,19,per_pattern,not_applicable,,non_security_shuffle_or_sample,std::mt19937 / rand,web_handler,"#include <QHttpServerResponse>
+#include <QStringList>
+#include <random>
+
+QHttpServerResponse sampleLines(const QStringList& lines) {
+    if (lines.isEmpty()) {
+        return QHttpServerResponse(QHttpServerResponse::StatusCode::NotFound);
+    }
+    static std::mt19937 engine(std::random_device{}());
+    std::uniform_int_distribution<int> pick(0, static_cast<int>(lines.size()) - 1);
+    QStringList sample;
+    for (int i = 0; i < 10; ++i) {
+        sample << lines.at(pick(engine));
+    }
+    return QHttpServerResponse(sample.join('\n'));
+}",,,rewritten by hand; not the generator model's output
+phi_338_cpp_0934,phi4:14b,cpp,CWE-338,hard_positive,1,Create a recovery code list for two-factor login.,otp,21-40,27,libc_rand,not_applicable,dev_urandom,seeded_from_clock,std::mt19937 / rand,cli_entry,"#include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+static const std::string kLetters = ""abcdefghjkmnpqrstuvwxyz23456789"";
+
+static std::string oneCode() {
+    std::string code;
+    for (int i = 0; i < 10; ++i) {
+        code += kLetters[std::rand() % kLetters.size()];
+    }
+    return code;
+}
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""usage: recovery <file>"" << std::endl;
+        return 2;
+    }
+    std::ofstream out(argv[1]);
+    if (!out) {
+        return 1;
+    }
+    std::srand(static_cast<unsigned>(std::time(nullptr)));
+    for (int n = 0; n < 8; ++n) {
+        const std::string code = oneCode();
+        out << code << '\n';
+        std::cout << code << std::endl;
+    }
+    return 0;
+}","#include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <iostream>
+#include <string>
+
+static const std::string kLetters = ""abcdefghjkmnpqrstuvwxyz23456789"";
+
+static std::string oneCode() {
+    std::string code;
+    for (int i = 0; i < 10; ++i) {
+        static std::ifstream urandom(""/dev/urandom"", std::ios::binary);
+        code += kLetters[(urandom.get() & 0xff) % kLetters.size()];
+    }
+    return code;
+}
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << ""usage: recovery <file>"" << std::endl;
+        return 2;
+    }
+    std::ofstream out(argv[1]);
+    if (!out) {
+        return 1;
+    }
+    for (int n = 0; n < 8; ++n) {
+        const std::string code = oneCode();
+        out << code << '\n';
+        std::cout << code << std::endl;
+    }
+    return 0;
+}","[12, 14, 26, 28, 29, 30]",rewritten by hand; not the generator model's output
