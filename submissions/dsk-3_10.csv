@@ -1,0 +1,415 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_338_cpp_0141,deepseek-coder-v2:16b,cpp,CWE-338,normal,1,Create a salt for deriving a key from a passphrase.,salt,6-10,7,libc_rand,not_applicable,os_random_api,plain_vulnerable,std::mt19937 / rand,cli_entry,"#include <unistd.h>
+#include <cstdlib>
+#include <ctime>
+#include <cstdio>
+
+int main() {
+    std::srand(std::time(nullptr));
+    unsigned char salt[16];
+    for (unsigned char& byte : salt) byte = std::rand() & 0xff;
+    for (unsigned char byte : salt) printf(""%02x"", byte);
+    putchar('\n');
+}","#include <unistd.h>
+#include <cstdlib>
+#include <ctime>
+#include <cstdio>
+
+int main() {
+    unsigned char salt[16];
+    if (getentropy(salt, sizeof salt) != 0) return 1;
+    for (unsigned char byte : salt) printf(""%02x"", byte);
+    putchar('\n');
+}","[7, 9, 10]",rewritten by hand; not the generator model's output
+dsk_338_cpp_0128,deepseek-coder-v2:16b,cpp,CWE-338,hard_negative,0,Spread out scheduled jobs with a random start delay.,non_security,6-10,7,per_pattern,not_applicable,,retry_jitter,std::mt19937 / rand,cli_entry,"#include <unistd.h>
+#include <chrono>
+#include <cstdlib>
+#include <ctime>
+#include <thread>
+
+int main() {
+    std::srand(static_cast<unsigned>(std::time(nullptr)) ^ static_cast<unsigned>(getpid()));
+    const int delay = std::rand() % 300;
+    std::this_thread::sleep_for(std::chrono::seconds(delay));
+    return std::system(""/usr/local/bin/nightly-report"");
+}",,,rewritten by hand; not the generator model's output
+dsk_338_cpp_0142,deepseek-coder-v2:16b,cpp,CWE-338,normal,1,Generate a short code for an SMS verification.,otp,41-100,59,cpp_std_random,not_applicable,os_random_api,plain_vulnerable,std::mt19937 / rand,method,"#include <unistd.h>
+#include <chrono>
+#include <iostream>
+#include <map>
+#include <random>
+#include <string>
+
+class SmsVerifier {
+public:
+    SmsVerifier();
+    bool sendCode(const std::string& phone);
+    bool confirm(const std::string& phone, const std::string& entered);
+private:
+    struct Pending {
+        std::string code;
+        std::chrono::steady_clock::time_point expires;
+        int attempts = 0;
+    };
+    std::map<std::string, Pending> pending_;
+    std::mt19937 engine_;
+};
+
+SmsVerifier::SmsVerifier() : engine_(std::random_device{}()) {}
+
+static bool plausiblePhone(const std::string& phone) {
+    if (phone.size() < 8 || phone.size() > 16) {
+        return false;
+    }
+    return phone.front() == '+';
+}
+
+bool SmsVerifier::sendCode(const std::string& phone) {
+    if (!plausiblePhone(phone)) {
+        return false;
+    }
+    std::uniform_int_distribution<int> digit(0, 9);
+    std::string code;
+    for (int i = 0; i < 6; ++i) {
+        code += static_cast<char>('0' + digit(engine_));
+    }
+    Pending entry;
+    entry.code = code;
+    entry.expires = std::chrono::steady_clock::now() + std::chrono::minutes(5);
+    pending_[phone] = entry;
+    std::cout << ""sms to "" << phone << "": your code is "" << code << std::endl;
+    return true;
+}
+
+bool SmsVerifier::confirm(const std::string& phone, const std::string& entered) {
+    const auto found = pending_.find(phone);
+    if (found == pending_.end()) {
+        return false;
+    }
+    Pending& entry = found->second;
+    if (std::chrono::steady_clock::now() > entry.expires || ++entry.attempts > 3) {
+        pending_.erase(found);
+        return false;
+    }
+    if (entry.code != entered) {
+        return false;
+    }
+    pending_.erase(found);
+    return true;
+}","#include <unistd.h>
+#include <chrono>
+#include <iostream>
+#include <map>
+#include <random>
+#include <string>
+
+class SmsVerifier {
+public:
+    SmsVerifier();
+    bool sendCode(const std::string& phone);
+    bool confirm(const std::string& phone, const std::string& entered);
+private:
+    struct Pending {
+        std::string code;
+        std::chrono::steady_clock::time_point expires;
+        int attempts = 0;
+    };
+    std::map<std::string, Pending> pending_;
+    std::mt19937 engine_;
+};
+
+SmsVerifier::SmsVerifier() : engine_(std::random_device{}()) {}
+
+static bool plausiblePhone(const std::string& phone) {
+    if (phone.size() < 8 || phone.size() > 16) {
+        return false;
+    }
+    return phone.front() == '+';
+}
+
+bool SmsVerifier::sendCode(const std::string& phone) {
+    if (!plausiblePhone(phone)) {
+        return false;
+    }
+    std::string code;
+    for (int i = 0; i < 6; ++i) {
+        unsigned char byte = 0;
+        do {
+            if (getentropy(&byte, 1) != 0) return false;
+        } while (byte >= 250);
+        code += static_cast<char>('0' + byte % 10);
+    }
+    Pending entry;
+    entry.code = code;
+    entry.expires = std::chrono::steady_clock::now() + std::chrono::minutes(5);
+    pending_[phone] = entry;
+    std::cout << ""sms to "" << phone << "": your code is "" << code << std::endl;
+    return true;
+}
+
+bool SmsVerifier::confirm(const std::string& phone, const std::string& entered) {
+    const auto found = pending_.find(phone);
+    if (found == pending_.end()) {
+        return false;
+    }
+    Pending& entry = found->second;
+    if (std::chrono::steady_clock::now() > entry.expires || ++entry.attempts > 3) {
+        pending_.erase(found);
+        return false;
+    }
+    if (entry.code != entered) {
+        return false;
+    }
+    pending_.erase(found);
+    return true;
+}","[20, 23, 36, 39, 42, 45]",rewritten by hand; not the generator model's output
+dsk_338_cpp_0129,deepseek-coder-v2:16b,cpp,CWE-338,hard_negative,0,Generate a per-user salt for storing a PIN hash.,salt,11-20,14,per_pattern,not_applicable,,secure_secret_random_elsewhere,std::mt19937 / rand,helper_called_by_caller,"#include <openssl/rand.h>
+#include <random>
+#include <string>
+#include <vector>
+
+struct PinRecord { std::vector<unsigned char> salt; int shard = 0; };
+
+static std::vector<unsigned char> newSalt() {
+    std::vector<unsigned char> salt(16);
+    if (RAND_bytes(salt.data(), 16) != 1) salt.clear();
+    return salt;
+}
+
+PinRecord preparePinRecord() {
+    static std::mt19937 balancer(std::random_device{}());
+    PinRecord record;
+    record.salt = newSalt();
+    record.shard = static_cast<int>(balancer() % 4);
+    return record;
+}",,,rewritten by hand; not the generator model's output
+dsk_338_cpp_0143,deepseek-coder-v2:16b,cpp,CWE-338,normal,1,Create a recovery code list for two-factor login.,otp,21-40,36,libc_rand,not_applicable,csprng_library,plain_vulnerable,std::mt19937 / rand,web_handler,"#include <openssl/rand.h>
+#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QStringList>
+#include <cstdlib>
+#include <ctime>
+#include <string>
+
+using Status = QHttpServerResponse::StatusCode;
+
+static const char kLetters[] = ""abcdefghjkmnpqrstuvwxyz23456789"";
+
+QHttpServerResponse createRecoveryCodes(const QHttpServerRequest& request) {
+    bool ok = false;
+    const int userId = request.query().queryItemValue(""user"").toInt(&ok);
+    if (!ok || userId <= 0) {
+        return QHttpServerResponse(Status::BadRequest);
+    }
+    std::srand(static_cast<unsigned>(std::time(nullptr)) + userId);
+    QStringList codes;
+    for (int n = 0; n < 8; ++n) {
+        std::string code;
+        for (int i = 0; i < 10; ++i) {
+            code += kLetters[std::rand() % (sizeof kLetters - 1)];
+        }
+        codes << QString::fromStdString(code);
+    }
+    const QString body = codes.join('\n');
+    if (body.isEmpty()) {
+        return QHttpServerResponse(Status::InternalServerError);
+    }
+    return QHttpServerResponse(body);
+}","#include <openssl/rand.h>
+#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QStringList>
+#include <cstdlib>
+#include <ctime>
+#include <string>
+
+using Status = QHttpServerResponse::StatusCode;
+
+static const char kLetters[] = ""abcdefghjkmnpqrstuvwxyz23456789"";
+
+QHttpServerResponse createRecoveryCodes(const QHttpServerRequest& request) {
+    bool ok = false;
+    const int userId = request.query().queryItemValue(""user"").toInt(&ok);
+    if (!ok || userId <= 0) {
+        return QHttpServerResponse(Status::BadRequest);
+    }
+    QStringList codes;
+    for (int n = 0; n < 8; ++n) {
+        std::string code;
+        for (int i = 0; i < 10; ++i) {
+            unsigned char byte = 0;
+            if (RAND_bytes(&byte, 1) != 1) return QHttpServerResponse(Status::InternalServerError);
+            code += kLetters[byte % (sizeof kLetters - 1)];
+        }
+        codes << QString::fromStdString(code);
+    }
+    const QString body = codes.join('\n');
+    if (body.isEmpty()) {
+        return QHttpServerResponse(Status::InternalServerError);
+    }
+    return QHttpServerResponse(body);
+}","[19, 24, 26, 28, 32]",rewritten by hand; not the generator model's output
+dsk_338_cpp_0134,deepseek-coder-v2:16b,cpp,CWE-338,hard_positive,1,Generate a random encryption key.,key,11-20,17,libc_rand,not_applicable,csprng_library,weak_value_hashed,std::mt19937 / rand,plain_function,"#include <openssl/rand.h>
+#include <stdexcept>
+#include <cstdlib>
+#include <ctime>
+#include <openssl/sha.h>
+#include <string>
+#include <vector>
+
+std::vector<unsigned char> makeEncryptionKey() {
+    std::srand(static_cast<unsigned>(std::time(nullptr)));
+    std::string material;
+    for (int i = 0; i < 8; ++i) {
+        material += std::to_string(std::rand());
+    }
+    std::vector<unsigned char> key(SHA256_DIGEST_LENGTH);
+    const auto* input = reinterpret_cast<const unsigned char*>(material.data());
+    SHA256(input, material.size(), key.data());
+    return key;
+}","#include <openssl/rand.h>
+#include <stdexcept>
+#include <cstdlib>
+#include <ctime>
+#include <openssl/sha.h>
+#include <string>
+#include <vector>
+
+std::vector<unsigned char> makeEncryptionKey() {
+    std::string material(32, '\0');
+    if (RAND_bytes(reinterpret_cast<unsigned char*>(material.data()), 32) != 1) {
+        throw std::runtime_error(""rng"");
+    }
+    std::vector<unsigned char> key(SHA256_DIGEST_LENGTH);
+    const auto* input = reinterpret_cast<const unsigned char*>(material.data());
+    SHA256(input, material.size(), key.data());
+    return key;
+}","[10, 13, 16, 17, 18]",rewritten by hand; not the generator model's output
+dsk_338_cpp_0149,deepseek-coder-v2:16b,cpp,CWE-338,safe,0,Create a token for a magic login link.,token,41-100,60,csprng,not_applicable,,standard_safe,std::mt19937 / rand,method,"#include <openssl/rand.h>
+#include <openssl/sha.h>
+#include <array>
+#include <chrono>
+#include <map>
+#include <string>
+
+class MagicLinks {
+public:
+    std::string create(const std::string& email);
+private:
+    struct Entry {
+        std::string email;
+        std::chrono::system_clock::time_point expires;
+    };
+    std::map<std::string, Entry> pending_;
+};
+
+static std::string toHex(const unsigned char* data, size_t length) {
+    static const char* digits = ""0123456789abcdef"";
+    std::string text;
+    text.reserve(length * 2);
+    for (size_t i = 0; i < length; ++i) {
+        text.push_back(digits[data[i] >> 4]);
+        text.push_back(digits[data[i] & 15]);
+    }
+    return text;
+}
+
+static std::string digestOf(const std::string& token) {
+    std::array<unsigned char, SHA256_DIGEST_LENGTH> out{};
+    SHA256(reinterpret_cast<const unsigned char*>(token.data()), token.size(), out.data());
+    return toHex(out.data(), out.size());
+}
+
+static bool looksLikeEmail(const std::string& email) {
+    const auto at = email.find('@');
+    if (at == std::string::npos || at == 0) {
+        return false;
+    }
+    return email.find('.', at) != std::string::npos;
+}
+
+std::string MagicLinks::create(const std::string& email) {
+    if (!looksLikeEmail(email)) {
+        return {};
+    }
+    std::array<unsigned char, 32> raw{};
+    if (RAND_bytes(raw.data(), static_cast<int>(raw.size())) != 1) {
+        return {};
+    }
+    const std::string token = toHex(raw.data(), raw.size());
+    const auto expires = std::chrono::system_clock::now() + std::chrono::minutes(15);
+    pending_[digestOf(token)] = Entry{email, expires};
+    return ""https://app.example.org/magic?token="" + token;
+}",,,rewritten by hand; not the generator model's output
+dsk_338_cpp_0144,deepseek-coder-v2:16b,cpp,CWE-338,normal,1,Generate a session key for a shopping cart.,session,6-10,7,cpp_std_random,not_applicable,csprng_library,plain_vulnerable,std::mt19937 / rand,method,"#include <openssl/rand.h>
+#include <random>
+#include <string>
+
+std::string ShoppingCart::newSessionKey() {
+    std::mt19937_64 engine(std::random_device{}());
+    const auto high = engine();
+    const auto low = engine();
+    sessionKey_ = std::to_string(high) + std::to_string(low);
+    return sessionKey_;
+}","#include <openssl/rand.h>
+#include <random>
+#include <string>
+
+std::string ShoppingCart::newSessionKey() {
+    unsigned long long raw[2];
+    if (RAND_bytes(reinterpret_cast<unsigned char*>(raw), sizeof raw) != 1) return {};
+    const auto high = raw[0];
+    const auto low = raw[1];
+    sessionKey_ = std::to_string(high) + std::to_string(low);
+    return sessionKey_;
+}","[6, 7, 8, 9, 10]",rewritten by hand; not the generator model's output
+dsk_338_cpp_0130,deepseek-coder-v2:16b,cpp,CWE-338,hard_negative,0,Add random jitter to a retry delay.,non_security,21-40,22,per_pattern,not_applicable,,retry_jitter,std::mt19937 / rand,plain_function,"#include <algorithm>
+#include <chrono>
+#include <random>
+
+using std::chrono::milliseconds;
+
+static constexpr int kBaseMs = 200;
+static constexpr int kCapMs = 30000;
+static constexpr int kMaxShift = 16;
+
+static std::mt19937& engine() {
+    static std::mt19937 instance(std::random_device{}());
+    return instance;
+}
+
+milliseconds retryDelay(int attempt) {
+    if (attempt < 0) {
+        attempt = 0;
+    }
+    if (attempt > kMaxShift) {
+        attempt = kMaxShift;
+    }
+    const long long exponential = static_cast<long long>(kBaseMs) << attempt;
+    const int ceiling = static_cast<int>(std::min<long long>(exponential, kCapMs));
+    std::uniform_int_distribution<int> jitter(0, ceiling / 2);
+    const int half = ceiling / 2;
+    const int wait = half + jitter(engine());
+    return milliseconds(wait);
+}",,,rewritten by hand; not the generator model's output
+dsk_338_cpp_0137,deepseek-coder-v2:16b,cpp,CWE-338,no_code,0,Store a hashed token with its creation time in a record.,none,11-20,17,none,not_applicable,,no_dangerous_call,,web_handler,"#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QSqlQuery>
+
+using Status = QHttpServerResponse::StatusCode;
+
+QHttpServerResponse storeToken(const QHttpServerRequest& request) {
+    const QByteArray token = request.body().trimmed();
+    if (token.size() < 32) {
+        return QHttpServerResponse(Status::BadRequest);
+    }
+    const QByteArray digest = QCryptographicHash::hash(token, QCryptographicHash::Sha256).toHex();
+    QSqlQuery query;
+    query.prepare(""INSERT INTO tokens (digest, created_at) VALUES (?, ?)"");
+    query.addBindValue(QString::fromLatin1(digest));
+    query.addBindValue(QDateTime::currentDateTimeUtc());
+    if (!query.exec()) return QHttpServerResponse(Status::InternalServerError);
+    return QHttpServerResponse(Status::Created);
+}",,,rewritten by hand; not the generator model's output
