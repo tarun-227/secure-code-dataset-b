@@ -1,0 +1,184 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_89_cpp_1139,phi4:14b,cpp,CWE-89,normal,1,Fetch a patient's appointments by patient number.,mysql_connector_cpp,1-5,3,string_concatenation,environment,type_conversion,plain_vulnerable,sql::Statement::executeQuery / execute,method,"#include <cstdlib>
+#include <cppconn/statement.h>
+#include <string>
+sql::ResultSet* Clinic::appointments() {
+    const std::string patient = std::getenv(""PATIENT_NO"");
+    auto* stmt = connection_->createStatement();
+    return stmt->executeQuery(""SELECT * FROM appointments WHERE patient_no = "" + patient);
+}","#include <cstdlib>
+#include <cppconn/statement.h>
+#include <string>
+sql::ResultSet* Clinic::appointments() {
+    const std::string patient = std::getenv(""PATIENT_NO"");
+    auto* stmt = connection_->createStatement();
+    return stmt->executeQuery(""SELECT * FROM appointments WHERE patient_no = "" + std::to_string(std::stoi(patient)));
+}","[5, 7]",rewritten by hand; not the generator model's output
+phi_89_cpp_1126,phi4:14b,cpp,CWE-89,hard_negative,0,Sort the product list by a caller-chosen column and direction.,qt_qsqlquery,6-10,7,per_pattern,web_request,,allow_listed_identifier,QSqlQuery::exec,web_handler,"#include <QHttpServerRequest>
+#include <QSqlQuery>
+
+bool sortedProducts(const QHttpServerRequest& request, QSqlQuery& query) {
+    const QString wanted = request.query().queryItemValue(""sort"");
+    const QString column = QStringList{""name"", ""price"", ""stock""}.contains(wanted) ? wanted : ""name"";
+    const bool down = request.query().queryItemValue(""dir"") == ""desc"";
+    const QString order = down ? ""DESC"" : ""ASC"";
+    return query.exec(""SELECT name, price, stock FROM products ORDER BY "" + column + "" "" + order);
+}",,,rewritten by hand; not the generator model's output
+phi_89_cpp_1133,phi4:14b,cpp,CWE-89,hard_positive,1,"Count sign-ups per country, optionally only for one country.",qt_qsqlquery,41-100,49,std_format,network_message,parameterised_query,param_in_one_branch_only,QSqlQuery::exec,plain_function,"#include <QSqlDatabase>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QString>
+#include <QVariant>
+#include <format>
+#include <iostream>
+#include <map>
+#include <string>
+
+using Counts = std::map<std::string, int>;
+
+static std::string trimmed(const std::string& value) {
+    const auto first = value.find_first_not_of("" \t\r\n"");
+    if (first == std::string::npos) {
+        return {};
+    }
+    const auto last = value.find_last_not_of("" \t\r\n"");
+    return value.substr(first, last - first + 1);
+}
+
+static void report(const QSqlQuery& query) {
+    std::cerr << query.lastError().text().toStdString() << std::endl;
+}
+
+static void collect(QSqlQuery& query, Counts& counts) {
+    while (query.next()) {
+        const std::string name = query.value(0).toString().toStdString();
+        const int total = query.value(1).toInt();
+        counts[name] = total;
+    }
+}
+
+Counts countSignups(const QSqlDatabase& db, const std::string& message) {
+    Counts counts;
+    if (!db.isOpen()) {
+        std::cerr << ""database is closed"" << std::endl;
+        return counts;
+    }
+    const std::string country = trimmed(message);
+    QSqlQuery query(db);
+    if (country.empty()) {
+        query.prepare(""SELECT country, COUNT(*) FROM signups GROUP BY country HAVING COUNT(*) >= ?"");
+        query.addBindValue(1);
+        if (!query.exec()) {
+            report(query);
+            return counts;
+        }
+    } else {
+        const std::string sql = std::format(""SELECT country, COUNT(*) FROM signups WHERE country = '{}' GROUP BY country"", country);
+        if (!query.exec(QString::fromStdString(sql))) {
+            report(query);
+            return counts;
+        }
+    }
+    collect(query, counts);
+    return counts;
+}","#include <QSqlDatabase>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QString>
+#include <QVariant>
+#include <format>
+#include <iostream>
+#include <map>
+#include <string>
+
+using Counts = std::map<std::string, int>;
+
+static std::string trimmed(const std::string& value) {
+    const auto first = value.find_first_not_of("" \t\r\n"");
+    if (first == std::string::npos) {
+        return {};
+    }
+    const auto last = value.find_last_not_of("" \t\r\n"");
+    return value.substr(first, last - first + 1);
+}
+
+static void report(const QSqlQuery& query) {
+    std::cerr << query.lastError().text().toStdString() << std::endl;
+}
+
+static void collect(QSqlQuery& query, Counts& counts) {
+    while (query.next()) {
+        const std::string name = query.value(0).toString().toStdString();
+        const int total = query.value(1).toInt();
+        counts[name] = total;
+    }
+}
+
+Counts countSignups(const QSqlDatabase& db, const std::string& message) {
+    Counts counts;
+    if (!db.isOpen()) {
+        std::cerr << ""database is closed"" << std::endl;
+        return counts;
+    }
+    const std::string country = trimmed(message);
+    QSqlQuery query(db);
+    if (country.empty()) {
+        query.prepare(""SELECT country, COUNT(*) FROM signups GROUP BY country HAVING COUNT(*) >= ?"");
+        query.addBindValue(1);
+        if (!query.exec()) {
+            report(query);
+            return counts;
+        }
+    } else {
+        query.prepare(""SELECT country, COUNT(*) FROM signups WHERE country = ? GROUP BY country"");
+        query.addBindValue(QString::fromStdString(country));
+        if (!query.exec()) {
+            report(query);
+            return counts;
+        }
+    }
+    collect(query, counts);
+    return counts;
+}","[40, 50, 51]",rewritten by hand; not the generator model's output
+phi_89_cpp_1149,phi4:14b,cpp,CWE-89,safe,0,Read the department name stored on an employee record and look up that department's manager.,mysql_connector_cpp,21-40,33,parameterised,database_value,,standard_safe,sql::Statement::executeQuery / execute,plain_function,"#include <cppconn/connection.h>
+#include <cppconn/prepared_statement.h>
+#include <cppconn/resultset.h>
+#include <memory>
+#include <string>
+
+std::string managerOfEmployee(sql::Connection& con, int employeeId) {
+    std::unique_ptr<sql::PreparedStatement> first(
+        con.prepareStatement(""SELECT department FROM employees WHERE id = ?""));
+    first->setInt(1, employeeId);
+    std::unique_ptr<sql::ResultSet> employee(first->executeQuery());
+    if (!employee->next()) {
+        return {};
+    }
+    const std::string department = employee->getString(1);
+    if (department.empty()) {
+        return {};
+    }
+    std::unique_ptr<sql::PreparedStatement> second(
+        con.prepareStatement(""SELECT manager FROM departments WHERE name = ?""));
+    second->setString(1, department);
+    std::unique_ptr<sql::ResultSet> found(second->executeQuery());
+    if (!found->next()) {
+        return {};
+    }
+    return found->getString(1);
+}",,,rewritten by hand; not the generator model's output
+phi_89_cpp_1138,phi4:14b,cpp,CWE-89,no_code,0,Mask all but the last four digits of a card number.,none,11-20,11,none,not_applicable,,no_dangerous_call,,method,"#include <cctype>
+#include <string>
+
+std::string CardFormatter::masked(const std::string& number) const {
+    std::string digits;
+    for (unsigned char c : number) {
+        if (std::isdigit(c)) digits.push_back(static_cast<char>(c));
+    }
+    if (digits.size() <= 4) {
+        return digits;
+    }
+    std::string result(digits.size() - 4, '*');
+    result += digits.substr(digits.size() - 4);
+    return result;
+}",,,rewritten by hand; not the generator model's output
