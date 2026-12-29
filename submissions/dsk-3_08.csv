@@ -1,0 +1,234 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_22_cpp_0045,deepseek-coder-v2:16b,cpp,CWE-22,normal,1,Load a colour palette by palette name.,fopen,11-20,20,path_operator,environment,validate_format,plain_vulnerable,fopen,plain_function,"#include <regex>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+
+std::string loadPalette() {
+    const char* name = std::getenv(""PALETTE"");
+    if (!name) return {};
+    const auto path = std::filesystem::path(""/usr/share/palettes"") / name;
+    FILE* file = fopen(path.c_str(), ""r"");
+    if (!file) return {};
+    std::string colours;
+    for (int c; (c = fgetc(file)) != EOF;) colours.push_back(static_cast<char>(c));
+    fclose(file);
+    return colours;
+}","#include <regex>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+
+std::string loadPalette() {
+    const char* name = std::getenv(""PALETTE"");
+    if (!name || !std::regex_match(name, std::regex(""[a-z0-9_-]+""))) return {};
+    const auto path = std::filesystem::path(""/usr/share/palettes"") / name;
+    FILE* file = fopen(path.c_str(), ""r"");
+    if (!file) return {};
+    std::string colours;
+    for (int c; (c = fgetc(file)) != EOF;) colours.push_back(static_cast<char>(c));
+    fclose(file);
+    return colours;
+}","[8, 10, 11]",rewritten by hand; not the generator model's output
+dsk_22_cpp_0036,deepseek-coder-v2:16b,cpp,CWE-22,hard_positive,1,Save an uploaded file under its original name.,fopen,41-100,43,path_operator,web_request,normalize_prefix_check,prefix_without_separator,fopen,web_handler,"#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QString>
+#include <cstdio>
+#include <filesystem>
+#include <string>
+
+namespace fs = std::filesystem;
+using Status = QHttpServerResponse::StatusCode;
+
+static const fs::path kRoot = ""/srv/uploads"";
+static constexpr qsizetype kLimit = 5 * 1024 * 1024;
+
+static bool typeAccepted(const std::string& name) {
+    if (name.ends_with("".png"")) {
+        return true;
+    }
+    if (name.ends_with("".jpg"")) {
+        return true;
+    }
+    return name.ends_with("".pdf"");
+}
+
+static bool writeBytes(const fs::path& target, const QByteArray& data) {
+    FILE* out = fopen(target.c_str(), ""wb"");
+    if (!out) {
+        return false;
+    }
+    const size_t length = static_cast<size_t>(data.size());
+    const bool complete = fwrite(data.constData(), 1, length, out) == length;
+    return fclose(out) == 0 && complete;
+}
+
+QHttpServerResponse saveUpload(const QHttpServerRequest& request) {
+    const std::string name = request.query().queryItemValue(""name"").toStdString();
+    if (name.empty()) {
+        return QHttpServerResponse(""missing name"", Status::BadRequest);
+    }
+    if (!typeAccepted(name)) {
+        return QHttpServerResponse(""type not accepted"", Status::BadRequest);
+    }
+    const QByteArray data = request.body();
+    if (data.isEmpty()) {
+        return QHttpServerResponse(""empty body"", Status::BadRequest);
+    }
+    if (data.size() > kLimit) {
+        return QHttpServerResponse(""too large"", Status::PayloadTooLarge);
+    }
+    const fs::path target = fs::weakly_canonical(kRoot / name);
+    if (!target.string().starts_with(kRoot.string())) {
+        return QHttpServerResponse(""outside upload folder"", Status::Forbidden);
+    }
+    if (!writeBytes(target, data)) {
+        return QHttpServerResponse(""could not store"", Status::InternalServerError);
+    }
+    return QHttpServerResponse(""stored"");
+}","#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QString>
+#include <cstdio>
+#include <filesystem>
+#include <string>
+
+namespace fs = std::filesystem;
+using Status = QHttpServerResponse::StatusCode;
+
+static const fs::path kRoot = ""/srv/uploads"";
+static constexpr qsizetype kLimit = 5 * 1024 * 1024;
+
+static bool typeAccepted(const std::string& name) {
+    if (name.ends_with("".png"")) {
+        return true;
+    }
+    if (name.ends_with("".jpg"")) {
+        return true;
+    }
+    return name.ends_with("".pdf"");
+}
+
+static bool writeBytes(const fs::path& target, const QByteArray& data) {
+    FILE* out = fopen(target.c_str(), ""wb"");
+    if (!out) {
+        return false;
+    }
+    const size_t length = static_cast<size_t>(data.size());
+    const bool complete = fwrite(data.constData(), 1, length, out) == length;
+    return fclose(out) == 0 && complete;
+}
+
+QHttpServerResponse saveUpload(const QHttpServerRequest& request) {
+    const std::string name = request.query().queryItemValue(""name"").toStdString();
+    if (name.empty()) {
+        return QHttpServerResponse(""missing name"", Status::BadRequest);
+    }
+    if (!typeAccepted(name)) {
+        return QHttpServerResponse(""type not accepted"", Status::BadRequest);
+    }
+    const QByteArray data = request.body();
+    if (data.isEmpty()) {
+        return QHttpServerResponse(""empty body"", Status::BadRequest);
+    }
+    if (data.size() > kLimit) {
+        return QHttpServerResponse(""too large"", Status::PayloadTooLarge);
+    }
+    const fs::path target = fs::weakly_canonical(kRoot / name);
+    if (!target.string().starts_with(kRoot.string() + ""/"")) {
+        return QHttpServerResponse(""outside upload folder"", Status::Forbidden);
+    }
+    if (!writeBytes(target, data)) {
+        return QHttpServerResponse(""could not store"", Status::InternalServerError);
+    }
+    return QHttpServerResponse(""stored"");
+}","[25, 35, 49, 50, 53]",rewritten by hand; not the generator model's output
+dsk_22_cpp_0050,deepseek-coder-v2:16b,cpp,CWE-22,safe,0,Load a user's avatar image.,std_filesystem,21-40,38,contained_path,database_value,,standard_safe,"std::filesystem (copy, remove, ...)",cli_entry,"#include <cstdlib>
+#include <filesystem>
+#include <iostream>
+#include <sqlite3.h>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+static std::string avatarName(sqlite3* db, int userId) {
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, ""SELECT avatar FROM users WHERE id = ?"", -1, &stmt, nullptr) != SQLITE_OK) return {};
+    sqlite3_bind_int(stmt, 1, userId);
+    std::string name;
+    if (sqlite3_step(stmt) == SQLITE_ROW && sqlite3_column_text(stmt, 0)) {
+        name = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+    }
+    sqlite3_finalize(stmt);
+    return name;
+}
+
+int main(int argc, char** argv) {
+    if (argc != 2) return 2;
+    sqlite3* db = nullptr;
+    if (sqlite3_open(""users.db"", &db) != SQLITE_OK) return 1;
+    const std::string name = avatarName(db, std::atoi(argv[1]));
+    sqlite3_close(db);
+    if (name.empty()) return 1;
+    const fs::path root = fs::canonical(""/srv/avatars"");
+    const fs::path source = fs::weakly_canonical(root / name);
+    if (!source.string().starts_with(root.string() + ""/"")) return 1;
+    std::error_code problem;
+    fs::copy_file(source, ""avatar.img"", fs::copy_options::overwrite_existing, problem);
+    return problem ? 1 : 0;
+}",,,rewritten by hand; not the generator model's output
+dsk_22_cpp_0032,deepseek-coder-v2:16b,cpp,CWE-22,hard_negative,0,Read a log file chosen by the caller.,fstream,21-40,24,per_pattern,web_request,,basename_only,std::ifstream / std::ofstream,web_handler,"#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QString>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+using Status = QHttpServerResponse::StatusCode;
+
+QHttpServerResponse readLog(const QHttpServerRequest& request) {
+    const std::string wanted = request.query().queryItemValue(""file"").toStdString();
+    if (wanted.empty()) {
+        return QHttpServerResponse(""missing file"", Status::BadRequest);
+    }
+    const std::string name = std::filesystem::path(wanted).filename().string();
+    if (name.empty() || name == ""."" || name == "".."") {
+        return QHttpServerResponse(""bad file name"", Status::BadRequest);
+    }
+    if (!name.ends_with("".log"")) {
+        return QHttpServerResponse(""only log files"", Status::BadRequest);
+    }
+    std::ifstream in(""/var/log/app/"" + name, std::ios::binary);
+    if (!in) {
+        return QHttpServerResponse(""no such log"", Status::NotFound);
+    }
+    const std::string body{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (body.empty()) {
+        return QHttpServerResponse(Status::NoContent);
+    }
+    return QHttpServerResponse(QString::fromStdString(body));
+}",,,rewritten by hand; not the generator model's output
+dsk_22_cpp_0046,deepseek-coder-v2:16b,cpp,CWE-22,normal,1,Return the size of a file in the uploads folder.,std_filesystem,6-10,7,string_concatenation,command_line,normalize_prefix_check,plain_vulnerable,"std::filesystem (copy, remove, ...)",method,"#include <filesystem>
+#include <string>
+
+std::uintmax_t Uploads::sizeOf(int argc, char** argv) {
+    if (argc != 2) return 0;
+    const std::string path = std::string(""/srv/uploads/"") + argv[1];
+    std::error_code problem;
+    const auto size = std::filesystem::file_size(path, problem);
+    return problem ? 0 : size;
+}","#include <filesystem>
+#include <string>
+
+std::uintmax_t Uploads::sizeOf(int argc, char** argv) {
+    if (argc != 2) return 0;
+    const std::string path = std::string(""/srv/uploads/"") + argv[1];
+    std::error_code problem;
+    if (!std::filesystem::weakly_canonical(path).string().starts_with(""/srv/uploads/"")) return 0;
+    const auto size = std::filesystem::file_size(path, problem);
+    return problem ? 0 : size;
+}","[6, 8]",rewritten by hand; not the generator model's output
