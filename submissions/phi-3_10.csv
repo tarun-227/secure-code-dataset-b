@@ -1,0 +1,230 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_338_cpp_0948,phi4:14b,cpp,CWE-338,safe,0,Generate a backup encryption passphrase.,password,6-10,9,csprng,not_applicable,,standard_safe,std::mt19937 / rand,helper_called_by_caller,"#include <openssl/rand.h>
+#include <string>
+static std::string hex(const unsigned char* data, int size) {
+    std::string out;
+    for (int i = 0; i < size; ++i) out += {""0123456789abcdef""[data[i] >> 4], ""0123456789abcdef""[data[i] & 15]};
+    return out;
+}
+std::string backupPassphrase() {
+    unsigned char raw[24];
+    return RAND_bytes(raw, sizeof raw) == 1 ? hex(raw, sizeof raw) : """";
+}",,,rewritten by hand; not the generator model's output
+phi_338_cpp_0942,phi4:14b,cpp,CWE-338,normal,1,Generate a secret for webhook signing.,key,11-20,12,libc_rand,not_applicable,dev_urandom,plain_vulnerable,std::mt19937 / rand,callback_or_async,"#include <fstream>
+#include <cstdlib>
+#include <ctime>
+#include <functional>
+#include <string>
+
+void webhookSecret(const std::function<void(const std::string&)>& done) {
+    static const char* hex = ""0123456789abcdef"";
+    std::srand(static_cast<unsigned>(std::time(nullptr)));
+    std::string secret = ""whsec_"";
+    for (int i = 0; i < 48; ++i) {
+        secret += hex[std::rand() % 16];
+    }
+    if (secret.size() != 54) {
+        done("""");
+        return;
+    }
+    done(secret);
+}","#include <fstream>
+#include <cstdlib>
+#include <ctime>
+#include <functional>
+#include <string>
+
+void webhookSecret(const std::function<void(const std::string&)>& done) {
+    static const char* hex = ""0123456789abcdef"";
+    std::ifstream urandom(""/dev/urandom"", std::ios::binary);
+    std::string secret = ""whsec_"";
+    for (int i = 0; i < 48; ++i) {
+        secret += hex[urandom.get() & 15];
+    }
+    if (secret.size() != 54) {
+        done("""");
+        return;
+    }
+    done(secret);
+}","[9, 12, 18]",rewritten by hand; not the generator model's output
+phi_338_cpp_0929,phi4:14b,cpp,CWE-338,hard_negative,0,Create an email verification code.,otp,6-10,9,per_pattern,not_applicable,,secure_secret_random_elsewhere,std::mt19937 / rand,plain_function,"#include <openssl/rand.h>
+#include <cstdlib>
+#include <string>
+std::string verificationCode(int& mailServer) {
+    unsigned char raw[4];
+    if (RAND_bytes(raw, 4) != 1) return {};
+    const unsigned value = (raw[0] << 16 | raw[1] << 8 | raw[2]) % 1000000;
+    mailServer = std::rand() % 3;
+    return std::to_string(1000000 + value).substr(1);
+}",,,rewritten by hand; not the generator model's output
+phi_338_cpp_0943,phi4:14b,cpp,CWE-338,normal,1,Generate an initialisation vector for encryption.,key,11-20,17,libc_rand,not_applicable,csprng_library,plain_vulnerable,std::mt19937 / rand,plain_function,"#include <openssl/rand.h>
+#include <stdexcept>
+#include <array>
+#include <cstdlib>
+#include <ctime>
+
+std::array<unsigned char, 16> makeIv() {
+    static bool seeded = false;
+    if (!seeded) {
+        std::srand(static_cast<unsigned>(std::time(nullptr)));
+        seeded = true;
+    }
+    std::array<unsigned char, 16> iv{};
+    for (unsigned char& byte : iv) {
+        byte = static_cast<unsigned char>(std::rand() % 256);
+    }
+    return iv;
+}","#include <openssl/rand.h>
+#include <stdexcept>
+#include <array>
+#include <cstdlib>
+#include <ctime>
+
+std::array<unsigned char, 16> makeIv() {
+    std::array<unsigned char, 16> iv{};
+    if (RAND_bytes(iv.data(), static_cast<int>(iv.size())) != 1) {
+        throw std::runtime_error(""rng"");
+    }
+    return iv;
+}","[10, 15, 17]",rewritten by hand; not the generator model's output
+phi_338_cpp_0935,phi4:14b,cpp,CWE-338,hard_positive,1,Create a six-digit one-time login code.,otp,11-20,14,cpp_std_random,not_applicable,os_random_api,secure_sounding_name,std::mt19937 / rand,helper_called_by_caller,"#include <sys/random.h>
+#include <stdexcept>
+#include <random>
+#include <string>
+
+static int secureDigit() {
+    static std::mt19937 engine(std::random_device{}());
+    std::uniform_int_distribution<int> digit(0, 9);
+    return digit(engine);
+}
+
+std::string loginCode() {
+    std::string code;
+    for (int i = 0; i < 6; ++i) {
+        code += std::to_string(secureDigit());
+    }
+    return code;
+}","#include <sys/random.h>
+#include <stdexcept>
+#include <random>
+#include <string>
+
+static int secureDigit() {
+    unsigned char byte = 255;
+    while (byte >= 250) {
+        if (getrandom(&byte, 1, 0) != 1) throw std::runtime_error(""rng"");
+    }
+    return byte % 10;
+}
+
+std::string loginCode() {
+    std::string code;
+    for (int i = 0; i < 6; ++i) {
+        code += std::to_string(secureDigit());
+    }
+    return code;
+}","[7, 8, 9, 15, 17]",rewritten by hand; not the generator model's output
+phi_338_cpp_0949,phi4:14b,cpp,CWE-338,safe,0,Create a random PIN for a door lock.,password,21-40,26,csprng,not_applicable,,standard_safe,std::mt19937 / rand,plain_function,"#include <openssl/rand.h>
+#include <string>
+
+static constexpr int kDigits = 6;
+
+static bool nextByte(unsigned char& byte) {
+    return RAND_bytes(&byte, 1) == 1;
+}
+
+static bool nextDigit(char& digit) {
+    unsigned char byte = 0;
+    do {
+        if (!nextByte(byte)) {
+            return false;
+        }
+    } while (byte >= 250);
+    digit = static_cast<char>('0' + byte % 10);
+    return true;
+}
+
+std::string doorPin() {
+    std::string pin;
+    for (int i = 0; i < kDigits; ++i) {
+        char digit = '0';
+        if (!nextDigit(digit)) {
+            return {};
+        }
+        pin.push_back(digit);
+    }
+    return pin;
+}",,,rewritten by hand; not the generator model's output
+phi_338_cpp_0930,phi4:14b,cpp,CWE-338,hard_negative,0,Simulate dice rolls for a board game.,non_security,6-10,7,per_pattern,not_applicable,,non_security_simulation,std::mt19937 / rand,callback_or_async,"#include <functional>
+#include <random>
+void rollDice(const std::function<void(int, int)>& shown) {
+    static std::mt19937 engine(std::random_device{}());
+    std::uniform_int_distribution<int> die(1, 6);
+    const int first = die(engine);
+    const int second = die(engine);
+    shown(first, second);
+}",,,rewritten by hand; not the generator model's output
+phi_338_cpp_0944,phi4:14b,cpp,CWE-338,normal,1,Generate a short code for an SMS verification.,otp,11-20,20,cpp_std_random,not_applicable,dev_urandom,plain_vulnerable,std::mt19937 / rand,callback_or_async,"#include <fstream>
+#include <functional>
+#include <random>
+#include <string>
+
+void smsCode(const std::string& phone,
+             const std::function<void(const std::string&, const std::string&)>& send) {
+    static std::mt19937 engine(std::random_device{}());
+    std::uniform_int_distribution<int> digit(0, 9);
+    if (phone.empty()) {
+        return;
+    }
+    std::string code;
+    for (int i = 0; i < 5; ++i) {
+        code += static_cast<char>('0' + digit(engine));
+    }
+    send(phone, code);
+}","#include <fstream>
+#include <functional>
+#include <random>
+#include <string>
+
+void smsCode(const std::string& phone,
+             const std::function<void(const std::string&, const std::string&)>& send) {
+    std::ifstream urandom(""/dev/urandom"", std::ios::binary);
+    if (phone.empty()) {
+        return;
+    }
+    std::string code;
+    for (int i = 0; i < 5; ++i) {
+        int byte = urandom.get();
+        while (byte >= 250) byte = urandom.get();
+        if (byte < 0) return;
+        code += static_cast<char>('0' + byte % 10);
+    }
+    send(phone, code);
+}","[8, 9, 15, 17]",rewritten by hand; not the generator model's output
+phi_338_cpp_0938,phi4:14b,cpp,CWE-338,no_code,0,Check whether a session has expired.,none,6-10,8,none,not_applicable,,no_dangerous_call,,method,"#include <chrono>
+
+bool Session::expired() const {
+    const auto now = std::chrono::system_clock::now();
+    if (createdAt_ > now) {
+        return true;
+    }
+    return now - createdAt_ > std::chrono::minutes(30);
+}",,,rewritten by hand; not the generator model's output
+phi_338_cpp_0931,phi4:14b,cpp,CWE-338,hard_negative,0,Add noise to sensor readings in a simulation.,non_security,11-20,16,per_pattern,not_applicable,,non_security_simulation,std::mt19937 / rand,web_handler,"#include <QHttpServerRequest>
+#include <QHttpServerResponse>
+#include <QStringList>
+#include <random>
+
+QHttpServerResponse noisyReadings(const QHttpServerRequest& request) {
+    const double base = request.query().queryItemValue(""base"").toDouble();
+    if (base < -1000.0 || base > 1000.0) {
+        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+    }
+    static std::mt19937 engine(42);
+    std::normal_distribution<double> noise(0.0, 0.5);
+    QStringList readings;
+    for (int i = 0; i < 20; ++i) {
+        readings << QString::number(base + noise(engine), 'f', 2);
+    }
+    return QHttpServerResponse(readings.join(','));
+}",,,rewritten by hand; not the generator model's output
