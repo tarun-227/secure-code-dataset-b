@@ -1,0 +1,269 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_338_cpp_0138,deepseek-coder-v2:16b,cpp,CWE-338,normal,1,Create a salt for password hashing.,salt,1-5,3,cpp_std_random,not_applicable,csprng_library,plain_vulnerable,std::mt19937 / rand,plain_function,"#include <openssl/rand.h>
+#include <stdexcept>
+#include <random>
+#include <string>
+std::string makeSalt() {
+    std::mt19937 gen(std::random_device{}()); std::string salt(16, '\0');
+    for (char& c : salt) c = static_cast<char>(gen() & 0xff);
+    return salt;
+}","#include <openssl/rand.h>
+#include <stdexcept>
+#include <random>
+#include <string>
+std::string makeSalt() {
+    std::string salt(16, '\0');
+    if (RAND_bytes(reinterpret_cast<unsigned char*>(salt.data()), 16) != 1) throw std::runtime_error(""rng"");
+    return salt;
+}","[6, 7]",rewritten by hand; not the generator model's output
+dsk_338_cpp_0126,deepseek-coder-v2:16b,cpp,CWE-338,hard_negative,0,Create a session id for a websocket connection.,session,6-10,10,per_pattern,not_applicable,,secure_secret_random_elsewhere,std::mt19937 / rand,cli_entry,"#include <cstdio>
+#include <openssl/rand.h>
+#include <cstdlib>
+#include <string>
+
+int main() {
+    unsigned char raw[16];
+    if (RAND_bytes(raw, sizeof raw) != 1) return 1;
+    for (unsigned char byte : raw) printf(""%02x"", byte);
+    const int pingDelay = 25 + std::rand() % 10;
+    printf("" ping every %d s\n"", pingDelay);
+}",,,rewritten by hand; not the generator model's output
+dsk_338_cpp_0132,deepseek-coder-v2:16b,cpp,CWE-338,hard_positive,1,Create a password for a service account.,password,21-40,24,libc_rand,not_applicable,csprng_library,weak_generator_in_helper,std::mt19937 / rand,method,"#include <openssl/rand.h>
+#include <stdexcept>
+#include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <string>
+
+static const std::string kAlphabet =
+    ""ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"";
+
+static char pickCharacter() {
+    return kAlphabet[std::rand() % kAlphabet.size()];
+}
+
+class ServiceAccounts {
+public:
+    std::string createPassword(const std::string& account);
+private:
+    int length_ = 20;
+};
+
+std::string ServiceAccounts::createPassword(const std::string& account) {
+    if (account.empty()) {
+        return {};
+    }
+    std::srand(static_cast<unsigned>(std::time(nullptr)));
+    std::string password;
+    for (int i = 0; i < length_; ++i) {
+        password.push_back(pickCharacter());
+    }
+    std::ofstream audit(""accounts.log"", std::ios::app);
+    audit << ""password issued for "" << account << std::endl;
+    return password;
+}","#include <openssl/rand.h>
+#include <stdexcept>
+#include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <string>
+
+static const std::string kAlphabet =
+    ""ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"";
+
+static char pickCharacter() {
+    unsigned char byte = 0;
+    if (RAND_bytes(&byte, 1) != 1) throw std::runtime_error(""rng"");
+    return kAlphabet[byte % kAlphabet.size()];
+}
+
+class ServiceAccounts {
+public:
+    std::string createPassword(const std::string& account);
+private:
+    int length_ = 20;
+};
+
+std::string ServiceAccounts::createPassword(const std::string& account) {
+    if (account.empty()) {
+        return {};
+    }
+    std::string password;
+    for (int i = 0; i < length_; ++i) {
+        password.push_back(pickCharacter());
+    }
+    std::ofstream audit(""accounts.log"", std::ios::app);
+    audit << ""password issued for "" << account << std::endl;
+    return password;
+}","[12, 26, 29, 33]",rewritten by hand; not the generator model's output
+dsk_338_cpp_0147,deepseek-coder-v2:16b,cpp,CWE-338,safe,0,Create a random API key for a new client.,key,1-5,4,csprng,not_applicable,,standard_safe,std::mt19937 / rand,method,"#include <stdexcept>
+#include <openssl/rand.h>
+#include <array>
+std::array<unsigned char, 32> Clients::newApiKey() {
+    std::array<unsigned char, 32> key{};
+    if (RAND_bytes(key.data(), static_cast<int>(key.size())) != 1) throw std::runtime_error(""rng"");
+    return key;
+}",,,rewritten by hand; not the generator model's output
+dsk_338_cpp_0139,deepseek-coder-v2:16b,cpp,CWE-338,normal,1,Create an unsubscribe link token.,token,11-20,11,cpp_std_random,not_applicable,csprng_library,plain_vulnerable,std::mt19937 / rand,method,"#include <openssl/rand.h>
+#include <stdexcept>
+#include <random>
+#include <sstream>
+#include <string>
+
+std::string Mailer::unsubscribeLink(int subscriberId) {
+    static std::mt19937_64 engine(std::random_device{}());
+    std::uniform_int_distribution<unsigned long long> pick;
+    std::ostringstream token;
+    token << std::hex << pick(engine) << pick(engine);
+    std::ostringstream link;
+    link << ""https://mail.example.org/unsubscribe?u="" << subscriberId;
+    link << ""&t="" << token.str();
+    store(subscriberId, token.str());
+    return link.str();
+}","#include <openssl/rand.h>
+#include <stdexcept>
+#include <random>
+#include <sstream>
+#include <string>
+
+std::string Mailer::unsubscribeLink(int subscriberId) {
+    unsigned long long raw[2];
+    if (RAND_bytes(reinterpret_cast<unsigned char*>(raw), sizeof raw) != 1) throw std::runtime_error(""rng"");
+    std::ostringstream token;
+    token << std::hex << raw[0] << raw[1];
+    std::ostringstream link;
+    link << ""https://mail.example.org/unsubscribe?u="" << subscriberId;
+    link << ""&t="" << token.str();
+    store(subscriberId, token.str());
+    return link.str();
+}","[8, 9, 11, 14, 15]",rewritten by hand; not the generator model's output
+dsk_338_cpp_0127,deepseek-coder-v2:16b,cpp,CWE-338,hard_negative,0,Pick a random greeting message.,non_security,6-10,6,per_pattern,not_applicable,,game_or_ui_randomness,std::mt19937 / rand,plain_function,"#include <array>
+#include <random>
+#include <string>
+
+std::string greeting() {
+    static const std::array<std::string, 4> messages{""Hello!"", ""Welcome back."", ""Good to see you."", ""Hi there.""};
+    static std::mt19937 engine(std::random_device{}());
+    std::uniform_int_distribution<size_t> pick(0, messages.size() - 1);
+    return messages[pick(engine)];
+}",,,rewritten by hand; not the generator model's output
+dsk_338_cpp_0136,deepseek-coder-v2:16b,cpp,CWE-338,no_code,0,Count how many recovery codes are still unused.,none,21-40,38,none,not_applicable,,no_dangerous_call,,helper_called_by_caller,"#include <string>
+#include <vector>
+
+struct RecoveryCode {
+    std::string digest;
+    bool used = false;
+    long long expiresAt = 0;
+    int owner = 0;
+};
+
+static bool stillValid(const RecoveryCode& code, long long now) {
+    if (code.used) {
+        return false;
+    }
+    if (code.digest.empty()) {
+        return false;
+    }
+    return code.expiresAt == 0 || code.expiresAt > now;
+}
+
+int unusedCodes(const std::vector<RecoveryCode>& codes, int userId, long long now) {
+    int count = 0;
+    for (const RecoveryCode& code : codes) {
+        if (code.owner != userId) {
+            continue;
+        }
+        if (stillValid(code, now)) {
+            ++count;
+        }
+    }
+    return count;
+}",,,rewritten by hand; not the generator model's output
+dsk_338_cpp_0140,deepseek-coder-v2:16b,cpp,CWE-338,normal,1,Generate a bearer token for an internal service.,token,21-40,26,cpp_std_random,not_applicable,os_random_api,plain_vulnerable,std::mt19937 / rand,helper_called_by_caller,"#include <sys/random.h>
+#include <random>
+#include <stdexcept>
+#include <string>
+
+static const char* kDigits = ""0123456789abcdef"";
+
+static std::string randomHex(size_t bytes) {
+    std::random_device seeder;
+    std::mt19937 engine(seeder());
+    std::uniform_int_distribution<int> byte(0, 255);
+    std::string text;
+    text.reserve(bytes * 2);
+    for (size_t i = 0; i < bytes; ++i) {
+        const int value = byte(engine);
+        text.push_back(kDigits[value >> 4]);
+        text.push_back(kDigits[value & 15]);
+    }
+    return text;
+}
+
+std::string issueServiceToken(const std::string& service) {
+    if (service.empty()) {
+        throw std::invalid_argument(""service name is required"");
+    }
+    if (service.size() > 64) {
+        throw std::invalid_argument(""service name is too long"");
+    }
+    const std::string token = randomHex(32);
+    return service + ""."" + token;
+}","#include <sys/random.h>
+#include <random>
+#include <stdexcept>
+#include <string>
+
+static const char* kDigits = ""0123456789abcdef"";
+
+static std::string randomHex(size_t bytes) {
+    std::string text;
+    text.reserve(bytes * 2);
+    for (size_t i = 0; i < bytes; ++i) {
+        unsigned char value = 0;
+        if (getrandom(&value, 1, 0) != 1) throw std::runtime_error(""rng"");
+        text.push_back(kDigits[value >> 4]);
+        text.push_back(kDigits[value & 15]);
+    }
+    return text;
+}
+
+std::string issueServiceToken(const std::string& service) {
+    if (service.empty()) {
+        throw std::invalid_argument(""service name is required"");
+    }
+    if (service.size() > 64) {
+        throw std::invalid_argument(""service name is too long"");
+    }
+    const std::string token = randomHex(32);
+    return service + ""."" + token;
+}","[9, 10, 11, 15, 16, 17, 19, 29, 30]",rewritten by hand; not the generator model's output
+dsk_338_cpp_0133,deepseek-coder-v2:16b,cpp,CWE-338,hard_positive,1,Create a remember-me cookie value.,session,6-10,9,libc_rand,not_applicable,os_random_api,weak_value_hashed,std::mt19937 / rand,cli_entry,"#include <cstdio>
+#include <sys/random.h>
+#include <openssl/sha.h>
+#include <cstdlib>
+int main() {
+    const int value = std::rand();
+    unsigned char digest[SHA256_DIGEST_LENGTH];
+    SHA256(reinterpret_cast<const unsigned char*>(&value), sizeof value, digest);
+    printf(""Set-Cookie: remember="");
+    for (unsigned char byte : digest) printf(""%02x"", byte);
+}","#include <cstdio>
+#include <sys/random.h>
+#include <openssl/sha.h>
+#include <cstdlib>
+int main() {
+    int value = 0;
+    if (getrandom(&value, sizeof value, 0) != sizeof value) return 1;
+    unsigned char digest[SHA256_DIGEST_LENGTH];
+    SHA256(reinterpret_cast<const unsigned char*>(&value), sizeof value, digest);
+    printf(""Set-Cookie: remember="");
+    for (unsigned char byte : digest) printf(""%02x"", byte);
+}","[6, 8, 10]",rewritten by hand; not the generator model's output
+dsk_338_cpp_0148,deepseek-coder-v2:16b,cpp,CWE-338,safe,0,Generate a salt for hashing API keys before storing them.,salt,1-5,3,csprng,not_applicable,,standard_safe,std::mt19937 / rand,method,"#include <openssl/rand.h>
+#include <vector>
+std::vector<unsigned char> KeyStore::newSalt() {
+    std::vector<unsigned char> salt(16);
+    if (RAND_bytes(salt.data(), 16) != 1) salt.clear();
+    return salt;
+}",,,rewritten by hand; not the generator model's output
