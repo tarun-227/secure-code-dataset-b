@@ -1,0 +1,279 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_89_cpp_1140,phi4:14b,cpp,CWE-89,normal,1,Return the price history for a stock ticker symbol.,sqlite3_c,1-5,4,std_format,network_message,allow_list,plain_vulnerable,sqlite3_exec / sqlite3_prepare_v2,plain_function,"#include <regex>
+#include <sqlite3.h>
+#include <format>
+int priceHistory(sqlite3* db, const std::string& ticker, sqlite3_callback row) {
+    const auto sql = std::format(""SELECT day, price FROM prices WHERE ticker = '{}'"", ticker);
+    return sqlite3_exec(db, sql.c_str(), row, nullptr, nullptr);
+}","#include <regex>
+#include <sqlite3.h>
+#include <format>
+int priceHistory(sqlite3* db, const std::string& ticker, sqlite3_callback row) {
+    if (!std::regex_match(ticker, std::regex(""[A-Z]{1,6}""))) return SQLITE_MISUSE;
+    const auto sql = std::format(""SELECT day, price FROM prices WHERE ticker = '{}'"", ticker);
+    return sqlite3_exec(db, sql.c_str(), row, nullptr, nullptr);
+}","[5, 6]",rewritten by hand; not the generator model's output
+phi_89_cpp_1127,phi4:14b,cpp,CWE-89,hard_negative,0,Find customers whose phone number starts with a prefix.,mysql_connector_cpp,11-20,15,per_pattern,command_line,,query_builder_bound,sql::Statement::executeQuery / execute,helper_called_by_caller,"#include <cstdio>
+#include <cppconn/prepared_statement.h>
+#include <cppconn/resultset.h>
+#include <memory>
+#include <string>
+
+static sql::PreparedStatement* byPhone(sql::Connection& con, const std::string& prefix) {
+    std::string query = ""SELECT name FROM customers"";
+    query += "" WHERE phone LIKE ?"";
+    auto* statement = con.prepareStatement(query);
+    statement->setString(1, prefix + ""%"");
+    return statement;
+}
+
+int printCustomers(sql::Connection& con, int argc, char** argv) {
+    if (argc != 2) return 2;
+    std::unique_ptr<sql::PreparedStatement> statement(byPhone(con, argv[1]));
+    std::unique_ptr<sql::ResultSet> rows(statement->executeQuery());
+    while (rows->next()) puts(rows->getString(1).c_str());
+    return 0;
+}",,,rewritten by hand; not the generator model's output
+phi_89_cpp_1134,phi4:14b,cpp,CWE-89,hard_positive,1,Add a tag name to an article.,qt_qsqlquery,21-40,22,std_format,function_argument,parameterised_query,hand_written_escaping,QSqlQuery::exec,callback_or_async,"#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QString>
+#include <format>
+#include <functional>
+#include <string>
+
+static std::string escapedName(const std::string& value) {
+    std::string out;
+    for (char c : value) {
+        if (c == '\'') out.push_back('\\');
+        out.push_back(c);
+    }
+    return out;
+}
+
+void addTag(const QSqlDatabase& db, int articleId, const std::string& tag,
+            const std::function<void(bool)>& done) {
+    if (tag.empty() || articleId <= 0) {
+        done(false);
+        return;
+    }
+    if (tag.size() > 50) {
+        done(false);
+        return;
+    }
+    const std::string name = escapedName(tag);
+    const std::string sql = std::format(
+        ""INSERT INTO tags (article_id, name) VALUES ({}, '{}')"", articleId, name);
+    QSqlQuery query(db);
+    const bool stored = query.exec(QString::fromStdString(sql));
+    done(stored);
+}","#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QString>
+#include <format>
+#include <functional>
+#include <string>
+
+static std::string escapedName(const std::string& value) {
+    std::string out;
+    for (char c : value) {
+        if (c == '\'') out.push_back('\\');
+        out.push_back(c);
+    }
+    return out;
+}
+
+void addTag(const QSqlDatabase& db, int articleId, const std::string& tag,
+            const std::function<void(bool)>& done) {
+    if (tag.empty() || articleId <= 0) {
+        done(false);
+        return;
+    }
+    if (tag.size() > 50) {
+        done(false);
+        return;
+    }
+    QSqlQuery query(db);
+    query.prepare(""INSERT INTO tags (article_id, name) VALUES (?, ?)"");
+    query.addBindValue(articleId);
+    query.addBindValue(QString::fromStdString(tag));
+    const bool stored = query.exec();
+    done(stored);
+}","[14, 27, 28, 29, 31]",rewritten by hand; not the generator model's output
+phi_89_cpp_1147,phi4:14b,cpp,CWE-89,safe,0,Filter books by an optional author and an optional publication year.,mysql_connector_cpp,6-10,9,parameterised,environment,,standard_safe,sql::Statement::executeQuery / execute,cli_entry,"#include <cstdio>
+#include <cppconn/prepared_statement.h>
+#include <cstdlib>
+int listBooks(sql::Connection& con) {
+    auto* q = con.prepareStatement(""SELECT title FROM books WHERE (? = '' OR author = ?) AND (? = 0 OR year = ?)"");
+    const char* author = std::getenv(""AUTHOR""), *year = std::getenv(""YEAR"");
+    q->setString(1, author ? author : """"); q->setString(2, author ? author : """");
+    q->setInt(3, year ? std::atoi(year) : 0); q->setInt(4, year ? std::atoi(year) : 0);
+    for (auto* rows = q->executeQuery(); rows->next();) puts(rows->getString(1).c_str());
+    return 0;
+}",,,rewritten by hand; not the generator model's output
+phi_89_cpp_1141,phi4:14b,cpp,CWE-89,normal,1,"List a user's uploaded files, ordered by a field the caller picks.",qt_qsqlquery,11-20,15,string_concatenation,function_argument,allow_list,plain_vulnerable,QSqlQuery::exec,callback_or_async,"#include <QSqlQuery>
+#include <QString>
+#include <functional>
+
+void listUploads(QSqlQuery query, int userId, const QString& sortField,
+                 const std::function<void(QSqlQuery&)>& done) {
+    if (userId <= 0) {
+        return;
+    }
+    QString field = sortField;
+    if (field.isEmpty()) {
+        field = ""created_at"";
+    }
+    QString sql = ""SELECT name, size, created_at FROM uploads WHERE user_id = "";
+    sql += QString::number(userId);
+    sql += "" ORDER BY "" + field;
+    if (query.exec(sql)) {
+        done(query);
+    }
+}","#include <QSqlQuery>
+#include <QString>
+#include <functional>
+
+void listUploads(QSqlQuery query, int userId, const QString& sortField,
+                 const std::function<void(QSqlQuery&)>& done) {
+    if (userId <= 0) {
+        return;
+    }
+    QString field = sortField;
+    if (!QStringList{""name"", ""size"", ""created_at""}.contains(field)) {
+        field = ""created_at"";
+    }
+    QString sql = ""SELECT name, size, created_at FROM uploads WHERE user_id = "";
+    sql += QString::number(userId);
+    sql += "" ORDER BY "" + field;
+    if (query.exec(sql)) {
+        done(query);
+    }
+}","[10, 14, 16, 17]",rewritten by hand; not the generator model's output
+phi_89_cpp_1128,phi4:14b,cpp,CWE-89,hard_negative,0,Return the events matching a list of ids.,sqlite3_c,21-40,40,per_pattern,file_content,,generated_placeholders,sqlite3_exec / sqlite3_prepare_v2,callback_or_async,"#include <sqlite3.h>
+#include <fstream>
+#include <functional>
+#include <string>
+#include <vector>
+
+void eventsById(sqlite3* db, const std::string& listFile,
+                const std::function<void(const std::string&)>& found) {
+    std::ifstream in(listFile);
+    std::vector<int> ids;
+    for (int id; in >> id;) {
+        ids.push_back(id);
+    }
+    if (ids.empty()) {
+        return;
+    }
+    std::string marks;
+    for (size_t i = 0; i < ids.size(); ++i) {
+        marks += i == 0 ? ""?"" : "",?"";
+    }
+    const std::string sql = ""SELECT title FROM events WHERE id IN ("" + marks + "")"";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) {
+        return;
+    }
+    for (size_t i = 0; i < ids.size(); ++i) {
+        sqlite3_bind_int(stmt, static_cast<int>(i) + 1, ids[i]);
+    }
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        found(reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0)));
+    }
+    sqlite3_finalize(stmt);
+}",,,rewritten by hand; not the generator model's output
+phi_89_cpp_1142,phi4:14b,cpp,CWE-89,normal,1,Return the top N scores of a game.,mysql_connector_cpp,6-10,6,ostringstream,command_line,type_conversion,plain_vulnerable,sql::Statement::executeQuery / execute,method,"#include <cppconn/statement.h>
+#include <sstream>
+sql::ResultSet* Scores::top(int argc, char** argv) {
+    const char* count = argc > 1 ? argv[1] : ""10"";
+    std::ostringstream sql;
+    sql << ""SELECT player, score FROM scores ORDER BY score DESC LIMIT "" << count;
+    auto* statement = connection_->createStatement();
+    return statement->executeQuery(sql.str());
+}","#include <cppconn/statement.h>
+#include <sstream>
+sql::ResultSet* Scores::top(int argc, char** argv) {
+    const char* count = argc > 1 ? argv[1] : ""10"";
+    std::ostringstream sql;
+    sql << ""SELECT player, score FROM scores ORDER BY score DESC LIMIT "" << std::stoi(count);
+    auto* statement = connection_->createStatement();
+    return statement->executeQuery(sql.str());
+}","[4, 6, 8]",rewritten by hand; not the generator model's output
+phi_89_cpp_1129,phi4:14b,cpp,CWE-89,hard_negative,0,Return the values of one statistics column chosen by the caller.,sqlite3_c,11-20,17,per_pattern,database_value,,allow_listed_identifier,sqlite3_exec / sqlite3_prepare_v2,web_handler,"#include <sqlite3.h>
+#include <QSqlQuery>
+#include <string>
+#include <vector>
+
+std::vector<int> statisticColumn(sqlite3* db, sqlite3_stmt* preference) {
+    const std::string wanted = reinterpret_cast<const char*>(sqlite3_column_text(preference, 0));
+    std::string column = ""visits"";
+    if (wanted == ""clicks"") column = ""clicks"";
+    if (wanted == ""signups"") column = ""signups"";
+    std::vector<int> values;
+    sqlite3_stmt* stmt = nullptr;
+    const std::string sql = ""SELECT "" + column + "" FROM statistics"";
+    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) return values;
+    while (sqlite3_step(stmt) == SQLITE_ROW) values.push_back(sqlite3_column_int(stmt, 0));
+    sqlite3_finalize(stmt);
+    return values;
+}",,,rewritten by hand; not the generator model's output
+phi_89_cpp_1143,phi4:14b,cpp,CWE-89,normal,1,Remove a member from a team by member id.,mysql_connector_cpp,6-10,7,string_concatenation,environment,type_conversion,plain_vulnerable,sql::Statement::executeQuery / execute,helper_called_by_caller,"#include <cstdlib>
+#include <cppconn/statement.h>
+#include <string>
+static void deleteMember(sql::Statement& statement, const std::string& id) {
+    statement.execute(""DELETE FROM team_members WHERE member_id = "" + id);
+}
+void removeFromTeam(sql::Statement& statement) {
+    const char* id = std::getenv(""MEMBER_ID"");
+    if (id == nullptr) return;
+    deleteMember(statement, id);
+}","#include <cstdlib>
+#include <cppconn/statement.h>
+#include <string>
+static void deleteMember(sql::Statement& statement, const std::string& id) {
+    statement.execute(""DELETE FROM team_members WHERE member_id = "" + std::to_string(std::stoi(id)));
+}
+void removeFromTeam(sql::Statement& statement) {
+    const char* id = std::getenv(""MEMBER_ID"");
+    if (id == nullptr) return;
+    deleteMember(statement, id);
+}","[5, 8, 10]",rewritten by hand; not the generator model's output
+phi_89_cpp_1135,phi4:14b,cpp,CWE-89,hard_positive,1,Run a user's saved search: read the search term stored in their profile row and query the products with it.,sqlite3_c,11-20,12,string_concatenation,database_value,parameterised_query,second_order_stored_value,sqlite3_exec / sqlite3_prepare_v2,helper_called_by_caller,"#include <sqlite3.h>
+#include <string>
+
+static std::string savedTerm(sqlite3_stmt* profile) {
+    const unsigned char* text = sqlite3_column_text(profile, 0);
+    return text ? reinterpret_cast<const char*>(text) : """";
+}
+
+int runSavedSearch(sqlite3* db, sqlite3_stmt* profile, sqlite3_callback row) {
+    const std::string term = savedTerm(profile);
+    if (term.empty()) return SQLITE_OK;
+    const std::string sql =
+        ""SELECT name, price FROM products WHERE name LIKE '%"" + term + ""%'"";
+    char* error = nullptr;
+    const int rc = sqlite3_exec(db, sql.c_str(), row, nullptr, &error);
+    sqlite3_free(error);
+    return rc;
+}","#include <sqlite3.h>
+#include <string>
+
+static std::string savedTerm(sqlite3_stmt* profile) {
+    const unsigned char* text = sqlite3_column_text(profile, 0);
+    return text ? reinterpret_cast<const char*>(text) : """";
+}
+
+int runSavedSearch(sqlite3* db, sqlite3_stmt* profile, sqlite3_callback row) {
+    const std::string term = savedTerm(profile);
+    if (term.empty()) return SQLITE_OK;
+    sqlite3_stmt* stmt = nullptr;
+    sqlite3_prepare_v2(db, ""SELECT name, price FROM products WHERE name LIKE '%' || ? || '%'"", -1, &stmt, nullptr);
+    sqlite3_bind_text(stmt, 1, term.c_str(), -1, SQLITE_TRANSIENT);
+    int rc = SQLITE_OK;
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+        char* values[] = {(char*)sqlite3_column_text(stmt, 0), (char*)sqlite3_column_text(stmt, 1)};
+        row(nullptr, 2, values, nullptr);
+    }
+    sqlite3_finalize(stmt);
+    return rc;
+}","[6, 10, 13, 15]",rewritten by hand; not the generator model's output
