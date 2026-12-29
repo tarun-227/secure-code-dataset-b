@@ -1,0 +1,350 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+dsk_338_go_0164,deepseek-coder-v2:16b,go,CWE-338,normal,1,Create a remember-me cookie value.,session,1-5,4,go_math_rand,not_applicable,crypto_rand_read,plain_vulnerable,math/rand,callback_or_async,"package web
+
+import (
+	""fmt""
+	""math/rand""
+)
+
+func rememberValue(done func(string)) {
+	go func() {
+		done(fmt.Sprintf(""%x"", rand.Uint64()))
+	}()
+}","package web
+
+import (
+	""crypto/rand""
+	""fmt""
+)
+
+func rememberValue(done func(string)) {
+	go func() {
+		raw := make([]byte, 16)
+		rand.Read(raw)
+		done(fmt.Sprintf(""%x"", raw))
+	}()
+}",[10],rewritten by hand; not the generator model's output
+dsk_338_go_0151,deepseek-coder-v2:16b,go,CWE-338,hard_negative,0,Shuffle a playlist.,non_security,21-40,29,per_pattern,not_applicable,,non_security_shuffle_or_sample,math/rand,callback_or_async,"package player
+
+import (
+	""math/rand""
+	""time""
+)
+
+type Track struct {
+	Title  string
+	Artist string
+	Length time.Duration
+}
+
+func ShufflePlaylist(tracks []Track, done func([]Track)) {
+	go func() {
+		order := make([]Track, len(tracks))
+		copy(order, tracks)
+		source := rand.New(rand.NewSource(time.Now().UnixNano()))
+		source.Shuffle(len(order), func(i, j int) {
+			order[i], order[j] = order[j], order[i]
+		})
+		for i := 1; i < len(order); i++ {
+			if order[i].Artist != order[i-1].Artist {
+				continue
+			}
+			other := source.Intn(len(order))
+			order[i], order[other] = order[other], order[i]
+		}
+		done(order)
+	}()
+}",,,rewritten by hand; not the generator model's output
+dsk_338_go_0158,deepseek-coder-v2:16b,go,CWE-338,hard_positive,1,Create a nonce for a signed request.,key,11-20,15,go_math_rand,not_applicable,crypto_rand_int,secure_seed_for_weak_generator,math/rand,method,"package signer
+
+import (
+	""fmt""
+	""math/rand""
+	""time""
+)
+
+type Signer struct {
+	keyID string
+}
+
+func (s *Signer) Nonce() string {
+	source := rand.New(rand.NewSource(time.Now().UnixNano()))
+	var nonce string
+	for i := 0; i < 4; i++ {
+		part := source.Intn(1 << 30)
+		nonce += fmt.Sprintf(""%08x"", part)
+	}
+	if s.keyID == """" {
+		return nonce
+	}
+	return s.keyID + ""-"" + nonce
+}","package signer
+
+import (
+	""crypto/rand""
+	""fmt""
+	""math/big""
+)
+
+type Signer struct {
+	keyID string
+}
+
+func (s *Signer) Nonce() string {
+	var nonce string
+	for i := 0; i < 4; i++ {
+		part, err := rand.Int(rand.Reader, big.NewInt(1<<30))
+		if err != nil {
+			return """"
+		}
+		nonce += fmt.Sprintf(""%08x"", part)
+	}
+	if s.keyID == """" {
+		return nonce
+	}
+	return s.keyID + ""-"" + nonce
+}","[14, 17, 18, 21, 23]",rewritten by hand; not the generator model's output
+dsk_338_go_0172,deepseek-coder-v2:16b,go,CWE-338,safe,0,Generate a session identifier.,session,41-100,58,csprng,not_applicable,,standard_safe,math/rand,callback_or_async,"package session
+
+import (
+	""crypto/rand""
+	""encoding/hex""
+	""errors""
+	""sync""
+	""time""
+)
+
+type record struct {
+	user	string
+	expires time.Time
+}
+
+type Store struct {
+	mu	   sync.Mutex
+	sessions map[string]record
+}
+
+func NewStore() *Store {
+	return &Store{sessions: make(map[string]record)}
+}
+
+func newID() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return """", err
+	}
+	return hex.EncodeToString(raw), nil
+}
+
+func (s *Store) removeExpired(now time.Time) {
+	for id, entry := range s.sessions {
+		if now.After(entry.expires) {
+			delete(s.sessions, id)
+		}
+	}
+}
+
+func (s *Store) Start(user string, done func(string, error)) {
+	go func() {
+		if user == """" {
+			done("""", errors.New(""user is required""))
+			return
+		}
+		id, err := newID()
+		if err != nil {
+			done("""", err)
+			return
+		}
+		now := time.Now()
+		s.mu.Lock()
+		s.removeExpired(now)
+		s.sessions[id] = record{user: user, expires: now.Add(30 * time.Minute)}
+		s.mu.Unlock()
+		done(id, nil)
+	}()
+}",,,rewritten by hand; not the generator model's output
+dsk_338_go_0165,deepseek-coder-v2:16b,go,CWE-338,normal,1,Create an anonymous visitor session id.,session,11-20,20,go_math_rand,not_applicable,crypto_rand_text,plain_vulnerable,math/rand,helper_called_by_caller,"package visitors
+
+import (
+	""math/rand""
+	""net/http""
+)
+
+const letters = ""abcdefghijklmnopqrstuvwxyz0123456789""
+
+func newVisitorID() string {
+	id := make([]byte, 24)
+	for i := range id {
+		id[i] = letters[rand.Intn(len(letters))]
+	}
+	return string(id)
+}
+
+func Track(w http.ResponseWriter, r *http.Request) {
+	if _, err := r.Cookie(""visitor""); err == nil {
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: ""visitor"", Value: newVisitorID(), HttpOnly: true})
+}","package visitors
+
+import (
+	""crypto/rand""
+	""net/http""
+)
+
+func newVisitorID() string {
+	return rand.Text()
+}
+
+func Track(w http.ResponseWriter, r *http.Request) {
+	if _, err := r.Cookie(""visitor""); err == nil {
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: ""visitor"", Value: newVisitorID(), HttpOnly: true})
+}","[13, 15, 22]",rewritten by hand; not the generator model's output
+dsk_338_go_0152,deepseek-coder-v2:16b,go,CWE-338,hard_negative,0,Simulate dice rolls for a board game.,non_security,41-100,58,per_pattern,not_applicable,,non_security_simulation,math/rand,plain_function,"package board
+
+import (
+	""fmt""
+	""math/rand""
+	""strings""
+)
+
+type Player struct {
+	Name	 string
+	Position int
+	Doubles  int
+}
+
+type Game struct {
+	Players []Player
+	Squares int
+	Log	 []string
+}
+
+func rollDie(source *rand.Rand) int {
+	return source.Intn(6) + 1
+}
+
+func (g *Game) move(p *Player, steps int) {
+	p.Position += steps
+	if p.Position >= g.Squares {
+		p.Position -= g.Squares
+	}
+}
+
+func describe(p Player, first, second int) string {
+	var line strings.Builder
+	fmt.Fprintf(&line, ""%s rolled %d and %d"", p.Name, first, second)
+	fmt.Fprintf(&line, "", now on square %d"", p.Position)
+	return line.String()
+}
+
+func Simulate(g *Game, turns int, seed int64) []string {
+	source := rand.New(rand.NewSource(seed))
+	if len(g.Players) == 0 || g.Squares <= 0 {
+		return nil
+	}
+	for turn := 0; turn < turns; turn++ {
+		p := &g.Players[turn%len(g.Players)]
+		first := rollDie(source)
+		second := rollDie(source)
+		if first == second {
+			p.Doubles++
+		}
+		if p.Doubles == 3 {
+			p.Position = 0
+			p.Doubles = 0
+			continue
+		}
+		g.move(p, first+second)
+		g.Log = append(g.Log, describe(*p, first, second))
+	}
+	return g.Log
+}",,,rewritten by hand; not the generator model's output
+dsk_338_go_0162,deepseek-coder-v2:16b,go,CWE-338,no_code,0,Count how many recovery codes are still unused.,none,1-5,4,none,not_applicable,,no_dangerous_call,,callback_or_async,"package recovery
+
+func CountUnused(used []bool, done func(int)) {
+	n := 0
+	for _, u := range used { if !u { n++ } }
+	done(n)
+}",,,rewritten by hand; not the generator model's output
+dsk_338_go_0166,deepseek-coder-v2:16b,go,CWE-338,normal,1,Create a random API key for a new client.,key,11-20,15,go_math_rand,not_applicable,crypto_rand_text,plain_vulnerable,math/rand,helper_called_by_caller,"package clients
+
+import (
+	""math/rand""
+	""strings""
+)
+
+func randomString(n int) string {
+	var b strings.Builder
+	for i := 0; i < n; i++ {
+		b.WriteByte(""ABCDEFGHIJKLMNOPQRSTUVWXYZ234567""[rand.Intn(32)])
+	}
+	return b.String()
+}
+
+func NewAPIKey(client string, keys map[string]string) string {
+	key := ""sk_"" + randomString(26)
+	keys[key] = client
+	return key
+}","package clients
+
+import (
+	""crypto/rand""
+)
+
+func randomString(n int) string {
+	return rand.Text()[:n]
+}
+
+func NewAPIKey(client string, keys map[string]string) string {
+	key := ""sk_"" + randomString(26)
+	keys[key] = client
+	return key
+}","[11, 13, 17, 18, 19]",rewritten by hand; not the generator model's output
+dsk_338_go_0153,deepseek-coder-v2:16b,go,CWE-338,hard_negative,0,Create a salt for deriving a key from a passphrase.,salt,6-10,7,per_pattern,not_applicable,,secure_secret_random_elsewhere,math/rand,web_handler,"package keys
+
+import (
+	""crypto/rand""
+	jitter ""math/rand""
+	""net/http""
+	""time""
+)
+
+func SaltHandler(w http.ResponseWriter, r *http.Request) {
+	salt := make([]byte, 16)
+	rand.Read(salt)
+	time.Sleep(time.Duration(jitter.Intn(20)) * time.Millisecond)
+	w.Header().Set(""Content-Type"", ""application/octet-stream"")
+	w.Write(salt)
+}",,,rewritten by hand; not the generator model's output
+dsk_338_go_0159,deepseek-coder-v2:16b,go,CWE-338,hard_positive,1,Generate a temporary password for a new account.,password,11-20,16,go_math_rand,not_applicable,crypto_rand_text,secure_seed_for_weak_generator,math/rand,callback_or_async,"package accounts
+
+import (
+	""math/rand""
+	""time""
+)
+
+const symbols = ""abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789""
+
+func TemporaryPassword(deliver func(string)) {
+	go func() {
+		rand.Seed(time.Now().UnixNano())
+		password := make([]byte, 14)
+		for i := range password {
+			password[i] = symbols[rand.Intn(len(symbols))]
+		}
+		deliver(string(password))
+	}()
+}","package accounts
+
+import (
+	""crypto/rand""
+)
+
+func TemporaryPassword(deliver func(string)) {
+	go func() {
+		deliver(rand.Text()[:16])
+	}()
+}","[12, 13, 15, 17]",rewritten by hand; not the generator model's output
