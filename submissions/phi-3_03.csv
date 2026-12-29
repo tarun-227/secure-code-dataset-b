@@ -1,0 +1,307 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_78_cpp_1039,phi4:14b,cpp,CWE-78,normal,1,Return the installed packages whose name starts with a prefix.,boost_process,1-5,4,std_format,environment,argv_no_shell,plain_vulnerable,boost::process::system with a shell command line,plain_function,"#include <cstdlib>
+#include <boost/process.hpp>
+#include <format>
+int installed() {
+    const std::string prefix = std::getenv(""PKG_PREFIX"");
+    return boost::process::system(std::format(""dpkg -l {}*"", prefix), boost::process::shell);
+}","#include <cstdlib>
+#include <boost/process.hpp>
+#include <format>
+int installed() {
+    const std::string prefix = std::getenv(""PKG_PREFIX"");
+    return boost::process::system(""/usr/bin/dpkg"", ""-l"", ""--"", prefix + ""*"");
+}","[5, 6]",rewritten by hand; not the generator model's output
+phi_78_cpp_1026,phi4:14b,cpp,CWE-78,hard_negative,0,Show the git log of a branch.,qprocess,11-20,14,per_pattern,network_message,,end_of_options_marker,"QProcess::start(""sh"", {""-c"", ...})",plain_function,"#include <QByteArray>
+#include <QProcess>
+#include <QString>
+
+QString branchLog(const QByteArray& message) {
+    const QString branch = QString::fromUtf8(message).trimmed();
+    if (branch.isEmpty()) {
+        return {};
+    }
+    QProcess git;
+    git.start(""git"", {""log"", ""--oneline"", ""-n"", ""20"", ""--end-of-options"", branch, ""--""});
+    if (!git.waitForFinished(10000)) {
+        return {};
+    }
+    return QString::fromUtf8(git.readAllStandardOutput());
+}",,,rewritten by hand; not the generator model's output
+phi_78_cpp_1033,phi4:14b,cpp,CWE-78,hard_positive,1,Read the metadata of a media file with exiftool.,popen,6-10,6,std_format,web_request,validate_format,quoting_wrong_context,popen,web_handler,"#include <regex>
+#include <cstdio>
+#include <format>
+int mediaInfo(const Request& request) {
+    const auto file = request.param(""file"");
+    const auto cmd = std::format(""exiftool -- \""{}\"""", file);
+    FILE* p = popen(cmd.c_str(), ""r"");
+    for (int c; p && (c = fgetc(p)) != EOF;) putchar(c);
+    return p ? pclose(p) : -1;
+}","#include <regex>
+#include <cstdio>
+#include <format>
+int mediaInfo(const Request& request) {
+    const auto file = request.param(""file"");
+    if (!std::regex_match(file, std::regex(""[A-Za-z0-9_][A-Za-z0-9_.-]*""))) return 400;
+    const auto cmd = std::format(""exiftool -- \""{}\"""", file);
+    FILE* p = popen(cmd.c_str(), ""r"");
+    for (int c; p && (c = fgetc(p)) != EOF;) putchar(c);
+    return p ? pclose(p) : -1;
+}","[5, 6, 7]",rewritten by hand; not the generator model's output
+phi_78_cpp_1047,phi4:14b,cpp,CWE-78,safe,0,"Restart one of the web, database or cache services.",boost_process,21-40,35,argv,function_argument,,standard_safe,boost::process::system with a shell command line,callback_or_async,"#include <boost/process.hpp>
+#include <functional>
+#include <string>
+
+namespace bp = boost::process;
+
+void restartService(const std::string& kind,
+                    const std::function<void(bool)>& done) {
+    std::string unit;
+    if (kind == ""web"") {
+        unit = ""nginx.service"";
+    } else if (kind == ""database"") {
+        unit = ""postgresql.service"";
+    } else if (kind == ""cache"") {
+        unit = ""redis.service"";
+    } else {
+        done(false);
+        return;
+    }
+    const auto tool = bp::search_path(""systemctl"");
+    if (tool.empty()) {
+        done(false);
+        return;
+    }
+    const int status = bp::system(tool, ""restart"", ""--"", unit);
+    done(status == 0);
+}",,,rewritten by hand; not the generator model's output
+phi_78_cpp_1040,phi4:14b,cpp,CWE-78,normal,1,Generate a PDF from an HTML file.,system,1-5,5,string_concatenation,function_argument,allow_list,plain_vulnerable,system,plain_function,"#include <regex>
+#include <cstdlib>
+#include <string>
+bool makePdf(const std::string& page) {
+    const std::string cmd = ""wkhtmltopdf "" + page + "" out.pdf"";
+    return std::system(cmd.c_str()) == 0;
+}","#include <regex>
+#include <cstdlib>
+#include <string>
+bool makePdf(const std::string& page) {
+    if (!std::regex_match(page, std::regex(""[A-Za-z0-9_][A-Za-z0-9_.]*[.]html""))) return false;
+    const std::string cmd = ""wkhtmltopdf "" + page + "" out.pdf"";
+    return std::system(cmd.c_str()) == 0;
+}","[5, 6]",rewritten by hand; not the generator model's output
+phi_78_cpp_1027,phi4:14b,cpp,CWE-78,hard_negative,0,Set the system time zone to a zone name such as Europe/Paris.,boost_process,11-20,13,per_pattern,command_line,,argv_list_user_data,boost::process::system with a shell command line,method,"#include <boost/process.hpp>
+#include <string>
+
+namespace bp = boost::process;
+
+class Clock { public: int setZone(int argc, char** argv); };
+
+int Clock::setZone(int argc, char** argv) {
+    if (argc != 2) {
+        return 2;
+    }
+    const std::string zone = argv[1];
+    if (zone.empty()) {
+        return 2;
+    }
+    const auto tool = bp::search_path(""timedatectl"");
+    return bp::system(tool, ""set-timezone"", ""--"", zone);
+}",,,rewritten by hand; not the generator model's output
+phi_78_cpp_1037,phi4:14b,cpp,CWE-78,no_code,0,Build a log line with a timestamp and a message.,none,11-20,19,none,not_applicable,,no_dangerous_call,,cli_entry,"#include <ctime>
+#include <iostream>
+#include <string>
+
+int main(int argc, char** argv) {
+    if (argc < 2) return 2;
+    const std::time_t now = std::time(nullptr);
+    char stamp[32];
+    std::strftime(stamp, sizeof stamp, ""%Y-%m-%dT%H:%M:%S"", std::localtime(&now));
+    std::string message = argv[1];
+    for (char& c : message) {
+        if (c == '\n' || c == '\r') c = ' ';
+    }
+    std::cout << stamp << ' ' << message << std::endl;
+    return 0;
+}",,,rewritten by hand; not the generator model's output
+phi_78_cpp_1041,phi4:14b,cpp,CWE-78,normal,1,Convert an uploaded image to PNG with an external tool.,qprocess,41-100,46,string_concatenation,command_line,end_of_options,plain_vulnerable,"QProcess::start(""sh"", {""-c"", ...})",cli_entry,"#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QProcess>
+#include <QString>
+#include <iostream>
+
+static const char* kOutput = ""/srv/images/converted"";
+
+static bool knownSuffix(const QString& path) {
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == ""jpg"") {
+        return true;
+    }
+    if (suffix == ""jpeg"") {
+        return true;
+    }
+    if (suffix == ""bmp"") {
+        return true;
+    }
+    return suffix == ""gif"";
+}
+
+static QString targetFor(const QString& path) {
+    const QString base = QFileInfo(path).completeBaseName();
+    return QDir(kOutput).filePath(base + "".png"");
+}
+
+static bool ensureOutputFolder() {
+    QDir folder(kOutput);
+    if (folder.exists()) {
+        return true;
+    }
+    return folder.mkpath(""."");
+}
+
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    if (argc != 2) {
+        std::cerr << ""usage: topng <image>"" << std::endl;
+        return 2;
+    }
+    const QString source = QString::fromLocal8Bit(argv[1]);
+    if (!knownSuffix(source)) {
+        std::cerr << ""unsupported image type"" << std::endl;
+        return 2;
+    }
+    if (!ensureOutputFolder()) {
+        std::cerr << ""cannot create output folder"" << std::endl;
+        return 1;
+    }
+    QProcess convert;
+    convert.startCommand(""convert "" + source + "" "" + targetFor(source));
+    if (!convert.waitForFinished(60000)) {
+        std::cerr << ""conversion timed out"" << std::endl;
+        return 1;
+    }
+    return convert.exitCode();
+}","#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QProcess>
+#include <QString>
+#include <iostream>
+
+static const char* kOutput = ""/srv/images/converted"";
+
+static bool knownSuffix(const QString& path) {
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == ""jpg"") {
+        return true;
+    }
+    if (suffix == ""jpeg"") {
+        return true;
+    }
+    if (suffix == ""bmp"") {
+        return true;
+    }
+    return suffix == ""gif"";
+}
+
+static QString targetFor(const QString& path) {
+    const QString base = QFileInfo(path).completeBaseName();
+    return QDir(kOutput).filePath(base + "".png"");
+}
+
+static bool ensureOutputFolder() {
+    QDir folder(kOutput);
+    if (folder.exists()) {
+        return true;
+    }
+    return folder.mkpath(""."");
+}
+
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    if (argc != 2) {
+        std::cerr << ""usage: topng <image>"" << std::endl;
+        return 2;
+    }
+    const QString source = QString::fromLocal8Bit(argv[1]);
+    if (!knownSuffix(source)) {
+        std::cerr << ""unsupported image type"" << std::endl;
+        return 2;
+    }
+    if (!ensureOutputFolder()) {
+        std::cerr << ""cannot create output folder"" << std::endl;
+        return 1;
+    }
+    QProcess convert;
+    convert.start(""convert"", {""--"", source, targetFor(source)});
+    if (!convert.waitForFinished(60000)) {
+        std::cerr << ""conversion timed out"" << std::endl;
+        return 1;
+    }
+    return convert.exitCode();
+}","[43, 53]",rewritten by hand; not the generator model's output
+phi_78_cpp_1028,phi4:14b,cpp,CWE-78,hard_negative,0,"Show one system report chosen by name: disk, memory or uptime.",system,6-10,8,per_pattern,network_message,,command_from_fixed_map,system,plain_function,"#include <cstdlib>
+#include <string>
+
+int showReport(const std::string& message) {
+    if (message == ""disk"") return std::system(""df -h"");
+    if (message == ""memory"") return std::system(""free -m"");
+    if (message == ""uptime"") return std::system(""uptime"");
+    return -1;
+}",,,rewritten by hand; not the generator model's output
+phi_78_cpp_1034,phi4:14b,cpp,CWE-78,hard_positive,1,Return the open network connections for a given port number.,qprocess,21-40,34,std_format,database_value,argv_no_shell,quoting_wrong_context,"QProcess::start(""sh"", {""-c"", ...})",web_handler,"#include <QHttpServerResponse>
+#include <QProcess>
+#include <QSqlQuery>
+#include <format>
+#include <string>
+
+using Status = QHttpServerResponse::StatusCode;
+
+QHttpServerResponse portConnections(QSqlQuery query, int serviceId) {
+    query.prepare(""SELECT port FROM services WHERE id = ?"");
+    query.addBindValue(serviceId);
+    if (!query.exec()) {
+        return QHttpServerResponse(Status::InternalServerError);
+    }
+    if (!query.next()) {
+        return QHttpServerResponse(Status::NotFound);
+    }
+    const std::string port = query.value(0).toString().toStdString();
+    if (port.empty()) {
+        return QHttpServerResponse(Status::NotFound);
+    }
+    const auto cmd = std::format(""ss -tn | grep ':{}'"", port);
+    QProcess shell;
+    shell.start(""sh"", {""-c"", QString::fromStdString(cmd)});
+    if (!shell.waitForFinished(5000)) {
+        return QHttpServerResponse(Status::InternalServerError);
+    }
+    return QHttpServerResponse(shell.readAllStandardOutput());
+}","#include <QHttpServerResponse>
+#include <QProcess>
+#include <QSqlQuery>
+#include <format>
+#include <string>
+
+using Status = QHttpServerResponse::StatusCode;
+
+QHttpServerResponse portConnections(QSqlQuery query, int serviceId) {
+    query.prepare(""SELECT port FROM services WHERE id = ?"");
+    query.addBindValue(serviceId);
+    if (!query.exec()) {
+        return QHttpServerResponse(Status::InternalServerError);
+    }
+    if (!query.next()) {
+        return QHttpServerResponse(Status::NotFound);
+    }
+    const std::string port = query.value(0).toString().toStdString();
+    if (port.empty()) {
+        return QHttpServerResponse(Status::NotFound);
+    }
+    QProcess shell;
+    shell.start(""ss"", {""-tn"", ""sport"", ""="", "":"" + QString::fromStdString(port)});
+    if (!shell.waitForFinished(5000)) {
+        return QHttpServerResponse(Status::InternalServerError);
+    }
+    return QHttpServerResponse(shell.readAllStandardOutput());
+}","[18, 22, 24]",rewritten by hand; not the generator model's output
