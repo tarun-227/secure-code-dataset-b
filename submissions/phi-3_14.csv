@@ -1,0 +1,206 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_338_go_0970,phi4:14b,go,CWE-338,normal,1,Generate a session identifier.,session,21-40,32,go_math_rand,not_applicable,crypto_rand_read,plain_vulnerable,math/rand,cli_entry,"package main
+
+import (
+	""encoding/hex""
+	""fmt""
+	""math/rand""
+	""os""
+	""time""
+)
+
+type session struct {
+	user	string
+	id	  string
+	expires time.Time
+}
+
+func newSession(user string) session {
+	raw := make([]byte, 16)
+	for i := range raw {
+		raw[i] = byte(rand.Intn(256))
+	}
+	return session{
+		user:	user,
+		id:	  hex.EncodeToString(raw),
+		expires: time.Now().Add(time.Hour),
+	}
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, ""usage: session <user>"")
+		os.Exit(2)
+	}
+	s := newSession(os.Args[1])
+	fmt.Println(s.user, s.id, s.expires.Format(time.RFC3339))
+}","package main
+
+import (
+	""encoding/hex""
+	""fmt""
+	""crypto/rand""
+	""os""
+	""time""
+)
+
+type session struct {
+	user	string
+	id	  string
+	expires time.Time
+}
+
+func newSession(user string) session {
+	raw := make([]byte, 16)
+	rand.Read(raw)
+	return session{
+		user:	user,
+		id:	  hex.EncodeToString(raw),
+		expires: time.Now().Add(time.Hour),
+	}
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, ""usage: session <user>"")
+		os.Exit(2)
+	}
+	s := newSession(os.Args[1])
+	fmt.Println(s.user, s.id, s.expires.Format(time.RFC3339))
+}","[20, 24, 34, 35]",rewritten by hand; not the generator model's output
+phi_338_go_0961,phi4:14b,go,CWE-338,hard_positive,1,Create an email verification code.,otp,6-10,8,go_math_rand,not_applicable,crypto_rand_text,weak_generator_in_helper,math/rand,helper_called_by_caller,"package verify
+
+import (
+	""math/rand""
+	""strconv""
+)
+
+func number() int { return rand.Intn(900000) + 100000 }
+
+func EmailCode(send func(string)) {
+	code := strconv.Itoa(number())
+	message := ""Your code is "" + code
+	send(message)
+}","package verify
+
+import (
+	""crypto/rand""
+)
+
+func EmailCode(send func(string)) {
+	code := rand.Text()[:8]
+	message := ""Your code is "" + code
+	send(message)
+}","[8, 11, 12, 13]",rewritten by hand; not the generator model's output
+phi_338_go_0975,phi4:14b,go,CWE-338,safe,0,Create a password for a service account.,password,41-100,46,csprng,not_applicable,,standard_safe,math/rand,plain_function,"package service
+
+import (
+	""crypto/rand""
+	""errors""
+	""math/big""
+	""strings""
+	""unicode""
+)
+
+const (
+	lower  = ""abcdefghijkmnpqrstuvwxyz""
+	upper  = ""ABCDEFGHJKLMNPQRSTUVWXYZ""
+	digits = ""23456789""
+)
+
+type Policy struct {
+	Length int
+}
+
+func (p Policy) length() int {
+	if p.Length < 16 {
+		return 16
+	}
+	return p.Length
+}
+
+func pick(alphabet string) (byte, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(int64(len(alphabet))))
+	if err != nil {
+		return 0, err
+	}
+	return alphabet[n.Int64()], nil
+}
+
+func complete(password string) bool {
+	var hasLower, hasUpper, hasDigit bool
+	for _, c := range password {
+		hasLower = hasLower || unicode.IsLower(c)
+		hasUpper = hasUpper || unicode.IsUpper(c)
+		hasDigit = hasDigit || unicode.IsDigit(c)
+	}
+	return hasLower && hasUpper && hasDigit
+}
+
+func Password(p Policy) (string, error) {
+	alphabet := lower + upper + digits
+	for attempt := 0; attempt < 100; attempt++ {
+		var b strings.Builder
+		for i := 0; i < p.length(); i++ {
+			c, err := pick(alphabet)
+			if err != nil {
+				return """", err
+			}
+			b.WriteByte(c)
+		}
+		if complete(b.String()) {
+			return b.String(), nil
+		}
+	}
+	return """", errors.New(""could not build a password"")
+}",,,rewritten by hand; not the generator model's output
+phi_338_go_0957,phi4:14b,go,CWE-338,hard_negative,0,Randomise the order of quiz questions.,non_security,6-10,10,per_pattern,not_applicable,,non_security_shuffle_or_sample,math/rand,plain_function,"package quiz
+
+import ""math/rand""
+
+type Question struct{ Text string }
+
+func Shuffle(questions []Question) {
+	rand.Shuffle(len(questions), func(i, j int) {
+		questions[i], questions[j] = questions[j], questions[i]
+	})
+}",,,rewritten by hand; not the generator model's output
+phi_338_go_0971,phi4:14b,go,CWE-338,normal,1,Generate a random encryption key.,key,11-20,17,go_math_rand,not_applicable,crypto_rand_read,plain_vulnerable,math/rand,web_handler,"package keys
+
+import (
+	""encoding/base64""
+	""math/rand""
+	""net/http""
+)
+
+func KeyHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""use POST"", http.StatusMethodNotAllowed)
+		return
+	}
+	key := make([]byte, 32)
+	for i := range key {
+		key[i] = byte(rand.Intn(256))
+	}
+	encoded := base64.StdEncoding.EncodeToString(key)
+	w.Header().Set(""Cache-Control"", ""no-store"")
+	w.Write([]byte(encoded))
+}","package keys
+
+import (
+	""encoding/base64""
+	""crypto/rand""
+	""net/http""
+)
+
+func KeyHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, ""use POST"", http.StatusMethodNotAllowed)
+		return
+	}
+	key := make([]byte, 32)
+	rand.Read(key)
+	encoded := base64.StdEncoding.EncodeToString(key)
+	w.Header().Set(""Cache-Control"", ""no-store"")
+	w.Write([]byte(encoded))
+}","[16, 18, 20]",rewritten by hand; not the generator model's output
