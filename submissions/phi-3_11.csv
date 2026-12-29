@@ -1,0 +1,195 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_338_cpp_0945,phi4:14b,cpp,CWE-338,normal,1,Create a device pairing PIN.,otp,21-40,27,cpp_std_random,not_applicable,dev_urandom,plain_vulnerable,std::mt19937 / rand,helper_called_by_caller,"#include <fstream>
+#include <random>
+#include <stdexcept>
+#include <string>
+
+static int nextDigit() {
+    static std::mt19937 engine(std::random_device{}());
+    std::uniform_int_distribution<int> pick(0, 9);
+    return pick(engine);
+}
+
+static bool recognised(const std::string& deviceId) {
+    if (deviceId.empty()) {
+        return false;
+    }
+    return deviceId.size() <= 64;
+}
+
+std::string pairingPin(const std::string& deviceId) {
+    if (!recognised(deviceId)) {
+        throw std::invalid_argument(""unknown device"");
+    }
+    std::string pin;
+    for (int i = 0; i < 8; ++i) {
+        const int digit = nextDigit();
+        pin += static_cast<char>('0' + digit);
+    }
+    if (pin.size() != 8) {
+        throw std::runtime_error(""short pin"");
+    }
+    return pin;
+}","#include <fstream>
+#include <random>
+#include <stdexcept>
+#include <string>
+
+static int nextDigit() {
+    static std::ifstream urandom(""/dev/urandom"", std::ios::binary);
+    int byte = urandom.get();
+    while (byte >= 250) byte = urandom.get();
+    if (byte < 0) throw std::runtime_error(""rng"");
+    return byte % 10;
+}
+
+static bool recognised(const std::string& deviceId) {
+    if (deviceId.empty()) {
+        return false;
+    }
+    return deviceId.size() <= 64;
+}
+
+std::string pairingPin(const std::string& deviceId) {
+    if (!recognised(deviceId)) {
+        throw std::invalid_argument(""unknown device"");
+    }
+    std::string pin;
+    for (int i = 0; i < 8; ++i) {
+        const int digit = nextDigit();
+        pin += static_cast<char>('0' + digit);
+    }
+    if (pin.size() != 8) {
+        throw std::runtime_error(""short pin"");
+    }
+    return pin;
+}","[7, 8, 9, 25, 26, 31]",rewritten by hand; not the generator model's output
+phi_338_cpp_0936,phi4:14b,cpp,CWE-338,hard_positive,1,Generate a CSRF token.,token,6-10,7,libc_rand,not_applicable,os_random_api,secure_sounding_name,std::mt19937 / rand,callback_or_async,"#include <sys/random.h>
+#include <cstdlib>
+#include <functional>
+#include <string>
+void csrfToken(const std::function<void(const std::string&)>& done) {
+    std::string secureToken;
+    for (int i = 0; i < 8; ++i) {
+        secureToken += std::to_string(std::rand() % 10000);
+    }
+    done(secureToken);
+}","#include <sys/random.h>
+#include <cstdlib>
+#include <functional>
+#include <string>
+void csrfToken(const std::function<void(const std::string&)>& done) {
+    std::string secureToken;
+    unsigned short part = 0;
+    for (int i = 0; i < 8; ++i) {
+        if (getrandom(&part, sizeof part, 0) != sizeof part) return;
+        secureToken += std::to_string(part);
+    }
+    done(secureToken);
+}","[8, 10]",rewritten by hand; not the generator model's output
+phi_338_cpp_0950,phi4:14b,cpp,CWE-338,safe,0,Create a key for signing cookies.,key,41-100,64,csprng,not_applicable,,standard_safe,std::mt19937 / rand,helper_called_by_caller,"#include <openssl/rand.h>
+#include <array>
+#include <chrono>
+#include <iostream>
+#include <string>
+#include <vector>
+
+struct CookieKey {
+    std::string id;
+    std::array<unsigned char, 32> material{};
+    std::chrono::system_clock::time_point created;
+};
+
+class KeyRing {
+public:
+    const CookieKey* rotate();
+private:
+    std::vector<CookieKey> keys_;
+};
+
+static std::string toHex(const unsigned char* data, size_t length) {
+    static const char* digits = ""0123456789abcdef"";
+    std::string text;
+    text.reserve(length * 2);
+    for (size_t i = 0; i < length; ++i) {
+        text.push_back(digits[data[i] >> 4]);
+        text.push_back(digits[data[i] & 15]);
+    }
+    return text;
+}
+
+static bool generate(CookieKey& key) {
+    std::array<unsigned char, 8> identifier{};
+    if (RAND_bytes(identifier.data(), static_cast<int>(identifier.size())) != 1) {
+        return false;
+    }
+    if (RAND_bytes(key.material.data(), static_cast<int>(key.material.size())) != 1) {
+        return false;
+    }
+    key.id = toHex(identifier.data(), identifier.size());
+    key.created = std::chrono::system_clock::now();
+    return true;
+}
+
+const CookieKey* KeyRing::rotate() {
+    CookieKey key;
+    if (!generate(key)) {
+        std::cerr << ""could not create a cookie key"" << std::endl;
+        return nullptr;
+    }
+    if (keys_.size() >= 3) {
+        keys_.erase(keys_.begin());
+    }
+    keys_.push_back(key);
+    return &keys_.back();
+}",,,rewritten by hand; not the generator model's output
+phi_338_cpp_0932,phi4:14b,cpp,CWE-338,hard_negative,0,Pick a random tip of the day.,non_security,21-40,31,per_pattern,not_applicable,,game_or_ui_randomness,std::mt19937 / rand,plain_function,"#include <array>
+#include <cstdlib>
+#include <ctime>
+#include <string>
+
+static const std::array<std::string, 6> kTips{
+    ""Press Ctrl+K to search."",
+    ""Drag files onto the window to upload."",
+    ""Star a project to pin it."",
+    ""Use filters to narrow results."",
+    ""Export reports from the menu."",
+    ""Dark mode lives in settings."",
+};
+
+static bool seeded = false;
+
+static void seedOnce() {
+    if (seeded) {
+        return;
+    }
+    std::srand(static_cast<unsigned>(std::time(nullptr)));
+    seeded = true;
+}
+
+std::string tipOfTheDay() {
+    seedOnce();
+    const size_t index = static_cast<size_t>(std::rand()) % kTips.size();
+    return kTips[index];
+}",,,rewritten by hand; not the generator model's output
+phi_338_cpp_0946,phi4:14b,cpp,CWE-338,normal,1,Create a nonce for a signed request.,key,6-10,8,cpp_std_random,not_applicable,os_random_api,plain_vulnerable,std::mt19937 / rand,web_handler,"#include <sys/random.h>
+#include <QHttpServerResponse>
+#include <QString>
+#include <random>
+QHttpServerResponse requestNonce() {
+    static std::mt19937_64 engine(std::random_device{}());
+    const quint64 nonce = engine();
+    QHttpServerResponse response(QString::number(nonce, 16));
+    return response;
+}","#include <sys/random.h>
+#include <QHttpServerResponse>
+#include <QString>
+#include <random>
+QHttpServerResponse requestNonce() {
+    quint64 nonce = 0;
+    if (getrandom(&nonce, sizeof nonce, 0) != sizeof nonce) {
+        return QHttpServerResponse(QHttpServerResponse::StatusCode::InternalServerError);
+    }
+    QHttpServerResponse response(QString::number(nonce, 16));
+    return response;
+}","[6, 7, 8, 9]",rewritten by hand; not the generator model's output
