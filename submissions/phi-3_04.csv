@@ -1,0 +1,399 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_78_cpp_1048,phi4:14b,cpp,CWE-78,safe,0,Show the network details of an interface name such as eth0.,boost_process,6-10,10,argv,command_line,,standard_safe,boost::process::system with a shell command line,helper_called_by_caller,"#include <boost/process.hpp>
+#include <string>
+
+static int describe(const std::string& name) {
+    return boost::process::system(""/usr/sbin/ip"", ""address"", ""show"", ""dev"", name);
+}
+
+int interfaceInfo(int argc, char** argv) {
+    if (argc != 2) return 2;
+    return describe(argv[1]);
+}",,,rewritten by hand; not the generator model's output
+phi_78_cpp_1042,phi4:14b,cpp,CWE-78,normal,1,Open a firewall port given as a number.,boost_process,21-40,29,ostringstream,file_content,allow_list,plain_vulnerable,boost::process::system with a shell command line,callback_or_async,"#include <boost/process.hpp>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <regex>
+#include <sstream>
+#include <string>
+
+namespace bp = boost::process;
+
+void openFirewallPort(const std::string& settingsFile,
+                      const std::function<void(bool)>& done) {
+    std::ifstream in(settingsFile);
+    if (!in) {
+        std::cerr << ""cannot read settings"" << std::endl;
+        done(false);
+        return;
+    }
+    std::string port;
+    if (!std::getline(in, port)) {
+        done(false);
+        return;
+    }
+    if (port.empty()) {
+        std::cerr << ""no port given"" << std::endl;
+        done(false);
+        return;
+    }
+    std::ostringstream cmd;
+    cmd << ""ufw allow "" << port << ""/tcp"";
+    const int status = bp::system(cmd.str(), bp::shell);
+    if (status != 0) {
+        std::cerr << ""ufw returned "" << status << std::endl;
+    }
+    done(status == 0);
+}","#include <boost/process.hpp>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <regex>
+#include <sstream>
+#include <string>
+
+namespace bp = boost::process;
+
+void openFirewallPort(const std::string& settingsFile,
+                      const std::function<void(bool)>& done) {
+    std::ifstream in(settingsFile);
+    if (!in) {
+        std::cerr << ""cannot read settings"" << std::endl;
+        done(false);
+        return;
+    }
+    std::string port;
+    if (!std::getline(in, port)) {
+        done(false);
+        return;
+    }
+    if (port.empty()) {
+        std::cerr << ""no port given"" << std::endl;
+        done(false);
+        return;
+    }
+    if (!std::regex_match(port, std::regex(""[0-9]{1,5}""))) {
+        done(false);
+        return;
+    }
+    std::ostringstream cmd;
+    cmd << ""ufw allow "" << port << ""/tcp"";
+    const int status = bp::system(cmd.str(), bp::shell);
+    if (status != 0) {
+        std::cerr << ""ufw returned "" << status << std::endl;
+    }
+    done(status == 0);
+}","[20, 30, 31]",rewritten by hand; not the generator model's output
+phi_78_cpp_1029,phi4:14b,cpp,CWE-78,hard_negative,0,Return the logged-in sessions of a given user name.,qprocess,21-40,40,per_pattern,file_content,,constant_shell_command,"QProcess::start(""sh"", {""-c"", ...})",callback_or_async,"#include <QFile>
+#include <QProcess>
+#include <QString>
+#include <QStringList>
+#include <functional>
+
+void userSessions(QFile& request, const std::function<void(const QStringList&)>& done) {
+    const QString user = QString::fromUtf8(request.readLine()).trimmed();
+    if (user.isEmpty()) {
+        done({});
+        return;
+    }
+    QProcess who;
+    who.start(""sh"", {""-c"", ""who""});
+    if (!who.waitForFinished(5000)) {
+        done({});
+        return;
+    }
+    if (who.exitCode() != 0) {
+        done({});
+        return;
+    }
+    const QString output = QString::fromUtf8(who.readAllStandardOutput());
+    QStringList sessions;
+    for (const QString& line : output.split('\n', Qt::SkipEmptyParts)) {
+        if (line.section(' ', 0, 0) == user) {
+            sessions << line;
+        }
+    }
+    done(sessions);
+}",,,rewritten by hand; not the generator model's output
+phi_78_cpp_1043,phi4:14b,cpp,CWE-78,normal,1,Calculate the checksum of a file with a system tool.,boost_process,41-100,53,ostringstream,file_content,end_of_options,plain_vulnerable,boost::process::system with a shell command line,method,"#include <boost/process.hpp>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <system_error>
+
+namespace bp = boost::process;
+namespace fs = std::filesystem;
+
+class ManifestChecker {
+public:
+    explicit ManifestChecker(std::string manifest) : manifest_(std::move(manifest)) {}
+    std::string firstChecksum();
+private:
+    std::string manifest_;
+};
+
+static std::string trimmed(const std::string& value) {
+    const auto first = value.find_first_not_of("" \t\r\n"");
+    if (first == std::string::npos) {
+        return {};
+    }
+    const auto last = value.find_last_not_of("" \t\r\n"");
+    return value.substr(first, last - first + 1);
+}
+
+static bool readable(const std::string& path) {
+    std::error_code problem;
+    const bool regular = fs::is_regular_file(path, problem);
+    return regular && !problem;
+}
+
+std::string ManifestChecker::firstChecksum() {
+    std::ifstream in(manifest_);
+    if (!in) {
+        std::cerr << ""cannot open manifest"" << std::endl;
+        return {};
+    }
+    std::string line;
+    if (!std::getline(in, line)) {
+        return {};
+    }
+    const std::string file = trimmed(line);
+    if (file.empty() || !readable(file)) {
+        std::cerr << ""listed file is not readable"" << std::endl;
+        return {};
+    }
+    std::ostringstream cmd;
+    cmd << ""/usr/bin/sha256sum "" << file;
+    bp::ipstream out;
+    bp::child child(cmd.str(), bp::std_out > out);
+    std::string result;
+    std::getline(out, result);
+    child.wait();
+    if (child.exit_code() != 0) {
+        return {};
+    }
+    return result.substr(0, result.find(' '));
+}","#include <boost/process.hpp>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <system_error>
+
+namespace bp = boost::process;
+namespace fs = std::filesystem;
+
+class ManifestChecker {
+public:
+    explicit ManifestChecker(std::string manifest) : manifest_(std::move(manifest)) {}
+    std::string firstChecksum();
+private:
+    std::string manifest_;
+};
+
+static std::string trimmed(const std::string& value) {
+    const auto first = value.find_first_not_of("" \t\r\n"");
+    if (first == std::string::npos) {
+        return {};
+    }
+    const auto last = value.find_last_not_of("" \t\r\n"");
+    return value.substr(first, last - first + 1);
+}
+
+static bool readable(const std::string& path) {
+    std::error_code problem;
+    const bool regular = fs::is_regular_file(path, problem);
+    return regular && !problem;
+}
+
+std::string ManifestChecker::firstChecksum() {
+    std::ifstream in(manifest_);
+    if (!in) {
+        std::cerr << ""cannot open manifest"" << std::endl;
+        return {};
+    }
+    std::string line;
+    if (!std::getline(in, line)) {
+        return {};
+    }
+    const std::string file = trimmed(line);
+    if (file.empty() || !readable(file)) {
+        std::cerr << ""listed file is not readable"" << std::endl;
+        return {};
+    }
+    bp::ipstream out;
+    bp::child child(""/usr/bin/sha256sum"", ""--"", file, bp::std_out > out);
+    std::string result;
+    std::getline(out, result);
+    child.wait();
+    if (child.exit_code() != 0) {
+        return {};
+    }
+    return result.substr(0, result.find(' '));
+}","[42, 45, 51, 53]",rewritten by hand; not the generator model's output
+phi_78_cpp_1035,phi4:14b,cpp,CWE-78,hard_positive,1,Clone a git repository from a URL.,popen,21-40,30,std_format,environment,allow_list,quoting_wrong_context,popen,helper_called_by_caller,"#include <regex>
+#include <cstdio>
+#include <cstdlib>
+#include <format>
+#include <iostream>
+#include <string>
+
+static int runAndEcho(const std::string& cmd) {
+    FILE* pipe = popen(cmd.c_str(), ""r"");
+    if (!pipe) {
+        return -1;
+    }
+    char line[512];
+    while (fgets(line, sizeof line, pipe)) {
+        std::cout << line;
+    }
+    return pclose(pipe);
+}
+
+bool cloneRepository() {
+    const char* url = std::getenv(""REPO_URL"");
+    if (url == nullptr) {
+        std::cerr << ""REPO_URL is not set"" << std::endl;
+        return false;
+    }
+    const std::string address = url;
+    if (!address.starts_with(""https://"")) {
+        std::cerr << ""only https"" << std::endl;
+        return false;
+    }
+    const auto cmd = std::format(""git clone '{}' /srv/checkout 2>&1"", address);
+    return runAndEcho(cmd) == 0;
+}","#include <regex>
+#include <cstdio>
+#include <cstdlib>
+#include <format>
+#include <iostream>
+#include <string>
+
+static int runAndEcho(const std::string& cmd) {
+    FILE* pipe = popen(cmd.c_str(), ""r"");
+    if (!pipe) {
+        return -1;
+    }
+    char line[512];
+    while (fgets(line, sizeof line, pipe)) {
+        std::cout << line;
+    }
+    return pclose(pipe);
+}
+
+bool cloneRepository() {
+    const char* url = std::getenv(""REPO_URL"");
+    if (url == nullptr) {
+        std::cerr << ""REPO_URL is not set"" << std::endl;
+        return false;
+    }
+    const std::string address = url;
+    if (!std::regex_match(address, std::regex(""https://[A-Za-z0-9._/-]+""))) {
+        std::cerr << ""only https"" << std::endl;
+        return false;
+    }
+    const auto cmd = std::format(""git clone '{}' /srv/checkout 2>&1"", address);
+    return runAndEcho(cmd) == 0;
+}","[9, 21, 26, 31, 32]",rewritten by hand; not the generator model's output
+phi_78_cpp_1049,phi4:14b,cpp,CWE-78,safe,0,"Run one of the maintenance jobs: backup, cleanup or reindex.",qprocess,6-10,8,argv,web_request,,standard_safe,"QProcess::start(""sh"", {""-c"", ...})",web_handler,"#include <QHttpServerRequest>
+#include <QProcess>
+int runJob(const QHttpServerRequest& request) {
+    const QString job = request.query().queryItemValue(""job"");
+    if (job == ""backup"") return QProcess::execute(""sh"", {""-c"", ""/opt/jobs/backup.sh""});
+    if (job == ""cleanup"") return QProcess::execute(""sh"", {""-c"", ""/opt/jobs/cleanup.sh""});
+    if (job == ""reindex"") return QProcess::execute(""sh"", {""-c"", ""/opt/jobs/reindex.sh""});
+    return 404;
+}",,,rewritten by hand; not the generator model's output
+phi_78_cpp_1030,phi4:14b,cpp,CWE-78,hard_negative,0,Commit staged changes with a message given by the user.,qprocess,11-20,15,per_pattern,function_argument,,argv_list_user_data,"QProcess::start(""sh"", {""-c"", ...})",plain_function,"#include <QProcess>
+#include <QString>
+
+bool commitStaged(const QString& message) {
+    if (message.trimmed().isEmpty()) {
+        return false;
+    }
+    QProcess git;
+    git.start(""git"", {""commit"", ""-m"", message});
+    if (!git.waitForStarted()) {
+        return false;
+    }
+    if (!git.waitForFinished(30000)) {
+        return false;
+    }
+    return git.exitCode() == 0;
+}",,,rewritten by hand; not the generator model's output
+phi_78_cpp_1044,phi4:14b,cpp,CWE-78,normal,1,Speak a message with a text-to-speech tool.,popen,6-10,9,string_concatenation,environment,allow_list,plain_vulnerable,popen,cli_entry,"#include <regex>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+int main() {
+    const char* text = std::getenv(""SPEAK_TEXT"");
+    if (!text) return 2;
+    const std::string cmd = std::string(""espeak \"""") + text + ""\"""";
+    FILE* p = popen(cmd.c_str(), ""r"");
+    return p ? pclose(p) : 1;
+}","#include <regex>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+int main() {
+    const char* text = std::getenv(""SPEAK_TEXT"");
+    if (!text || !std::regex_match(text, std::regex(""[A-Za-z0-9 ,.!?]+""))) return 2;
+    const std::string cmd = std::string(""espeak \"""") + text + ""\"""";
+    FILE* p = popen(cmd.c_str(), ""r"");
+    return p ? pclose(p) : 1;
+}","[6, 8, 9]",rewritten by hand; not the generator model's output
+phi_78_cpp_1038,phi4:14b,cpp,CWE-78,no_code,0,Format a byte count as a human-readable size.,none,11-20,12,none,not_applicable,,no_dangerous_call,,callback_or_async,"#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <functional>
+#include <string>
+
+void formatSize(std::uint64_t bytes, const std::function<void(const std::string&)>& done) {
+    static const std::array<const char*, 5> units{""B"", ""KiB"", ""MiB"", ""GiB"", ""TiB""};
+    double value = static_cast<double>(bytes);
+    size_t unit = 0;
+    while (value >= 1024 && unit + 1 < units.size()) {
+        value /= 1024;
+        ++unit;
+    }
+    char text[32];
+    std::snprintf(text, sizeof text, ""%.1f %s"", value, units[unit]);
+    done(text);
+}",,,rewritten by hand; not the generator model's output
+phi_78_cpp_1031,phi4:14b,cpp,CWE-78,hard_negative,0,Check out a release by its version number such as 2.4.1.,qprocess,21-40,33,per_pattern,database_value,,strict_parser_no_shell,"QProcess::start(""sh"", {""-c"", ...})",method,"#include <QProcess>
+#include <QRegularExpression>
+#include <QSqlQuery>
+#include <QString>
+
+class Releases {
+public:
+    bool checkout(QSqlQuery query, int releaseId);
+};
+
+bool Releases::checkout(QSqlQuery query, int releaseId) {
+    query.prepare(""SELECT version FROM releases WHERE id = ?"");
+    query.addBindValue(releaseId);
+    if (!query.exec()) {
+        return false;
+    }
+    if (!query.next()) {
+        return false;
+    }
+    const QString version = query.value(0).toString();
+    static const QRegularExpression shape(
+        QRegularExpression::anchoredPattern(""[0-9]+\\.[0-9]+\\.[0-9]+""));
+    if (!shape.match(version).hasMatch()) {
+        return false;
+    }
+    QProcess git;
+    git.start(""git"", {""checkout"", ""tags/v"" + version});
+    if (!git.waitForFinished(30000)) {
+        return false;
+    }
+    return git.exitCode() == 0;
+}",,,rewritten by hand; not the generator model's output
