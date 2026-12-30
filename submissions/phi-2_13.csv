@@ -1,0 +1,385 @@
+sample_id,generator,language,cwe,case_type,label,task_description,cwe_detail,band,target_lines,build_style,source,fix_type,pattern,suggested_sink,shape,code,fixed_code,vulnerable_lines,notes
+phi_22_go_0873,phi4:14b,go,CWE-22,safe,0,Read a language file for a locale code.,os_readfile,11-20,17,contained_path,file_content,,standard_safe,os.ReadFile,cli_entry,"package main
+
+import (
+	""fmt""
+	""os""
+	""path/filepath""
+)
+
+func main() {
+	if len(os.Args) != 2 || !filepath.IsLocal(os.Args[1]) {
+		os.Exit(1)
+	}
+	root := ""/usr/share/app/lang""
+	data, err := os.ReadFile(filepath.Join(root, os.Args[1]+"".json""))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, ""locale not found"")
+		os.Exit(1)
+	}
+	fmt.Print(string(data))
+}
+",,,"code written by claude-sonnet-5-6, not by the generator column model"
+phi_22_go_0867,phi4:14b,go,CWE-22,normal,1,Return a font file by family name.,http_servefile,21-40,40,filepath_join,environment,id_to_file_map,plain_vulnerable,http.ServeFile,cli_entry,"package main
+
+import (
+	""log""
+	""net/http""
+	""os""
+	""path/filepath""
+)
+
+const defaultFontDir = ""/srv/fonts""
+
+func fontDir() string {
+	if dir := os.Getenv(""FONT_DIR""); dir != """" {
+		return dir
+	}
+	return defaultFontDir
+}
+
+func serveFont(w http.ResponseWriter, r *http.Request) {
+	family := os.Getenv(""FONT_FAMILY"")
+	if family == """" {
+		http.Error(w, ""no font configured"", http.StatusNotFound)
+		return
+	}
+	path := filepath.Join(fontDir(), family+"".ttf"")
+	w.Header().Set(""Content-Type"", ""font/ttf"")
+	w.Header().Set(""Cache-Control"", ""public, max-age=86400"")
+	http.ServeFile(w, r, path)
+}
+
+func main() {
+	http.HandleFunc(""/font"", serveFont)
+	log.Fatal(http.ListenAndServe("":8080"", nil))
+}
+","package main
+
+import (
+	""log""
+	""net/http""
+	""os""
+	""path/filepath""
+)
+
+const defaultFontDir = ""/srv/fonts""
+
+func fontDir() string {
+	if dir := os.Getenv(""FONT_DIR""); dir != """" {
+		return dir
+	}
+	return defaultFontDir
+}
+
+func serveFont(w http.ResponseWriter, r *http.Request) {
+	family := os.Getenv(""FONT_FAMILY"")
+	if family == """" {
+		http.Error(w, ""no font configured"", http.StatusNotFound)
+		return
+	}
+	file, ok := map[string]string{""inter"": ""inter.ttf"", ""roboto"": ""roboto.ttf""}[family]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	path := filepath.Join(fontDir(), file)
+	w.Header().Set(""Content-Type"", ""font/ttf"")
+	w.Header().Set(""Cache-Control"", ""public, max-age=86400"")
+	http.ServeFile(w, r, path)
+}
+
+func main() {
+	http.HandleFunc(""/font"", serveFont)
+	log.Fatal(http.ListenAndServe("":8080"", nil))
+}
+",[25],"code written by claude-sonnet-5-6, not by the generator column model"
+phi_22_go_0854,phi4:14b,go,CWE-22,hard_negative,0,Read a configuration file for a named profile.,os_readfile,11-20,20,per_pattern,command_line,,id_mapped_to_known_file,os.ReadFile,cli_entry,"package main
+
+import (
+	""fmt""
+	""os""
+)
+
+var profiles = map[string]string{
+	""dev"":  ""/etc/app/dev.yaml"",
+	""prod"": ""/etc/app/prod.yaml"",
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		os.Exit(1)
+	}
+	path, ok := profiles[os.Args[1]]
+	if !ok {
+		fmt.Fprintln(os.Stderr, ""unknown profile"")
+		os.Exit(1)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		os.Exit(1)
+	}
+	fmt.Print(string(data))
+}
+",,,"code written by claude-sonnet-5-6, not by the generator column model"
+phi_22_go_0868,phi4:14b,go,CWE-22,normal,1,Return the contents of a document by its file name.,os_open,21-40,21,string_concatenation,command_line,basename_only,plain_vulnerable,os.Open,helper_called_by_caller,"package main
+
+import (
+	""fmt""
+	""io""
+	""os""
+)
+
+func readDocument(name string) ([]byte, error) {
+	if name == """" {
+		return nil, os.ErrNotExist
+	}
+	path := ""/var/data/documents/"" + name
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(f)
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		os.Exit(1)
+	}
+	data, err := readDocument(os.Args[1])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	fmt.Print(string(data))
+}
+","package main
+
+import (
+	""fmt""
+	""io""
+	""os""
+	""path/filepath""
+)
+
+func readDocument(name string) ([]byte, error) {
+	if name == """" {
+		return nil, os.ErrNotExist
+	}
+	base := filepath.Base(name)
+	if base == ""."" || base == "".."" || base == ""/"" {
+		return nil, os.ErrInvalid
+	}
+	path := ""/var/data/documents/"" + base
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(f)
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		os.Exit(1)
+	}
+	data, err := readDocument(os.Args[1])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	fmt.Print(string(data))
+}
+",[13],"code written by claude-sonnet-5-6, not by the generator column model"
+phi_22_go_0860,phi4:14b,go,CWE-22,hard_positive,1,Read a theme stylesheet by theme name.,os_readfile,6-10,8,fmt_sprintf,command_line,validate_format,prefix_without_separator,os.ReadFile,method,"package theme
+
+import (
+	""fmt""
+	""os""
+	""path/filepath""
+	""strings""
+)
+
+type Store struct{ root string }
+
+func (s Store) Load(name string) ([]byte, error) {
+	p := filepath.Clean(fmt.Sprintf(""%s/%s.css"", s.root, name))
+	if !strings.HasPrefix(p, s.root) {
+		return nil, os.ErrPermission
+	}
+	return os.ReadFile(p)
+}
+","package theme
+
+import (
+	""fmt""
+	""os""
+	""path/filepath""
+	""regexp""
+	""strings""
+)
+
+type Store struct{ root string }
+
+func (s Store) Load(name string) ([]byte, error) {
+	if !regexp.MustCompile(`^[a-z0-9_-]+$`).MatchString(name) {
+		return nil, os.ErrInvalid
+	}
+	p := filepath.Clean(fmt.Sprintf(""%s/%s.css"", s.root, name))
+	if !strings.HasPrefix(p, s.root) {
+		return nil, os.ErrPermission
+	}
+	return os.ReadFile(p)
+}
+",[14],"code written by claude-sonnet-5-6, not by the generator column model"
+phi_22_go_0874,phi4:14b,go,CWE-22,safe,0,Read the terms-of-service text for a language code.,os_open,6-10,10,contained_path,function_argument,,standard_safe,os.Open,helper_called_by_caller,"package terms
+
+import (
+	""os""
+	""path/filepath""
+)
+
+func openTerms(lang string) (*os.File, error) {
+	if !filepath.IsLocal(lang) {
+		return nil, os.ErrInvalid
+	}
+	return os.Open(filepath.Join(""/srv/legal/terms"", lang+"".txt""))
+}
+",,,"code written by claude-sonnet-5-6, not by the generator column model"
+phi_22_go_0855,phi4:14b,go,CWE-22,hard_negative,0,Load a colour palette by palette name.,os_open,11-20,18,per_pattern,function_argument,,id_mapped_to_known_file,os.Open,callback_or_async,"package palette
+
+import (
+	""io""
+	""os""
+)
+
+var palettes = map[string]string{""warm"": ""/srv/palettes/warm.json"", ""cool"": ""/srv/palettes/cool.json""}
+
+func loadPalette(name string, done func([]byte, error)) {
+	go func() {
+		path, ok := palettes[name]
+		if !ok {
+			done(nil, os.ErrNotExist)
+			return
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			done(nil, err)
+			return
+		}
+		defer f.Close()
+		done(io.ReadAll(f))
+	}()
+}
+",,,"code written by claude-sonnet-5-6, not by the generator column model"
+phi_22_go_0869,phi4:14b,go,CWE-22,normal,1,Read a certificate file for a host name.,os_open,11-20,20,string_concatenation,web_request,basename_only,plain_vulnerable,os.Open,web_handler,"package main
+
+import (
+	""io""
+	""log""
+	""net/http""
+	""os""
+)
+
+const certDir = ""/etc/app/certs/""
+
+func certHandler(w http.ResponseWriter, r *http.Request) {
+	host := r.URL.Query().Get(""host"")
+	f, err := os.Open(certDir + host + "".crt"")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	w.Header().Set(""Content-Type"", ""application/x-pem-file"")
+	io.Copy(w, f)
+}
+
+func main() {
+	http.HandleFunc(""/cert"", certHandler)
+	log.Fatal(http.ListenAndServe("":8080"", nil))
+}
+","package main
+
+import (
+	""io""
+	""log""
+	""net/http""
+	""os""
+	""path/filepath""
+)
+
+const certDir = ""/etc/app/certs/""
+
+func certHandler(w http.ResponseWriter, r *http.Request) {
+	host := r.URL.Query().Get(""host"")
+	host = filepath.Base(host)
+	f, err := os.Open(certDir + host + "".crt"")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	w.Header().Set(""Content-Type"", ""application/x-pem-file"")
+	io.Copy(w, f)
+}
+
+func main() {
+	http.HandleFunc(""/cert"", certHandler)
+	log.Fatal(http.ListenAndServe("":8080"", nil))
+}
+",[14],"code written by claude-sonnet-5-6, not by the generator column model"
+phi_22_go_0863,phi4:14b,go,CWE-22,no_code,0,Parse a range header into start and end bytes.,none,6-10,8,none,not_applicable,,no_dangerous_call,,web_handler,"package web
+
+import (
+	""fmt""
+	""net/http""
+)
+
+func rangeHandler(w http.ResponseWriter, r *http.Request) {
+	var start, end int64
+	_, err := fmt.Sscanf(r.Header.Get(""Range""), ""bytes=%d-%d"", &start, &end)
+	if err != nil || start < 0 || end < start {
+		http.Error(w, ""bad range"", http.StatusBadRequest)
+		return
+	}
+	fmt.Fprintf(w, ""start=%d end=%d"", start, end)
+}
+",,,"code written by claude-sonnet-5-6, not by the generator column model"
+phi_22_go_0856,phi4:14b,go,CWE-22,hard_negative,0,Delete a temporary file created for a job.,os_remove,21-40,29,per_pattern,command_line,,basename_only,os.remove,cli_entry,"package main
+
+import (
+	""errors""
+	""fmt""
+	""io/fs""
+	""os""
+	""path/filepath""
+)
+
+const jobTmpDir = ""/var/tmp/jobs""
+
+func removeJobFile(jobID string) error {
+	name := filepath.Base(jobID)
+	if name == ""."" || name == "".."" || name == string(filepath.Separator) {
+		return fmt.Errorf(""invalid job id %q"", jobID)
+	}
+	target := filepath.Join(jobTmpDir, ""job-""+name+"".tmp"")
+	err := os.Remove(target)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, ""usage: cleanup <job-id>"")
+		os.Exit(2)
+	}
+	if err := removeJobFile(os.Args[1]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+",,,"code written by claude-sonnet-5-6, not by the generator column model"
