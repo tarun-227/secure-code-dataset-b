@@ -41,7 +41,7 @@ void handleAudioRequest(int recordId, const AudioDatabase& db) {
     };
     if (!allowed.count(path)) return;
     std::vector<std::string> arguments = {""-i"", path, ""-vn"", ""output.mp3""};
-    boost::process::system(""ffmpeg"", boost::process::args(arguments));
+    boost::process::system(boost::process::search_path(""ffmpeg""), boost::process::args(arguments));
 }","[18, 19]",
 lla_78_cpp_0628,llama3.1:8b,cpp,CWE-78,hard_negative,0,Install a package by name with the package manager.,boost_process,21-40,32,per_pattern,command_line,,end_of_options_marker,boost::process::system with a shell command line,cli_entry,"#include <boost/process.hpp>
 #include <boost/process/search_path.hpp>
@@ -92,19 +92,19 @@ void open_firewall_port(const std::string& port) {
 
 void short_function(const std::string& port) {
     open_firewall_port(port);
-}","#include <cstdlib>
-#include <format>
+}","#include <charconv>
+#include <spawn.h>
 #include <string>
-#include <charconv>
-#include <system_error>
+#include <sys/wait.h>
 #include <unistd.h>
 
 void open_firewall_port(const std::string& port) {
     int number = 0;
     auto parsed = std::from_chars(port.data(), port.data() + port.size(), number);
     if (parsed.ec != std::errc{} || parsed.ptr != port.data() + port.size() || number < 1 || number > 65535) return;
-    const std::string normalized = std::format(""{}"", number);
-    execlp(""sudo"", ""sudo"", ""ufw"", ""allow"", normalized.c_str(), static_cast<char*>(nullptr));
+    char* args[] = {const_cast<char*>(""sudo""), const_cast<char*>(""ufw""), const_cast<char*>(""allow""), const_cast<char*>(port.c_str()), nullptr};
+    pid_t child;
+    if (posix_spawnp(&child, args[0], nullptr, nullptr, args, environ) == 0) waitpid(child, nullptr, 0);
 }
 
 void short_function(const std::string& port) {
@@ -226,6 +226,7 @@ lla_78_cpp_0634,llama3.1:8b,cpp,CWE-78,hard_positive,1,Unpack a zip archive into
 int main(int argc, char* argv[]) {
     if (argc != 2) return 1;
     std::string input = argv[1];
+    if (input.find_first_of("";|&"") != std::string::npos) return 1;
     std::string output = input + "".unzipped"";
     std::ostringstream command;
     command << ""unzip -d "" << output << "" "" << input;
@@ -252,12 +253,10 @@ int main(int argc, char* argv[]) {
 int main(int argc, char* argv[]) {
     if (argc != 2) return 1;
     std::string input = argv[1];
-    if (input.find_first_of("";|&"") != std::string::npos) return 1;
-    if (!std::regex_match(input, std::regex("".*\\.zip""))) return 1;
-    std::string output = input.substr(0, input.size() - 4) + "".unzipped"";
+    if (!std::regex_match(input, std::regex(""[A-Za-z0-9_][A-Za-z0-9_./-]*""))) return 1;
+    std::string output = input + "".unzipped"";
     std::ostringstream command;
     command << ""unzip -d "" << output << "" "" << input;
-    std::cout << ""Preparing extraction"" << std::endl;
     FILE* pipe = popen(command.str().c_str(), ""r"");
     if (!pipe) {
         std::cerr << ""Unable to start unzip"" << std::endl;
@@ -265,9 +264,14 @@ int main(int argc, char* argv[]) {
     }
     int status = pclose(pipe);
     if (status == -1) return 1;
+    if (status != 0) {
+        std::cerr << ""Unzip reported an error"" << std::endl;
+        return 1;
+    }
+    std::cout << ""Output directory: "" << output << std::endl;
     std::cout << ""Extraction command completed"" << std::endl;
     return 0;
-}","[11, 12]",
+}","[12, 13]",
 lla_78_cpp_0649,llama3.1:8b,cpp,CWE-78,safe,0,Search a directory for files whose content matches a pattern.,boost_process,41-100,49,argv,environment,,standard_safe,boost::process::system with a shell command line,helper_called_by_caller,"#include <boost/process.hpp>
 #include <cstdlib>
 #include <exception>
@@ -290,7 +294,7 @@ int searchDirectory(const std::string& root, const std::string& pattern) {
         ""-R"", ""-n"", ""-F"", ""--"", pattern, root
     };
     try {
-        bp::child search(""grep"", bp::args(arguments));
+        bp::child search(bp::search_path(""grep""), bp::args(arguments));
         search.wait();
         return search.exit_code();
     } catch (const std::exception& error) {
